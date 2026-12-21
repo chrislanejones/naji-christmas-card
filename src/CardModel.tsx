@@ -119,7 +119,9 @@ export function CardModel({ name, calm, loader, onShown }: Props) {
       </group>
 
       {loader && (
-        <Html transform rotation-x={-Math.PI / 2} position={[6.2, Y.inner + 0.05, -0.5]} distanceFactor={10} pointerEvents="none" zIndexRange={[5, 0]}>
+        // Right where "Merry Christmas from Chris, Becky and Naji" writes itself in (the greeting's
+        // middle in scene.json), and about as big as the words.
+        <Html transform rotation-x={-Math.PI / 2} position={[6.23, Y.inner + 0.05, -0.5]} distanceFactor={13} pointerEvents="none" zIndexRange={[5, 0]}>
           <div ref={loaderBox} style={{ opacity: 0 }}>
             {loader}
           </div>
@@ -146,8 +148,9 @@ function Page({ x, outerY, innerY, outerBox, innerBox, outerMats, innerMats, sid
   return (
     <group>
       <mesh geometry={outerBox} material={outerMats} position={[x, outerY, SPREAD.z]} />
-      <mesh rotation-x={-Math.PI / 2} position={[x, Y.outer + 0.003, SPREAD.z]}>
-        <planeGeometry args={[PAGE.w - 2 * EDGE, PAGE.h - 2 * EDGE]} />
+      {/* The cream face runs right up to the fold; the green stock shows on the other three sides. */}
+      <mesh rotation-x={-Math.PI / 2} position={[x - (side * EDGE) / 2, Y.outer + 0.003, SPREAD.z]}>
+        <planeGeometry args={[PAGE.w - EDGE, PAGE.h - 2 * EDGE]} />
         <meshBasicMaterial color={CREAM} toneMapped={false} />
       </mesh>
       <mesh geometry={innerBox} material={innerMats} position={[x - (side * 1.5) / 2, innerY, (INNER.z0 + INNER.z1) / 2]} />

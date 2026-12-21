@@ -167,6 +167,17 @@ dialog button {
   z-index: 1;
 }
 
+/* Upright phones: along the bottom instead, clear of "Close the card". */
+@media (orientation: portrait) and (max-width: 700px) {
+  .links {
+    top: auto;
+    bottom: 0;
+    right: 0;
+    justify-content: center;
+    margin: 0 12px 18px;
+  }
+}
+
 .links[data-hidden="true"] {
   visibility: hidden;
 }
