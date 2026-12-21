@@ -11,6 +11,8 @@ pnpm dev
 
 Then open http://localhost:5173/?to=Bob
 
+What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/whats-left.md).
+
 ## What works now
 
 | Piece | State |
