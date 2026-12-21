@@ -17,6 +17,8 @@ const SNOW = "#eef2f6";
 const BOARD_SIDE = "#d9d4c6";
 
 type Props = {
+  /** Opened (or opening). Shut, no frames are drawn, so the hand-over is set up again here. */
+  open: boolean;
   name: string;
   calm: boolean;
   /** Shown on the board while the farm downloads: the wreath. */
@@ -32,7 +34,7 @@ function boardMaterials(top: string, side: string) {
   return [s, s, t, s, s, s];
 }
 
-export function CardModel({ name, calm, loader, onShown }: Props) {
+export function CardModel({ open, name, calm, loader, onShown }: Props) {
   const { camera, size } = useThree();
   const cover = useRef<Group>(null);
   const leftShadow = useRef<MeshBasicMaterial>(null);
@@ -73,8 +75,10 @@ export function CardModel({ name, calm, loader, onShown }: Props) {
   }, -0.5);
 
   // Once opened with the cover's picture on, the 3D card stands in for the page's closed card.
+  useEffect(() => {
+    if (!open) shown.current = false;
+  }, [open]);
   useFrame(() => {
-    if (show.state === "closed") shown.current = false;
     if (shown.current || !front.ready || show.state === "closed") return;
     shown.current = true;
     requestAnimationFrame(onShown);

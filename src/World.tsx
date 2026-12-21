@@ -94,6 +94,7 @@ export default function World({ calm, paused = false, explore = false, open, nam
     >
       <color attach="background" args={[TABLE]} />
       <CardModel
+        open={open}
         name={name}
         calm={calm}
         loader={loader}

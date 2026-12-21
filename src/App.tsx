@@ -3,7 +3,7 @@ import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
 import { Pad } from "./Pad";
 import { useRideKeys } from "./ride";
-import { show, TIME } from "./show";
+import { show, TIME, unfold } from "./show";
 import { Wreath } from "./Wreath";
 
 const BASE = import.meta.env.BASE_URL;
@@ -66,7 +66,8 @@ export function App() {
     setGone(false);
     // Reduced motion: straight to the words, still snow.
     show.t = calm ? TIME.end : 0;
-    show.state = "opening"; // the clock waits for the wreath
+    unfold.u = calm ? 1 : 0; // the cover swings open from where it stands
+    show.state = "opening"; // the clock waits for the wreath and the cover
   };
 
   const closeCard = () => {
@@ -117,9 +118,12 @@ export function App() {
     if (wasOpen.current && !open) cover.current?.focus();
     wasOpen.current = open;
   }, [open]);
+  const close = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (open && !settled && document.activeElement === document.body) skip.current?.focus();
-  }, [open, settled]);
+    // Opening leaves focus on the cover, which is out of reach now: hand it to Skip, or Close.
+    const lost = document.activeElement === document.body || document.activeElement === cover.current;
+    if (open && !settled && lost) (skip.current ?? close.current)?.focus();
+  }, [open, settled, full]);
 
   const meetNaji = (from: HTMLButtonElement) => {
     opener.current = from;
@@ -224,13 +228,20 @@ export function App() {
           </div>
         ) : (
           open && (
-            <button className="close" onClick={closeCard}>
+            <button ref={close} className="close" onClick={closeCard}>
               Close the card
             </button>
           )
         )}
         {open && full && !settled && !failed && (
-          <button ref={skip} className="skip" onClick={() => (show.t = TIME.end)}>
+          <button
+            ref={skip}
+            className="skip"
+            onClick={() => {
+              show.t = TIME.end;
+              close.current?.focus(); // Skip goes away once the words settle
+            }}
+          >
             Skip to greeting
           </button>
         )}

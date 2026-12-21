@@ -27,8 +27,7 @@ export const AJAR = 12;
 /** Seconds for the cover to swing open, before the clock starts. */
 export const UNFOLD = 1.8;
 
-/** Opening the card: 0 shut (ajar) to 1 lying open. Wall time, before the show's clock starts. */
-export const unfold = { u: 0 };
+export { unfold } from "./show";
 
 /** The cover's turn about the fold: -180° shut on the right page, 0 open flat on the left. */
 export const coverAngle = (u: number) => rad(-180 + AJAR) * (1 - MathUtils.smootherstep(u, 0, 1));

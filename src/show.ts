@@ -47,3 +47,9 @@ export type Show = {
 
 /** One card on the page, so one show. */
 export const show: Show = { t: 0, state: "closed", manual: false };
+
+/**
+ * Opening the card: 0 shut (its cover standing a little open) to 1 lying open. Wall time, before
+ * the show's clock starts (see card.ts). Here so the page can reset it without loading three.js.
+ */
+export const unfold = { u: 0 };
