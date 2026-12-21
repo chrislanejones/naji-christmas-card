@@ -23,7 +23,16 @@ const spot = new Vector3();
 /** Which way he should go, flat on the ground. All zeros means stand still. */
 export type Heading = { x: number; z: number };
 
-export function Naji({ heading, at }: { heading: RefObject<Heading>; at: RefObject<Vector3> }) {
+/**
+ * For the card: the road moves him, not the keys. Where he is, which way he faces, how far into
+ * his gallop he is (strides) and how much of a gallop it is (full: 1 running, 0 standing).
+ */
+export type Drive = { at: Vector3; yaw: number; pitch: number; lean: number; strides: number; full: number };
+
+type Steer = { heading: RefObject<Heading>; at: RefObject<Vector3>; drive?: undefined };
+type Driven = { drive: RefObject<Drive>; heading?: undefined; at?: undefined };
+
+export function Naji({ heading, at, drive }: Steer | Driven) {
   const place = useRef<Group>(null);
   const lift = useRef<Group>(null);
   const { scene, animations } = useGLTF(FILE);
@@ -62,8 +71,28 @@ export function Naji({ heading, at }: { heading: RefObject<Heading>; at: RefObje
     for (const action of Object.values(actions)) action?.play();
   }, [scene, actions]);
 
+  useFrame(() => {
+    // The card's clock owns him: place him and his legs from it, and nothing else moves him.
+    if (!drive || !place.current || !lift.current) return;
+    const d = drive.current;
+    const run = actions.run;
+    if (run) run.time = (d.strides * STRIDE_SECONDS) % run.getClip().duration;
+    blend(run, d.full);
+    blend(actions.stand, 1 - d.full);
+    mixer.update(0);
+    place.current.position.copy(d.at);
+    place.current.rotation.set(d.pitch, d.yaw, 0, "YXZ");
+    lift.current.rotation.z = d.lean;
+    lift.current.position.y = 0;
+    if (d.full < 1 && hooves.length) {
+      place.current.updateMatrixWorld(true);
+      const lowest = Math.min(...hooves.map((hoof) => hoof.getWorldPosition(spot).y)) - d.at.y;
+      lift.current.position.y = (HOOF_JOINT - lowest) * Math.min(1, (1 - d.full) * 4);
+    }
+  });
+
   useFrame((_, delta) => {
-    if (!place.current || !lift.current) return;
+    if (!heading || !at || !place.current || !lift.current) return;
     const dt = Math.min(delta, 0.05);
     const me = now.current;
     const want = heading.current;

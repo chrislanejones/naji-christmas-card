@@ -4,6 +4,7 @@
   --thread: #f3e9d6;
   --snow: #edf2f7;
   --sky: #b9ccdf;
+  --cranberry: #9b1b30;
   font-family: Georgia, "Times New Roman", serif;
   color: var(--pine-deep);
 }
@@ -32,7 +33,15 @@ button {
   perspective: 2200px;
 }
 
+/* The card, with its links laid over its corner. Upright screens put them below instead. */
+.stage {
+  display: grid;
+  grid-template-areas: "card";
+  place-items: center;
+}
+
 .card {
+  grid-area: card;
   position: relative;
   width: min(92vw, 130dvh);
   height: min(82dvh, 120vw);
@@ -52,20 +61,147 @@ button {
   box-shadow: 0 24px 60px rgb(23 58 44 / 0.28);
 }
 
+.scene {
+  position: absolute;
+  inset: 0;
+}
+
+.close,
+.skip,
+.links button,
+.fallback button,
+dialog button {
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: var(--thread);
+  box-shadow: 0 2px 8px rgb(23 58 44 / 0.18);
+}
+
 .close {
   position: absolute;
   right: 16px;
   top: 16px;
-  padding: 10px 16px;
-  border-radius: 6px;
-  background: var(--thread);
 }
 
+.skip {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  background: rgb(243 233 214 / 0.85);
+}
+
+/* Quiet links once he has stopped: over the card's corner, or under the card on narrow screens. */
+.links {
+  grid-area: card;
+  align-self: end;
+  justify-self: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px;
+  z-index: 1;
+}
+
+.links button {
+  padding: 6px 12px;
+  font-size: 0.95rem;
+  background: rgb(243 233 214 / 0.82);
+}
+
+@media (orientation: portrait), (max-width: 560px) {
+  .stage {
+    grid-template-areas: "card" "links";
+    gap: 14px;
+  }
+  .links {
+    grid-area: links;
+    justify-self: center;
+    justify-content: center;
+    margin: 0 12px;
+  }
+}
+
+/* A still of the farm while the 3D files come in. */
+.loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end center;
+  background: linear-gradient(#c9d6e3, #eef2f6);
+}
+
+.loading img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.loading p {
+  position: relative;
+  margin: 0 0 24px;
+  padding: 8px 14px;
+  border-radius: 6px;
+  background: rgb(243 233 214 / 0.9);
+}
+
+.fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  background: #e9eef3;
+}
+
+.fallback picture,
+.fallback img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fallback-words {
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  margin: 0;
+  max-width: 60%;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-family: Pacifico, Georgia, cursive;
+  color: var(--cranberry);
+  background: rgb(243 233 214 / 0.9);
+}
+
+.fallback-words span {
+  display: block;
+  font-size: 0.85em;
+}
+
+.fallback button,
+.fallback-note {
+  position: absolute;
+  bottom: 18px;
+}
+
+.fallback-note {
+  margin: 0 18px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: rgb(243 233 214 / 0.9);
+}
+
+/* The front of the card: one big button, picture and all. */
 .cover {
   display: grid;
   place-content: center;
   justify-items: center;
-  gap: 1.2em;
+  gap: 0.9em;
   padding: 2rem;
   text-align: center;
   color: var(--thread);
@@ -83,22 +219,83 @@ button {
   border: 3px dashed var(--thread);
   border-radius: 6px;
   opacity: 0.75;
+  pointer-events: none;
 }
 
 .cover[data-open="true"] {
   transform: rotateY(-170deg);
 }
 
+.art {
+  width: clamp(96px, 26vmin, 220px);
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 3px dashed var(--thread);
+  padding: 5px;
+  background: var(--pine-deep);
+}
+
 .greeting {
-  font-size: clamp(2.5rem, 9vmin, 6rem);
+  font-size: clamp(2rem, 8vmin, 5.5rem);
   font-family: Pacifico, Georgia, cursive;
   line-height: 1.35;
   max-width: 14ch;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .hint {
   font-size: 1.15rem;
+}
+
+/* Mouse users read "Click", touch users read "Tap". Either works on any device. */
+.click {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .click {
+    display: inline;
+  }
+  .tap {
+    display: none;
+  }
+}
+
+dialog {
+  max-width: min(34rem, 92vw);
+  padding: 22px 24px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--pine-deep);
+  background: var(--snow);
+  box-shadow: 0 24px 60px rgb(23 58 44 / 0.35);
+}
+
+dialog::backdrop {
+  background: rgb(23 58 44 / 0.45);
+}
+
+dialog h2 {
+  margin-top: 0;
+  font-family: Pacifico, Georgia, cursive;
+  font-weight: 400;
+  color: var(--cranberry);
+}
+
+dialog li + li {
+  margin-top: 0.4em;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 :focus-visible {

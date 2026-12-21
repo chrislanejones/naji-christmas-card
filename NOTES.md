@@ -15,22 +15,58 @@ Then open http://localhost:5173/?to=Bob
 
 | Piece | State |
 |---|---|
-| Card that opens and closes | Done |
-| Name from the link | Done, on the cover |
-| Cursive lettering in 3D | Done: "Merry Christmas" on candy canes, "from Chris, Becky and Naji" on a snowbank |
-| 3D world | **Stand-in**: ring road, pine, falling snow, drag to look around |
-| Naji | **Ready** in `src/Naji.tsx`, but the card still shows the box horse |
-| Other pages | Not started |
+| Cover | One big button: Naji in his hat, the name, "Click the card to open" (phones say Tap) |
+| The run | **Done**: about 22 seconds, then it stays on the greeting |
+| Naji | The real one, with his Santa hat and red blanket, lit live |
+| Farm | Baked in Blender, the U road, falling snow |
+| Greeting | Written into the snow by a pen as the camera rises: "Merry Christmas / from Chris, Becky and Naji" |
+| Buttons | Close (always), Skip to greeting (while it plays), then Replay, Meet Naji, How this was made |
+| Reduced motion | Opens straight on the greeting, snow stands still |
+| No WebGL or a failed download | A picture of the greeting, the words as text, Try again |
+| Other pages | The two small panels. The measuring page is not started |
 
-## The lettering
+## Scene 2: what happens
 
-Built in Blender, in `~/repo-tools/blender-tools/projects/naji`. To change the words, run this there:
+| Seconds | You see |
+|---|---|
+| 0 | Low by the barn. The snow is falling |
+| 3 to 5 | Naji comes out of the barn door and through the gate |
+| 5 to 12 | The camera rides beside him round the U and past the hay |
+| 12 to 16 | It rises over the hill. The words write themselves in, top line first |
+| 16 to 22 | It looks down and turns until the words fill the card's width |
+| After | It stays there. Drag to look around a little |
+
+- Naji stops by his hay, so he's out of the last picture. The words fill the card instead,
+  with at least 8% of room at each side.
+- An upright phone gets its own, higher view.
+- The brief said to drop the road detour. I kept it: the detour is what makes room for the words.
+- All the timing lives in `src/show.ts`. One clock drives everything, and React never redraws per frame.
+
+## The lettering and the farm
+
+Built in Blender, in `~/repo-tools/blender-tools/projects/naji`. To rebuild everything the card
+downloads, run this there:
 
 ```sh
-./make_greeting.sh --top "Merry Christmas" --low "from Chris, Becky and Naji"
+./make_card.sh
 ```
 
-It writes `public/greeting.glb` (under 0.5 MB). The cover uses the same font, Pacifico.
+It bakes the light into the farm and copies these into `public/` (about 3 minutes):
+
+| File | What | Size |
+|---|---|---|
+| `farm.glb` | The farm, with the light painted on | **983 KB** |
+| `greeting.glb` | The felt words, and when the pen reaches each part | **209 KB** |
+| `card-shade.png` | The words' shadow on the snow | 141 KB |
+| `scene.json` | His road and his run, frame by frame | 29 KB |
+| `naji.glb` | Naji, with his hat and blanket | 652 KB |
+| `opening.jpg`, `naji-hat.jpg`, `reveal-*.jpg` | Loading picture, cover art, the fallback greeting | 23 to 57 KB each |
+
+To change the words, see the top of `card_naji.py` in the Naji folder. The cover uses the same
+font, Pacifico.
+
+The signature says "from Chris, Becky and Naji" since 12-21-2026. The second line is a little
+smaller so it still fits beside the road.
 
 ## The arrow-key field
 
@@ -102,9 +138,44 @@ Built from the farm copy in `~/repo-tools/blender-tools/projects/naji`. To rebui
 | Moves | The whole farm run | Gallop and stand, blended live |
 | File | 153 MB with the farm | **0.64 MB** (`public/naji.glb`) |
 
-Next for the card: swap `<StandInHorse />` in `src/World.tsx` for `<Naji />`, then bring in the farm.
-`web_farm.py` in the Naji folder makes a light farm with the sunlight painted in, and the film's
-camera moves as plain numbers. It has only had a quick, low-quality test.
+The arrow-key page and the card share `src/Naji.tsx`. The card drives him from `scene.json`.
+
+## Checked on 12-21-2026
+
+Playwright in Chromium, on this laptop, without a real graphics card (SwiftShader). Speed numbers from it don't mean anything.
+
+| Check | Result |
+|---|---|
+| Stays closed until you open it | Pass |
+| Cover is one button with the name and the hint | Pass |
+| Desktop says Click, phones say Tap | Pass |
+| Enter and Space open it once | Pass |
+| Close goes back to the same cover, focus too | Pass |
+| Skip lands on the greeting | Pass |
+| Replay twice starts from the top | Pass |
+| Panels open, close, and give focus back | Pass |
+| The greeting is in the page as text | Pass |
+| Reduced motion opens on the greeting | Pass |
+| Failed download shows the fallback, Try again loads it | Pass |
+| Opened while still loading, waits, then plays | Pass |
+| 390 × 844, 844 × 390, a long name at 390 | Pass |
+| Turning the phone halfway through | Pass, it keeps playing |
+| Arrow-key page | Pass, no errors |
+| Side room at the end, 5 screen sizes | Pass, **8.5%** each side |
+| The built copy served from `/christmas/` | Pass, every file loads |
+
+Not checked yet:
+
+- A real iPhone and Android phone.
+- A real graphics card for the frame rate.
+- A real web host. The subfolder check ran on this laptop.
+
+## Code notes
+
+- `eslint.config.js` turns off one React rule (`react-hooks/immutability`) for `World.tsx` and
+  `Naji.tsx`. Three.js objects change every frame on purpose, and that rule can't tell.
+- The 3D part is one big download (about 1 MB, 272 KB zipped). Vite warns about its size. It loads
+  only after the cover is up.
 
 ## Putting it online
 
@@ -113,7 +184,7 @@ camera moves as plain numbers. It has only had a quick, low-quality test.
 | `christmas.chrislanejones.com` | Cleanest link to text someone |
 | `chrislanejones.com/christmas/` | Also works, the build uses relative paths |
 
-- `pnpm build` makes the `dist` folder to upload.
+- `pnpm build` makes the `dist` folder to upload. Nothing is online yet.
 - Needs a preview picture for text messages (an `og:image`). A render of Naji in his hat
   would do it. The preview will say the same thing for everyone unless a server fills in
   the name.
