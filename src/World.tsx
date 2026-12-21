@@ -147,7 +147,7 @@ function Farm({ calm, onReady, onSettled }: Props) {
     gl.compile(world, camera);
     if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene }); // for tests
     onReady();
-  }, [gl, world, camera, onReady, director, road, run]);
+  }, [gl, world, camera, onReady, director, road, run, scene]);
 
   const done = show.state === "done";
   return (
@@ -178,6 +178,7 @@ function Farm({ calm, onReady, onSettled }: Props) {
 /** The farm, with Blender's light painted in: shown as is, no live lighting. */
 function Land({ file, doors }: { file: string; doors: SceneData["doors"] }) {
   const { scene } = useGLTF(file);
+  const catcher = useMemo(() => new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), []);
   // The barn doors slide along the front wall like automatic doors: nearly shut at first, open
   // before he reaches the doorway, from the clock (so Replay shuts them and Skip opens them).
   const sliding = useMemo(() => {
@@ -189,10 +190,11 @@ function Land({ file, doors }: { file: string; doors: SceneData["doors"] }) {
     return found;
   }, [scene, doors]);
   useFrame(() => {
+    // Up high his long shadow would run across the words as he passes: keep only a trace of it.
+    catcher.opacity = 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.god - TIME.rise));
     const open = smooth((show.t - TIME.doors) / (TIME.doorsOpen - TIME.doors));
     for (const door of sliding) door.node.position.copy(door.open).addScaledVector(door.shut, 1 - open);
   });
-  const catcher = useMemo(() => new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), []);
   useLayoutEffect(() => {
     let ground: Mesh | undefined;
     scene.traverse((part) => {

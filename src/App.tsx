@@ -41,7 +41,8 @@ type Panel = "naji" | "made";
 export function App() {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
-  const [full, setFull] = useState(false); // the wreath has filled: the show may start
+  const [full, setFull] = useState(false); // the scene is ready: the show starts, the wreath fades
+  const [gone, setGone] = useState(false); // the wreath has faded out
   const [settled, setSettled] = useState(false);
   const [failed, setFailed] = useState(!has3D);
   const [World, setWorld] = useState(() => lazy(loadWorld));
@@ -55,6 +56,7 @@ export function App() {
     setOpen(true);
     setSettled(false);
     setFull(false);
+    setGone(false);
     // Reduced motion: straight to the words, still snow.
     show.t = calm ? TIME.end : 0;
     show.state = "opening"; // the clock waits for the wreath
@@ -64,6 +66,7 @@ export function App() {
     setOpen(false);
     setSettled(false);
     setFull(false);
+    setGone(false);
     show.state = "closed";
     show.t = 0;
   };
@@ -82,6 +85,7 @@ export function App() {
     setWorld(() => lazy(loadWorld));
     setReady(false);
     setFull(false);
+    setGone(false);
     setFailed(false);
     show.t = calm ? TIME.end : 0;
     show.state = open ? "opening" : "closed";
@@ -91,6 +95,7 @@ export function App() {
   const onSettled = useCallback(() => setSettled(true), []);
   const onFull = useCallback(() => {
     setFull(true);
+    if (calm) setGone(true); // reduced motion: no fade, the wreath goes at once
     if (show.state === "opening") show.state = "waiting";
   }, []);
 
@@ -110,7 +115,7 @@ export function App() {
   };
   const panelClosed = () => opener.current?.focus();
 
-  const loading = open && !full && !failed;
+  const loading = open && !gone && !failed;
   const done = open && (settled || failed);
 
   return (
@@ -128,9 +133,13 @@ export function App() {
               </div>
             )}
             {loading && (
-              <div className="loading">
+              <div
+                className="loading"
+                data-leaving={full}
+                onAnimationEnd={(e) => e.target === e.currentTarget && setGone(true)}
+              >
                 <img src={`${BASE}opening.jpg`} alt="" onError={(e) => (e.currentTarget.hidden = true)} />
-                <Wreath ready={ready} calm={calm} onFull={onFull} />
+                <Wreath ready={ready} onFull={onFull} />
               </div>
             )}
             {failed && <Fallback canRetry={has3D} onRetry={tryAgain} />}

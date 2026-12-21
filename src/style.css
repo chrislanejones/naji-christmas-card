@@ -90,10 +90,11 @@ dialog button {
   background: rgb(243 233 214 / 0.85);
 }
 
-/* Quiet links once he has stopped: over the card's corner, or under the card on narrow screens. */
+/* Quiet links once the words are written: over the card's top-left corner (he runs past the
+   bottom corners), or under the card on narrow screens. */
 .links {
   grid-area: card;
-  align-self: end;
+  align-self: start;
   justify-self: start;
   display: flex;
   flex-wrap: wrap;
@@ -128,6 +129,19 @@ dialog button {
   display: grid;
   place-items: center;
   background: linear-gradient(#c9d6e3, #eef2f6);
+}
+
+/* Once the scene is ready the show starts underneath and the loader fades off it. The backdrop is
+   the opening shot, so the fade doesn't jump. */
+.loading[data-leaving="true"] {
+  pointer-events: none;
+  animation: loader-out 0.6s ease-in forwards;
+}
+
+@keyframes loader-out {
+  to {
+    opacity: 0;
+  }
 }
 
 .loading img {

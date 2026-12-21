@@ -4,54 +4,41 @@ import { useEffect, useRef } from "react";
 import { downloaded } from "./downloads";
 
 const PARTS = 8;
-/** The shortest a fill may take, so a quick (or cached) download still shows the wreath filling. */
-const AT_LEAST = 1600;
 const R = 64; // the ring's middle
 
 type Props = {
-  /** The 3D scene is built and its shaders are ready. The last part waits for this. */
+  /** The 3D scene is built and its shaders are ready: the show starts now, full wreath or not. */
   ready: boolean;
-  /** Reduced motion: no minimum wait. */
-  calm: boolean;
-  /** Called once, when the wreath is full and the scene is ready. */
+  /** Called once, as soon as the scene is ready. */
   onFull: () => void;
 };
 
-export function Wreath({ ready, calm, onFull }: Props) {
+export function Wreath({ ready, onFull }: Props) {
   const box = useRef<HTMLDivElement>(null);
-  const percent = useRef<HTMLSpanElement>(null);
-  const isReady = useRef(ready);
-  const full = useRef(onFull);
+
+  // The show doesn't wait for the last parts to light: the camera has to catch Naji coming out
+  // of the barn, and everyone knows what a loader means.
   useEffect(() => {
-    isReady.current = ready;
-    full.current = onFull;
+    if (ready) onFull();
   }, [ready, onFull]);
 
   // One small loop while the wreath is up. It writes to the DOM directly: no React update per frame.
   useEffect(() => {
-    const start = performance.now();
     let frame = 0;
     let shownLit = -1;
-    const tick = (now: number) => {
-      const real = isReady.current ? downloaded() : Math.min(downloaded(), 0.99);
-      const shown = calm ? real : Math.min(real, (now - start) / AT_LEAST);
-      const lit = Math.floor(shown * PARTS + 1e-6);
+    const tick = () => {
+      const lit = Math.floor(downloaded() * PARTS + 1e-6);
       if (lit !== shownLit && box.current) {
         shownLit = lit;
         box.current.querySelectorAll<SVGGElement>(".part").forEach((part, i) => {
           part.classList.toggle("lit", i < lit);
         });
       }
-      if (percent.current) percent.current.textContent = `${Math.floor(shown * 100)}%`;
-      if (shown >= 1) {
-        full.current();
-        return;
-      }
-      frame = requestAnimationFrame(tick);
+      if (lit < PARTS) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [calm]);
+  }, []);
 
   return (
     <div className="wreath" ref={box}>
@@ -68,7 +55,6 @@ export function Wreath({ ready, calm, onFull }: Props) {
       </svg>
       <div className="wreath-words" aria-hidden="true">
         <span>Loading</span>
-        <span ref={percent}>0%</span>
       </div>
     </div>
   );
