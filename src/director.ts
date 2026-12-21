@@ -10,8 +10,8 @@
 // Places are written in Blender's map (x east, y north, z up, meters) with b(), because the
 // farm was laid out there. b() turns them into web coordinates.
 import { MathUtils, Vector3 } from "three";
-import { growView, innerCorners } from "./card";
-import { fovFor, frame, northDown } from "./framing";
+import { growView, INNER, innerCorners, Y } from "./card";
+import { fovFor, frame, northDown, upright } from "./framing";
 import { TIME } from "./show";
 import { smooth, smoother, type Road, type Run, type SceneData } from "./scene";
 
@@ -23,7 +23,7 @@ const shot = (): Shot => ({ at: new Vector3(), look: new Vector3(), fov: 40 });
 
 export function makeDirector(data: SceneData, road: Road, run: Run) {
   const outline = [...data.greeting.lines.top.outline, ...data.greeting.lines.low.outline].map((p) => new Vector3(...p));
-  const ends = new Map<number, { back: Shot; last: Shot; grow: Shot }>();
+  const ends = new Map<number, { back: Shot; last: Shot; grow: Shot; near: Shot }>();
   /** The back camera and the last view depend only on the screen's shape, so they are kept. */
   function settled(aspect: number) {
     const key = Math.round(aspect * 1000);
@@ -31,12 +31,21 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
     if (got) return got;
     const grow = shot();
     growView(aspect, grow);
+    // Upright phones: by the time the farm is up, the camera has moved in on its barn side.
+    const tall = upright(aspect);
+    const near = shot();
+    near.fov = grow.fov;
+    const nearAhead = northDown(44);
+    const barnSide = [INNER.x0 + 1, 3].flatMap((x) => [INNER.z0, 4].map((z) => new Vector3(x, Y.inner, z)));
+    frame(barnSide, nearAhead, near.fov, aspect, 0.01, 0, near.at);
+    near.look.copy(near.at).addScaledVector(nearAhead, 40);
 
-    // The back camera: past the card's bottom edge, the whole farm board in the picture.
+    // The back camera: past the card's bottom edge, the whole farm board in the picture. On an
+    // upright phone it stands closer, lets the sides go, and turns to follow him (backCam).
     const back = shot();
     back.fov = fovFor(34, 46, aspect);
-    const backAhead = northDown(36);
-    frame([...innerCorners(0), ...innerCorners(3)], backAhead, back.fov, aspect, 0.02, 0.05, back.at);
+    const backAhead = northDown(36 + 8 * tall);
+    frame([...innerCorners(0), ...innerCorners(3)], backAhead, back.fov, aspect, 0.02 - 0.32 * tall, 0.05, back.at);
     back.look.copy(back.at).addScaledVector(backAhead, 36);
 
     // Straight down on the words, at least 8% clear on each side (aimed at 10%, so a little of
@@ -47,7 +56,7 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
     const middle = -0.1 * smooth((1.15 - aspect) / 0.3);
     frame(outline, lastAhead, last.fov, aspect, 0.1, middle, last.at);
     last.look.copy(last.at).addScaledVector(lastAhead, 12);
-    got = { back, last, grow };
+    got = { back, last, grow, near };
     if (ends.size > 40) ends.clear();
     ends.set(key, got);
     return got;
@@ -85,7 +94,7 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
     const { back } = settled(aspect);
     naji(t);
     out.at.copy(back.at);
-    out.look.copy(back.look).lerp(c.look.copy(n).add(UP_1), 0.3);
+    out.look.copy(back.look).lerp(c.look.copy(n).add(UP_1), 0.3 + 0.45 * upright(aspect));
     out.fov = back.fov;
   }
 
@@ -135,7 +144,7 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
   return {
     /** The camera at time t, for a card this wide over its height. */
     at(t: number, aspect: number, out: Shot) {
-      const { grow, last } = settled(aspect);
+      const { grow, last, near } = settled(aspect);
       if (t >= TIME.end) {
         out.at.copy(last.at);
         out.look.copy(last.look);
@@ -146,6 +155,7 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
       out.at.copy(grow.at);
       out.look.copy(grow.look);
       out.fov = grow.fov;
+      mix(out, near, upright(aspect) * smoother(t / 2.6), false);
       if (t > 2.4) { door(t, aspect, a); mix(out, a, smoother((t - 2.4) / 1.6), false); }
       // Then cuts: back camera, the hay, back camera, the hill, back camera.
       if (t > CUT.back1) backCam(t, aspect, out);

@@ -53,3 +53,13 @@ export const show: Show = { t: 0, state: "closed", manual: false };
  * the show's clock starts (see card.ts). Here so the page can reset it without loading three.js.
  */
 export const unfold = { u: 0 };
+
+/**
+ * "How this was made": the farm folds flat, then the board's right half (taped, not glued) turns
+ * over onto the left and shows the card's insides. u goes 0 to 1 while `on`, and back when not.
+ */
+export const peel = { on: false, u: 0 };
+/** Seconds to open it, and to put it back. */
+export const PEEL = { open: 3.4, shut: 2.4 };
+/** The farm is flat by here, and then the board starts to turn. Fractions of u. */
+export const FLAT = 0.34;

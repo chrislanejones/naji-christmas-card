@@ -12,7 +12,7 @@ export const FILES = {
   words: "greeting.glb",
   naji: "naji.glb",
   scene: "scene.json",
-  shade: "card-shade.png",
+  shade: "card-shade.webp",
 } as const;
 export type FileKey = keyof typeof FILES;
 export type Urls = Record<FileKey, string>;

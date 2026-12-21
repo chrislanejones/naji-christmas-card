@@ -51,6 +51,19 @@ export function steer(me: Riding, want: Heading, dt: number) {
   return { strides, meters: STRIDE * strides * me.effort };
 }
 
+/**
+ * One step of backing up: he walks slowly backward without turning round. `side` (-1 left, 1 right,
+ * as you see it from behind him) swings his tail that way. His effort goes below zero, and so do the
+ * strides, so his legs walk backward too.
+ */
+export function backUp(me: Riding, side: number, dt: number) {
+  me.effort = Math.max(-0.35, me.effort - dt * (me.effort > 0 ? 1.6 : 0.8));
+  if (me.effort < 0) me.facing += side * 0.8 * dt;
+  me.lean += -me.lean * Math.min(1, dt * 5);
+  const strides = (dt / STRIDE_SECONDS) * 0.75;
+  return me.effort < 0 ? { strides: -strides, meters: STRIDE * strides * me.effort } : { strides, meters: STRIDE * strides * me.effort };
+}
+
 /** Where his four hooves are in the world, written every frame (for the kicked-up snow). */
 type Feet = { feet?: Vector3[] };
 type Steer = { heading: RefObject<Heading>; at: RefObject<Vector3>; drive?: undefined; file?: string } & Feet;
@@ -100,7 +113,10 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
     if (!drive || !place.current || !lift.current) return;
     const d = drive.current;
     const run = actions.run;
-    if (run) run.time = (d.strides * STRIDE_SECONDS) % run.getClip().duration;
+    if (run) {
+      const long = run.getClip().duration;
+      run.time = (((d.strides * STRIDE_SECONDS) % long) + long) % long; // backing up, strides count down
+    }
     blend(run, d.full);
     blend(actions.stand, 1 - d.full);
     mixer.update(0);

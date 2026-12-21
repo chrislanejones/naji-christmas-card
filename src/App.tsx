@@ -3,7 +3,7 @@ import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
 import { Pad } from "./Pad";
 import { useRideKeys } from "./ride";
-import { show, TIME, unfold } from "./show";
+import { peel, show, TIME, unfold } from "./show";
 import { Wreath } from "./Wreath";
 
 const BASE = import.meta.env.BASE_URL;
@@ -13,10 +13,10 @@ const BASE = import.meta.env.BASE_URL;
 const loadWorld = () => import("./World");
 download().catch(() => {}); // a failure shows up again where the 3D scene waits for the files
 
-/** ?to=Bob on the link puts "Merry Christmas, Bob" on the cover. */
-function nameFromLink() {
-  const to = new URLSearchParams(window.location.search).get("to") ?? "";
-  return to
+/** ?to=Bob on the link puts "Merry Christmas, Bob" on the cover, and &from=Becky "from Becky" under it. */
+function nameFromLink(key: "to" | "from") {
+  const name = new URLSearchParams(window.location.search).get(key) ?? "";
+  return name
     .replace(/[^\p{L}\p{M}\s'’.&-]/gu, "")
     .trim()
     .slice(0, 40);
@@ -31,7 +31,8 @@ function canDraw3D() {
   }
 }
 
-const name = nameFromLink();
+const name = nameFromLink("to");
+const from = nameFromLink("from");
 const has3D = canDraw3D();
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const GREETING = "Merry Christmas from Chris, Becky and Naji";
@@ -47,8 +48,8 @@ export function App() {
   const [gone, setGone] = useState(false); // the wreath has faded out
   const [settled, setSettled] = useState(false);
   const [failed, setFailed] = useState(!has3D);
-  const [flipped, setFlipped] = useState(false); // turned over to "How this was made"
-  const [still, setStill] = useState(false); // fully turned over: the 3D stops drawing
+  const [flipped, setFlipped] = useState(false); // "How this was made" is open
+  const [still, setStill] = useState(false); // the board has turned over and lies still
   const [exploring, setExploring] = useState(false); // riding Naji around the farm
   const [takeover, setTakeover] = useState(false); // the 3D card has taken over from the page's closed card
   const [World, setWorld] = useState(() => lazy(loadWorld));
@@ -81,10 +82,13 @@ export function App() {
     setTakeover(false);
     show.state = "closed";
     show.t = 0;
+    peel.on = false;
+    peel.u = 0;
   };
 
   const replay = () => {
     setSettled(false);
+    peel.u = 0; // if the board was still going back down
     show.t = 0;
     show.state = "playing";
   };
@@ -106,6 +110,7 @@ export function App() {
   const onReady = useCallback(() => setReady(true), []);
   const onSettled = useCallback(() => setSettled(true), []);
   const onShown = useCallback(() => setTakeover(true), []);
+  const onPeeled = useCallback(() => setStill(true), []);
   const onFull = useCallback(() => {
     setFull(true);
     if (calm) setGone(true); // reduced motion: no fade, the wreath goes at once
@@ -131,13 +136,17 @@ export function App() {
   };
   const panelClosed = () => opener.current?.focus();
 
-  // "How this was made" turns the whole card over. With reduced motion it just swaps sides.
+  // "How this was made" turns over the board's right half. With no 3D, the picture card turns over
+  // instead. With reduced motion either one just swaps sides.
   const turnOver = (from: HTMLButtonElement) => {
     opener.current = from;
     setFlipped(true);
-    if (calm) setStill(true);
+    if (failed) {
+      if (calm) setStill(true);
+    } else peel.on = true;
   };
   const turnBack = useCallback(() => {
+    peel.on = false;
     setFlipped(false);
     setStill(false);
   }, []);
@@ -145,6 +154,7 @@ export function App() {
   useRideKeys(exploring);
   const explore = (from: HTMLButtonElement) => {
     opener.current = from;
+    peel.u = 0;
     setExploring(true);
   };
   const wasExploring = useRef(false);
@@ -179,19 +189,22 @@ export function App() {
     <main className="table">
       {/* The card lies open on the green table: the whole window is the 3D view. */}
       {!failed && (
-        <div className="scene" role="img" aria-label={sceneWords} data-shown={open && takeover && !flipped}>
+        <div className="scene" role="img" aria-label={sceneWords} data-shown={open && takeover}>
           <Boundary onError={() => setFailed(true)}>
             <Suspense fallback={null}>
               <World
                 calm={calm}
                 open={open}
                 name={name}
-                paused={still}
+                from={from}
+                made={flipped}
+                still={still && flipped}
                 explore={exploring}
                 loader={loader}
                 onShown={onShown}
                 onReady={onReady}
                 onSettled={onSettled}
+                onPeeled={onPeeled}
               />
             </Suspense>
           </Boundary>
@@ -201,9 +214,10 @@ export function App() {
       {/* The closed card: 5 by 7, standing a little open. The 3D card takes over once opened. */}
       <div className="closed" data-gone={open && (takeover || failed)}>
         <div className="under" aria-hidden="true" />
-        <button ref={cover} className="cover" data-open={open} inert={open} onClick={openCard}>
+        <button ref={cover} className="cover" data-open={open} data-named={Boolean(name)} inert={open} onClick={openCard}>
           <img className="art" src={`${BASE}naji-hat.jpg`} alt="" width={400} height={400} />
           <span className="greeting">Merry Christmas{name && `, ${name}`}</span>
+          {from && <span className="from">from {from}</span>}
           <span className="hint">
             <span className="click">Click the card to open</span>
             <span className="tap">Tap the card to open</span>
@@ -211,7 +225,7 @@ export function App() {
         </button>
       </div>
 
-      <div className="overlay" inert={!open || flipped}>
+      <div className="overlay" data-hidden={flipped} inert={!open || flipped}>
         <p className="sr-only" role="status">
           {settled ? GREETING : ""}
         </p>
@@ -221,8 +235,8 @@ export function App() {
               Back to card
             </button>
             <p className="hint-ride">
-              <span className="click">Arrow keys to ride. Drag to look around.</span>
-              <span className="tap">Use the pad to ride. Drag to look around.</span>
+              <span className="click">Arrow keys to ride, down to back up. Drag to look around.</span>
+              <span className="tap">Use the pad to ride, down to back up. Drag to look around.</span>
             </p>
             <Pad />
           </div>
@@ -255,18 +269,21 @@ export function App() {
         )}
       </div>
 
-      {/* Turned over: the hard board's back, with the circuit and the notes. */}
+      {/* The words on the page under the farm, once its board has turned over. */}
+      {done && !failed && <Made back={false} shown={flipped && still} onBack={turnBack} />}
+
+      {/* No 3D: the picture card, and its back with the circuit and the notes. */}
       <div className="stage">
         <div
           className="card"
-          data-flipped={flipped}
-          data-shown={flipped || (open && failed)}
+          data-flipped={flipped && failed}
+          data-shown={open && failed}
           onTransitionEnd={(e) => {
             if (e.target === e.currentTarget && e.propertyName === "transform" && flipped) setStill(true);
           }}
         >
           {failed && open && <Fallback canRetry={has3D} onRetry={tryAgain} />}
-          {done && <Made shown={flipped} onBack={turnBack} />}
+          {done && failed && <Made back shown={flipped} onBack={turnBack} />}
         </div>
       </div>
 

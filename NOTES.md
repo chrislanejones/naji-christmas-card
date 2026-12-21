@@ -9,7 +9,7 @@ snowy 3D world. Started 12-19-2026.
 pnpm dev
 ```
 
-Then open http://localhost:5173/?to=Bob
+Then open http://localhost:5173/?to=Bob&from=Becky
 
 What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/whats-left.md).
 
@@ -19,15 +19,15 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 |---|---|
 | Cover | A 5 × 7 upright hard card on a green table, its cover standing a little open (more on hover). One big button: Naji in his hat, the name, "Click the card to open" (phones say Tap) |
 | Opening | The cover swings over to the left like a store card and the camera backs off to about 38°. The card lies open: a 10 × 7 spread, with the farm on a second hard board glued across both pages |
-| Loading | A wreath with the percent, lying on the board right where the greeting will write itself in, lighting an eighth at a time. The show starts as soon as the farm is ready: the wreath fades and the farm grows up out of the board |
+| Loading | A wreath with the percent, lying on the board right where the greeting will write itself in, lighting an eighth at a time. The show starts as soon as the farm is ready: the wreath fades and the farm pops up out of the board part by part |
 | The run | **Done**: the first run, then 3 laps with a hop over the fence's bottom rail. The greeting settles at 26 s and he stops at the water trough at about 54 s |
 | Naji | The real one, with his Santa hat and red blanket, lit live |
 | Farm | Baked in Blender, the U road, snow falling over the board (none over the table), cut off at the board's edges |
 | Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky and Naji" |
 | Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, Meet Naji, How this was made (top left; along the bottom on upright phones) |
-| Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Back to card or Escape |
-| How this was made | The card's back turns in over the table (it's hard board, with the battery on the back): the card's insides drawn on the left, the notes on the right |
-| The wire | Only on the back (How this was made), not on the farm |
+| Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Down backs him up slowly. He bumps into trees, fences, the trough and the barn, hops the low rail, and knocks the hay over. Back to card or Escape |
+| How this was made | The farm folds flat, then the board's right half (taped, not glued) turns over onto the left and shows the foil, the battery, the speaker and the chip board. The notes are on the page under it (below the card on upright phones) |
+| Text-message preview | `public/preview.jpg`, 1200 × 630 |
 | Reduced motion | Opens straight on the greeting, no laps (he stands at the water trough), snow stands still, the card swaps sides without turning |
 | No WebGL or a failed download | A picture of the greeting, the words as text, Try again |
 | Other pages | The two small panels. The measuring page is not started |
@@ -37,7 +37,7 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 | Seconds | You see |
 |---|---|
 | Before 0 | The cover swings open (1.8 s), the camera backs off to the back camera, the wreath loads on the board |
-| 0 to 2 | Back camera: the farm grows up out of the board, like a pop-up card |
+| 0 to 2 | Back camera: the ground rises, then the trees in a wave, the barn, the bushes, the fences and the hay. On upright phones the camera moves in on the barn meanwhile |
 | 2.4 to 4 | The camera pans and tilts in close to the barn as the doors slide apart (2.4 to 3.4) |
 | 3 to 6.2 | Close: Naji comes out of the barn and through the gate |
 | 6.2 | Cut to the back camera: the whole farm with him running |
@@ -76,13 +76,27 @@ downloads, run this there:
 It bakes the light into the farm and copies these into `public/` (about 3 minutes on the GPU,
 over an hour on the CPU):
 
-| File | What | Size |
+**Then slim them.** The page needs the slim files: Blender's own have no pop-up or bumping data.
+`make_card.sh` still copies its files straight into `public/`, so move them out first:
+
+```sh
+mkdir -p ~/card-raw && mv public/{farm,greeting,naji}.glb public/{card-shade.png,scene.json} ~/card-raw/
+cd tools && npm install && node slim.mjs ~/card-raw ../public
+```
+
+| File | What | From Blender | Slim |
+|---|---|---|---|
+| `farm.glb` | The farm, with the light painted on | 827 KB | **559 KB** |
+| `greeting.glb` | The felt words, and when the pen reaches each part | 213 KB | **105 KB** |
+| `card-shade.webp` | The words' shadow on the snow (`.png` from Blender) | 144 KB | 73 KB |
+| `scene.json` | His road and his run, and what he can bump into | 32 KB | 34 KB |
+| `naji.glb` | Naji, with his hat and blanket | 652 KB | 639 KB |
+
+`tools/slim.mjs` also paints over the black rim and black patches in the ground picture, and tags
+every tree, fence, bush and bale. See ADR-004.
+
+| Other file | What | Size |
 |---|---|---|
-| `farm.glb` | The farm, with the light painted on (full bake, barn trimmed to 942 triangles) | **808 KB** |
-| `greeting.glb` | The felt words, and when the pen reaches each part | **209 KB** |
-| `card-shade.png` | The words' shadow on the snow | 141 KB |
-| `scene.json` | His road and his run, frame by frame | 33 KB |
-| `naji.glb` | Naji, with his hat and blanket | 652 KB |
 | `naji-hat.jpg`, `reveal-*.jpg` | Cover art, the fallback greeting | 23 to 57 KB each |
 
 To change the words, see the top of `card_naji.py` in the Naji folder. The cover uses the same
@@ -119,7 +133,7 @@ http://localhost:5173/play.html
 - Anyone can change the name in the link, so keep private things out of it.
 - Idea: put the name inside the 3D world too. Export one felt letter per file from Blender,
   then the page can spell any name.
-- Idea: `&from=` or a short message per person.
+- `&from=Becky` adds "from Becky" under it. The felt words inside always say Chris, Becky and Naji.
 
 ## Pages to make
 
@@ -187,6 +201,10 @@ Playwright in Chromium, on this laptop, without a real graphics card (SwiftShade
 | Side room at the end, 5 screen sizes | Pass, **8.5%** each side |
 | The built copy served from `/christmas/` | Pass, every file loads |
 
+Checked again after the pop-up, bumping, peel-back and slimming, the same day and the same way (no real
+graphics card): cover, Skip, Replay, Explore, How this was made, Close and open again, turning the
+screen, reduced motion, failed download and Try again. All pass.
+
 Not checked yet:
 
 - A real iPhone and Android phone.
@@ -201,9 +219,11 @@ Not checked yet:
 - Downloads go through `src/downloads.ts`, which counts bytes against the sizes Vite reads from
   `public/` at build time, so the wreath shows real progress without loading three.js.
 - Explore reuses Naji's steering (`steer()` in `src/Naji.tsx`) and keeps him on the farm with
-  `src/explore.ts`: a height grid from the `Farm ground` triangles, the farm's edge and the barn
-  walls (the aisle is open from the big doors). Fences he can run through.
-- The wire's color lives in `src/wire.ts`, used by the back page.
+  `src/explore.ts`: a height grid from the `Farm ground` triangles, the farm's edge, the barn
+  walls (the aisle is open from the big doors), and circles and thick lines for everything else.
+  The hay is `src/hay.ts`.
+- The pop-up is `src/pop.ts`: one number folds the whole farm in the shader.
+- The card's insides are one SVG, `src/circuit.ts`, used on the 3D board and on the no-3D card.
 - The 3D part is one big download (about 1 MB, 272 KB zipped). Vite warns about its size. It loads
   only after the cover is up.
 
@@ -215,6 +235,6 @@ Not checked yet:
 | `chrislanejones.com/christmas/` | Also works, the build uses relative paths |
 
 - `pnpm build` makes the `dist` folder to upload. Nothing is online yet.
-- Needs a preview picture for text messages (an `og:image`). A render of Naji in his hat
-  would do it. The preview will say the same thing for everyone unless a server fills in
-  the name.
+- The text-message preview needs the card's full address. Vercel fills it in by itself. Anywhere
+  else, build with `CARD_URL=https://christmas.chrislanejones.com/ pnpm build`.
+- The preview says the same thing for everyone unless a server fills in the name.

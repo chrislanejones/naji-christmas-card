@@ -3,7 +3,7 @@
 // running north–south through x 0. The farm sits on a second hard board glued across both pages,
 // with a margin of the outer card showing all round.
 import { MathUtils, Vector3 } from "three";
-import { fovFor, frame, northDown } from "./framing";
+import { fovFor, frame, northDown, upright } from "./framing";
 
 const rad = MathUtils.degToRad;
 
@@ -48,6 +48,22 @@ export function closedView(aspect: number, share: number, out: View) {
   return out;
 }
 
+/**
+ * "How this was made": straight down on the open card. Upright screens show only the left page, with
+ * the card's insides on it, in the top half, and the words go under it (style.css, .about).
+ */
+export function madeView(aspect: number, out: View) {
+  out.fov = 34;
+  const top = Y.inner + Y.innerT;
+  const tall = aspect <= 1;
+  const high = tall ? Math.max(PAGE.h / 0.46, PAGE.w / (0.92 * aspect)) : Math.max(SPREAD.h / 0.92, SPREAD.w / (0.95 * aspect));
+  const cx = tall ? SPREAD.x - PAGE.w / 2 : SPREAD.x;
+  const cz = tall ? SPREAD.z + high * 0.245 : SPREAD.z;
+  out.at.set(cx, top + high / 2 / Math.tan(rad(out.fov) / 2), cz + 0.001);
+  out.look.set(cx, top, cz);
+  return out;
+}
+
 /** The spread's corners, and the farm board's, for framing. */
 export const spreadCorners = () => {
   const x0 = SPREAD.x - SPREAD.w / 2, x1 = SPREAD.x + SPREAD.w / 2;
@@ -63,12 +79,14 @@ export const innerCorners = (lift = 0) => [
 
 /**
  * The back camera: outside the card, past its bottom edge, looking up the card at about 38°,
- * far enough back to see the whole card as the farm grows up out of it.
+ * far enough back to see the whole card as the farm grows up out of it. On an upright phone it
+ * looks down more steeply and the card goes nearly edge to edge, so the card fills more of the screen.
  */
 export function growView(aspect: number, out: View) {
   out.fov = fovFor(34, 46, aspect);
-  const ahead = northDown(38);
-  frame(spreadCorners(), ahead, out.fov, aspect, 0.06, 0.0, out.at);
+  const tall = upright(aspect);
+  const ahead = northDown(38 + 24 * tall);
+  frame(spreadCorners(), ahead, out.fov, aspect, 0.06 - 0.05 * tall, 0.0, out.at);
   out.look.copy(out.at).addScaledVector(ahead, 40);
   return out;
 }

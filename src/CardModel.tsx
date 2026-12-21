@@ -5,10 +5,11 @@
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { BoxGeometry, CanvasTexture, Group, MeshBasicMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from "three";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from "three";
 import { closedView, coverAngle, EDGE, growView, INNER, PAGE, SPREAD, UNFOLD, unfold, Y, type View } from "./card";
+import { CIRCUIT, circuitUrl } from "./circuit";
 import { smoother } from "./scene";
-import { show } from "./show";
+import { FLAT, peel, show } from "./show";
 
 const PINE = "#1f4a38";
 const PINE_SIDE = "#173a2c";
@@ -16,10 +17,24 @@ const CREAM = "#ece7da";
 const SNOW = "#eef2f6";
 const BOARD_SIDE = "#d9d4c6";
 
+/**
+ * The farm lying flat, for "How this was made": its ground picture and the snow round it, printed on
+ * the board. The farm (World) hands over the picture and the snow's color, and is hidden meanwhile.
+ */
+export const print = {
+  ground: new MeshBasicMaterial({ toneMapped: false }),
+  snow: new MeshBasicMaterial({ toneMapped: false, color: SNOW }),
+};
+/** The ground picture's place on the board: x from -17 to 17, z from -13.6 to 5.6. */
+const GROUND = { x: 17, z0: -13.6, z1: 5.6 };
+
 type Props = {
+  /** "How this was made" is open: draw the card's insides. */
+  made: boolean;
   /** Opened (or opening). Shut, no frames are drawn, so the hand-over is set up again here. */
   open: boolean;
   name: string;
+  from: string;
   calm: boolean;
   /** Shown on the board while the farm downloads: the wreath. */
   loader?: ReactNode;
@@ -34,14 +49,20 @@ function boardMaterials(top: string, side: string) {
   return [s, s, t, s, s, s];
 }
 
-export function CardModel({ open, name, calm, loader, onShown }: Props) {
+export function CardModel({ made, open, name, from, calm, loader, onShown }: Props) {
   const { camera, size } = useThree();
   const cover = useRef<Group>(null);
   const leftShadow = useRef<MeshBasicMaterial>(null);
   const loaderBox = useRef<HTMLDivElement>(null);
   const views = useMemo(() => ({ shut: view(), open: view() }), []);
   const shown = useRef(false);
-  const front = useCoverPicture(name);
+  const flap = useRef<Group>(null);
+  const flat = useRef<Group>(null);
+  const under = useRef<Mesh>(null);
+  const tapes = useRef<Group>(null);
+  const insides = useInsides(made);
+  const halves = useMemo(() => [printHalf(-1), printHalf(1)], []);
+  const front = useCoverPicture(name, from);
 
   const outerBox = useMemo(() => new BoxGeometry(PAGE.w, Y.outerT, PAGE.h), []);
   const innerBox = useMemo(() => new BoxGeometry(PAGE.w - 1.5, Y.innerT, INNER.z1 - INNER.z0), []);
@@ -58,6 +79,14 @@ export function CardModel({ open, name, calm, loader, onShown }: Props) {
     if (cover.current) cover.current.rotation.z = coverAngle(u);
     if (leftShadow.current) leftShadow.current.opacity = 0.42 * u;
     if (loaderBox.current) loaderBox.current.style.opacity = String(Math.min(1, Math.max(0, (u - 0.8) / 0.2)));
+
+    // The board's right half: taped down, or turned over onto the left.
+    // Unseen, its picture never reaches the graphics chip.
+    if (under.current) under.current.visible = peel.u > 0;
+    if (flap.current && flat.current && tapes.current) {
+      flap.current.rotation.z = Math.PI * smoother((peel.u - FLAT) / (0.94 - FLAT));
+      flat.current.visible = halves[1].visible = halves[1].snow.visible = tapes.current.visible = peel.u >= FLAT;
+    }
 
     // The camera, until the show's clock takes over: straight down on the shut card, then back
     // and down to the back camera as the cover opens.
@@ -103,8 +132,34 @@ export function CardModel({ open, name, calm, loader, onShown }: Props) {
         <meshBasicMaterial ref={leftShadow} map={shadow} transparent opacity={0} depthWrite={false} color="#0b2016" toneMapped={false} />
       </mesh>
 
-      {/* The right page. */}
-      <Page x={right} outerY={outerY} innerY={innerY} outerBox={outerBox} innerBox={innerBox} outerMats={outerMats} innerMats={innerMats} side={1} />
+      {/* The right page: a plain cream page, with the board's right half taped over it. */}
+      <Page x={right} outerY={outerY} innerY={innerY} outerBox={outerBox} outerMats={outerMats} side={1} />
+      <group ref={flap} position={[SPREAD.x, Y.inner, 0]}>
+        <group position={[-SPREAD.x, -Y.inner, 0]}>
+          <mesh geometry={innerBox} material={innerMats} position={[right - 0.75, innerY, (INNER.z0 + INNER.z1) / 2]} />
+          <primitive object={halves[1]} />
+          <primitive object={halves[1].snow} />
+          {/* Its underside: the foil, the battery and the chip board. */}
+          <mesh ref={under} visible={false} rotation-x={Math.PI / 2} position={[right - 0.75, Y.inner - Y.innerT - 0.006, (INNER.z0 + INNER.z1) / 2]}>
+            <planeGeometry args={[PAGE.w - 1.5, INNER.z1 - INNER.z0]} />
+            <meshBasicMaterial map={insides} toneMapped={false} />
+          </mesh>
+        </group>
+      </group>
+      {/* The tape that held it, left on the page. */}
+      <group ref={tapes} visible={false}>
+        {[-11.5, 3.5].map((z, i) => (
+          <mesh key={z} rotation={[-Math.PI / 2, 0, i ? 0.12 : -0.08]} position={[INNER.x1 + 0.1, Y.outer + 0.012, z]}>
+            <planeGeometry args={[1.9, 1.1]} />
+            <meshBasicMaterial color="#dccb95" transparent opacity={0.75} toneMapped={false} />
+          </mesh>
+        ))}
+      </group>
+      {/* The farm folded flat, on the left half. */}
+      <group ref={flat} visible={false}>
+        <primitive object={halves[0]} />
+        <primitive object={halves[0].snow} />
+      </group>
       {/* The fold line, where the margins show it. */}
       <mesh rotation-x={-Math.PI / 2} position={[SPREAD.x, Y.outer + 0.006, SPREAD.z]}>
         <planeGeometry args={[0.08, PAGE.h - 2 * EDGE]} />
@@ -122,15 +177,14 @@ export function CardModel({ open, name, calm, loader, onShown }: Props) {
         </group>
       </group>
 
-      {loader && (
-        // Right where "Merry Christmas from Chris, Becky and Naji" writes itself in (the greeting's
-        // middle in scene.json), and about as big as the words.
-        <Html transform rotation-x={-Math.PI / 2} position={[6.23, Y.inner + 0.05, -0.5]} distanceFactor={13} pointerEvents="none" zIndexRange={[5, 0]}>
-          <div ref={loaderBox} style={{ opacity: 0 }}>
-            {loader}
-          </div>
-        </Html>
-      )}
+      {/* Right where "Merry Christmas from Chris, Becky and Naji" writes itself in (the greeting's
+          middle in scene.json), and about as big as the words. It stays here, empty, once the wreath
+          has gone: taking Html away makes it clean up twice, which threw an error on Close. */}
+      <Html transform rotation-x={-Math.PI / 2} position={[6.23, Y.inner + 0.05, -0.5]} distanceFactor={13} pointerEvents="none" zIndexRange={[5, 0]}>
+        <div ref={loaderBox} style={{ opacity: 0 }}>
+          {loader}
+        </div>
+      </Html>
     </group>
   );
 }
@@ -140,9 +194,10 @@ type PageProps = {
   outerY: number;
   innerY: number;
   outerBox: BoxGeometry;
-  innerBox: BoxGeometry;
+  /** Its half of the glued-in board, when it is glued. */
+  innerBox?: BoxGeometry;
   outerMats: MeshBasicMaterial[];
-  innerMats: MeshBasicMaterial[];
+  innerMats?: MeshBasicMaterial[];
   /** 1 the right page, -1 the left: the glued-in board's half runs right up to the fold. */
   side: 1 | -1;
 };
@@ -157,9 +212,56 @@ function Page({ x, outerY, innerY, outerBox, innerBox, outerMats, innerMats, sid
         <planeGeometry args={[PAGE.w - EDGE, PAGE.h - 2 * EDGE]} />
         <meshBasicMaterial color={CREAM} toneMapped={false} />
       </mesh>
-      <mesh geometry={innerBox} material={innerMats} position={[x - (side * 1.5) / 2, innerY, (INNER.z0 + INNER.z1) / 2]} />
+      {innerBox && <mesh geometry={innerBox} material={innerMats} position={[x - (side * 1.5) / 2, innerY, (INNER.z0 + INNER.z1) / 2]} />}
     </group>
   );
+}
+
+/** Half of the flat farm, left (-1) or right (1), a hair above the board, with the snow under it. */
+function printHalf(side: 1 | -1) {
+  const quad = (x: number, z0: number, z1: number, y: number) => {
+    const [a, b] = side < 0 ? [-x, 0] : [0, x];
+    const g = new BufferGeometry();
+    g.setAttribute("position", new BufferAttribute(new Float32Array([a, y, z0, b, y, z0, a, y, z1, b, y, z1]), 3));
+    const [u0, u1] = side < 0 ? [0, 0.5] : [0.5, 1];
+    g.setAttribute("uv", new BufferAttribute(new Float32Array([u0, 0, u1, 0, u0, 1, u1, 1]), 2));
+    g.setIndex([0, 2, 1, 1, 2, 3]);
+    return g;
+  };
+  const ground = new Mesh(quad(GROUND.x, GROUND.z0, GROUND.z1, Y.inner + 0.04), print.ground);
+  return Object.assign(ground, { snow: new Mesh(quad(INNER.x1, INNER.z0, INNER.z1, Y.inner + 0.012), print.snow) });
+}
+
+/** The card's insides as a picture, drawn the first time "How this was made" opens. */
+function useInsides(wanted: boolean) {
+  const { gl, invalidate } = useThree();
+  const texture = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = CIRCUIT.w;
+    c.height = CIRCUIT.h;
+    const g = c.getContext("2d")!;
+    g.fillStyle = "#e6dfcd";
+    g.fillRect(0, 0, c.width, c.height);
+    const t = new CanvasTexture(c);
+    t.colorSpace = SRGBColorSpace;
+    t.center.set(0.5, 0.5);
+    t.rotation = Math.PI; // like the cover, it lies face down until it turns over
+    t.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
+    return t;
+  }, [gl]);
+  const drawn = useRef(false);
+  useEffect(() => {
+    if (!wanted || drawn.current) return;
+    drawn.current = true;
+    const img = new Image();
+    img.onload = () => {
+      (texture.image as HTMLCanvasElement).getContext("2d")!.drawImage(img, 0, 0, CIRCUIT.w, CIRCUIT.h);
+      texture.needsUpdate = true;
+      invalidate();
+    };
+    img.src = circuitUrl();
+  }, [wanted, texture, invalidate]);
+  return texture;
 }
 
 function view(): View {
@@ -180,7 +282,7 @@ function shadowTexture() {
 }
 
 /** The cover's front, drawn like the page's closed card: green, stitched edge, Naji, the greeting. */
-function useCoverPicture(name: string) {
+function useCoverPicture(name: string, from: string) {
   const state = useMemo(() => {
     const c = document.createElement("canvas");
     c.width = 1000;
@@ -198,18 +300,18 @@ function useCoverPicture(name: string) {
     img.src = `${import.meta.env.BASE_URL}naji-hat.jpg`;
     Promise.all([img.decode().catch(() => {}), document.fonts.load('110px "Pacifico"').catch(() => {})]).then(() => {
       if (!live) return;
-      drawCover(state.canvas, img, name);
+      drawCover(state.canvas, img, name, from);
       state.texture.needsUpdate = true;
       state.ready = true;
     });
     return () => {
       live = false;
     };
-  }, [state, name]);
+  }, [state, name, from]);
   return state;
 }
 
-function drawCover(c: HTMLCanvasElement, img: HTMLImageElement, name: string) {
+function drawCover(c: HTMLCanvasElement, img: HTMLImageElement, name: string, from: string) {
   const g = c.getContext("2d")!;
   const W = c.width, H = c.height;
   g.fillStyle = PINE;
@@ -245,4 +347,11 @@ function drawCover(c: HTMLCanvasElement, img: HTMLImageElement, name: string) {
     g.font = `${size}px Pacifico, Georgia, cursive`;
   }
   lines.forEach((l, i) => g.fillText(l, cx, H * 0.7 + i * size * 1.3));
+  if (!from) return;
+  const y = H * 0.7 + lines.length * size * 1.3;
+  for (size = 58; size > 26; size -= 2) {
+    g.font = `${size}px Pacifico, Georgia, cursive`;
+    if (g.measureText(`from ${from}`).width < W - 180) break;
+  }
+  g.fillText(`from ${from}`, cx, y);
 }

@@ -22,6 +22,13 @@ export type SceneData = {
   spots: Record<string, V3 | V3[] | number | number[]>;
   /** The barn doors, standing open; `shut` is how far each slides to stand nearly closed. */
   doors: Record<string, { at: V3; shut: V3 }>;
+  /**
+   * What Naji can bump into in Explore, from tools/slim.mjs, on the ground plan (x, z): trees, bushes
+   * and posts as [x, z, radius], fence rails as [x1, z1, x2, z2], the hay
+   * bales, and how far each tree's branches reach (for the camera). A bale's `turn`
+   * is the way its narrow side faces.
+   */
+  solid: { circles: number[][]; rails: number[][]; trees: number[][]; bales: { at: V3; wide: number; long: number; tall: number; turn: number }[] };
   greeting: { lines: Record<"top" | "low", { outline: V3[] }> };
 };
 

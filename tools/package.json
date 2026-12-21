@@ -1,0 +1,13 @@
+{
+  "name": "christmas-card-tools",
+  "private": true,
+  "type": "module",
+  "description": "Run by hand after a Blender bake. The card itself never needs these.",
+  "dependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6"
+  }
+}

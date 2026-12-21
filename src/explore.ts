@@ -1,5 +1,6 @@
 // Where Naji may go in Explore: on the farm's own ground (its height from the "Farm ground"
-// mesh), not off its edge, and not through the barn's walls. Fences he may run through.
+// mesh), not off its edge, and not through the barn's walls, the trees, the fences or the trough.
+// Everything he bumps into is a circle or a thick line on the ground plan, never the real shapes.
 import { Vector3, type Mesh } from "three";
 import type { SceneData } from "./scene";
 
@@ -16,6 +17,15 @@ export type Farmland = {
   allowed: (x: number, z: number) => boolean;
   /** Inside the barn's walls (for keeping the camera out). */
   inBarn: (x: number, z: number, margin?: number) => boolean;
+  /** In among a tree's branches (for the camera too). */
+  inTree: (x: number, z: number) => boolean;
+  /**
+   * Pushes a circle at `spot` (x, z) out of whatever solid it is in, by changing `spot`.
+   * True if it touched something.
+   */
+  pushOut: (spot: { x: number; z: number }, radius: number) => boolean;
+  /** How high his hop over the gap's low rail is here: 0 away from it. */
+  hop: (x: number, z: number) => number;
 };
 
 export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
@@ -87,5 +97,36 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     const { u, v } = local(x, z);
     return Math.abs(v) < aisle - BODY && u > -length / 2 + 0.6;
   };
-  return { height, allowed, inBarn };
+
+  // Rails and the trough are thick lines: [x1, z1, x2, z2, half their thickness].
+  const [tx, , tz] = data.spots.trough as number[];
+  const lines = [...data.solid.rails.map((r) => [...r, 0.05]), [tx, tz - 0.32, tx, tz + 0.32, 0.42]];
+  const pushOut = (spot: { x: number; z: number }, radius: number) => {
+    let touched = false;
+    const from = (x: number, z: number, r: number) => {
+      const dx = spot.x - x, dz = spot.z - z;
+      const far = Math.hypot(dx, dz);
+      if (far >= r + radius || far < 1e-6) return;
+      spot.x = x + (dx / far) * (r + radius);
+      spot.z = z + (dz / far) * (r + radius);
+      touched = true;
+    };
+    for (const [x, z, r] of data.solid.circles) from(x, z, r);
+    for (const [x1, z1, x2, z2, r] of lines) {
+      const ex = x2 - x1, ez = z2 - z1;
+      const along = Math.min(1, Math.max(0, ((spot.x - x1) * ex + (spot.z - z1) * ez) / (ex * ex + ez * ez)));
+      from(x1 + ex * along, z1 + ez * along, r);
+    }
+    return touched;
+  };
+
+  // The gap in the field fence has one low rail. He can't bump into it: he hops it, as in his run.
+  const [g1, g2] = data.spots.gapPosts as number[][];
+  const hop = (x: number, z: number) => {
+    if (x < Math.min(g1[0], g2[0]) || x > Math.max(g1[0], g2[0])) return 0;
+    const near = Math.max(0, 1 - Math.abs(z - (g1[2] + g2[2]) / 2) / 1.6);
+    return 0.62 * near * near * (3 - 2 * near);
+  };
+  const inTree = (x: number, z: number) => data.solid.trees.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r + 0.15);
+  return { height, allowed, inBarn, inTree, pushOut, hop };
 }

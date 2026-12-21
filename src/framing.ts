@@ -45,3 +45,6 @@ export const UP = new Vector3(0, 1, 0);
 
 /** Looking `pitch` degrees below the horizon, facing north (up the hill, toward the card's top). */
 export const northDown = (pitch: number) => new Vector3(0, -Math.sin(rad(pitch)), -Math.cos(rad(pitch)));
+
+/** 0 on a wide screen to 1 on a phone held upright, where the card has room above and below but not across. */
+export const upright = (aspect: number) => MathUtils.smoothstep(1.05 - aspect, 0, 0.4);
