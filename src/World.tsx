@@ -1,6 +1,6 @@
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef } from "react";
+import { Suspense, use, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef } from "react";
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -22,22 +22,22 @@ import {
 } from "three";
 import { makeDirector, type Shot } from "./director";
 import { Naji, type Drive } from "./Naji";
-import { BASE, makeRoad, makeRun, SCENE_FILE, type SceneData } from "./scene";
+import { download, type Urls } from "./downloads";
+import { makeRoad, makeRun, type SceneData } from "./scene";
 import { show, TIME, written } from "./show";
 
-/** Built in Blender: ./make_card.sh in the Naji folder (web_farm.py --card). */
-const FARM = `${BASE}farm.glb`;
-const WORDS = `${BASE}greeting.glb`;
-const SHADE = `${BASE}card-shade.png`;
-useGLTF.preload(FARM);
-useGLTF.preload(WORDS);
+// The files are built in Blender (./make_card.sh in the Naji folder, web_farm.py --card) and
+// downloaded by downloads.ts, which counts the bytes for the wreath. Here they are blob: URLs.
+let seen: Urls | null = null;
 
-/** For "Try again": forget a failed download so the next try fetches it fresh. */
+/** For "Try again": forget the last files so the next try parses fresh ones. */
 export function forgetDownloads() {
+  if (!seen) return;
   // One at a time: a list here would name a single cache entry made of all three.
-  for (const file of [FARM, WORDS, `${BASE}naji.glb`]) useGLTF.clear(file);
-  useLoader.clear(FileLoader, SCENE_FILE);
-  useLoader.clear(TextureLoader, SHADE);
+  for (const file of [seen.farm, seen.words, seen.naji]) useGLTF.clear(file);
+  useLoader.clear(FileLoader, seen.scene);
+  useLoader.clear(TextureLoader, seen.shade);
+  seen = null;
 }
 
 // Where the sun is in Blender, so Naji's live light matches the farm's painted light.
@@ -67,7 +67,11 @@ export default function World({ calm, onReady, onSettled }: Props) {
 }
 
 function Farm({ calm, onReady, onSettled }: Props) {
-  const data = useLoader(FileLoader, SCENE_FILE);
+  const urls = use(download());
+  useEffect(() => {
+    seen = urls;
+  }, [urls]);
+  const data = useLoader(FileLoader, urls.scene);
   const scene: SceneData = useMemo(() => JSON.parse(String(data)), [data]);
   const road = useMemo(() => makeRoad(scene), [scene]);
   const run = useMemo(() => makeRun(scene), [scene]);
@@ -144,11 +148,11 @@ function Farm({ calm, onReady, onSettled }: Props) {
   const done = show.state === "done";
   return (
     <>
-      <Land />
-      <Words write={write} />
+      <Land file={urls.farm} />
+      <Words file={urls.words} shadeFile={urls.shade} write={write} />
       <Sun at={drive} />
       <hemisphereLight args={["#e4eefa", "#b9b2a6", 1.5]} />
-      <Naji drive={drive} />
+      <Naji drive={drive} file={urls.naji} />
       <Snow calm={calm} />
       <OrbitControls
         ref={orbit}
@@ -167,8 +171,8 @@ function Farm({ calm, onReady, onSettled }: Props) {
 }
 
 /** The farm, with Blender's light painted in: shown as is, no live lighting. */
-function Land() {
-  const { scene } = useGLTF(FARM);
+function Land({ file }: { file: string }) {
+  const { scene } = useGLTF(file);
   const catcher = useMemo(() => new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), []);
   useLayoutEffect(() => {
     let ground: Mesh | undefined;
@@ -220,9 +224,9 @@ function evenOut(mesh: Mesh) {
 }
 
 /** "Merry Christmas / from Chris, Becky and Naji", written in as the pen moves (write: 0 to 2). */
-function Words({ write }: { write: { value: number } }) {
-  const { scene } = useGLTF(WORDS);
-  const shadeMap = useLoader(TextureLoader, SHADE) as Texture;
+function Words({ file, shadeFile, write }: { file: string; shadeFile: string; write: { value: number } }) {
+  const { scene } = useGLTF(file);
+  const shadeMap = useLoader(TextureLoader, shadeFile) as Texture;
   useLayoutEffect(() => {
     shadeMap.colorSpace = NoColorSpace;
     shadeMap.flipY = false;

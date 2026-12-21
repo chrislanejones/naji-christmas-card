@@ -23,12 +23,13 @@ export function written(t: number) {
 }
 
 /**
- * closed: behind the cover. waiting: opened, the farm is still loading.
+ * closed: behind the cover. opening: opened, the wreath loader is filling.
+ * waiting: the wreath is full, the clock starts on the next frame.
  * playing: the clock runs. done: settled on the words, holding.
  */
 export type Show = {
   t: number;
-  state: "closed" | "waiting" | "playing" | "done";
+  state: "closed" | "opening" | "waiting" | "playing" | "done";
   /** Set by tests and the video recorder: the clock then only moves when t is set. */
   manual: boolean;
 };

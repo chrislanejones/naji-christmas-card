@@ -3,8 +3,6 @@
 import { Vector3 } from "three";
 import { TIME } from "./show";
 
-export const BASE = import.meta.env.BASE_URL;
-export const SCENE_FILE = `${BASE}scene.json`;
 
 type V3 = [number, number, number];
 

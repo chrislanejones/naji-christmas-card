@@ -10,9 +10,8 @@ import {
   type Object3D,
 } from "three";
 
-/** Built in Blender: run ./make_web.sh in the Naji folder. */
-const FILE = `${import.meta.env.BASE_URL}naji.glb`;
-useGLTF.preload(FILE);
+/** Built in Blender: run ./make_web.sh in the Naji folder. The card hands in its own copy (a blob: URL). */
+export const NAJI_FILE = `${import.meta.env.BASE_URL}naji.glb`;
 
 const STRIDE = 3.65; // meters he covers in one stride, at a full gallop
 const STRIDE_SECONDS = 0.8;
@@ -29,13 +28,13 @@ export type Heading = { x: number; z: number };
  */
 export type Drive = { at: Vector3; yaw: number; pitch: number; lean: number; strides: number; full: number };
 
-type Steer = { heading: RefObject<Heading>; at: RefObject<Vector3>; drive?: undefined };
-type Driven = { drive: RefObject<Drive>; heading?: undefined; at?: undefined };
+type Steer = { heading: RefObject<Heading>; at: RefObject<Vector3>; drive?: undefined; file?: string };
+type Driven = { drive: RefObject<Drive>; heading?: undefined; at?: undefined; file?: string };
 
-export function Naji({ heading, at, drive }: Steer | Driven) {
+export function Naji({ heading, at, drive, file = NAJI_FILE }: Steer | Driven) {
   const place = useRef<Group>(null);
   const lift = useRef<Group>(null);
-  const { scene, animations } = useGLTF(FILE);
+  const { scene, animations } = useGLTF(file);
   const { actions, mixer } = useAnimations(animations, scene);
   const now = useRef({ effort: 0, facing: Math.PI / 2, lean: 0 });
 

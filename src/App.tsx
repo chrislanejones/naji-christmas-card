@@ -1,11 +1,14 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { download, restartDownloads } from "./downloads";
 import { show, TIME } from "./show";
+import { Wreath } from "./Wreath";
 
 const BASE = import.meta.env.BASE_URL;
 
-// three.js loads in its own file, so the cover shows right away. It starts loading at once,
-// while the card is still closed.
+// three.js loads in its own file, so the cover shows right away. It and the farm's files start
+// loading at once, while the card is still closed.
 const loadWorld = () => import("./World");
+download().catch(() => {}); // a failure shows up again where the 3D scene waits for the files
 
 /** ?to=Bob on the link puts "Merry Christmas, Bob" on the cover. */
 function nameFromLink() {
@@ -38,6 +41,7 @@ type Panel = "naji" | "made";
 export function App() {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
+  const [full, setFull] = useState(false); // the wreath has filled: the show may start
   const [settled, setSettled] = useState(false);
   const [failed, setFailed] = useState(!has3D);
   const [World, setWorld] = useState(() => lazy(loadWorld));
@@ -50,14 +54,16 @@ export function App() {
     if (open) return;
     setOpen(true);
     setSettled(false);
+    setFull(false);
     // Reduced motion: straight to the words, still snow.
     show.t = calm ? TIME.end : 0;
-    show.state = "waiting";
+    show.state = "opening"; // the clock waits for the wreath
   };
 
   const closeCard = () => {
     setOpen(false);
     setSettled(false);
+    setFull(false);
     show.state = "closed";
     show.t = 0;
   };
@@ -72,15 +78,21 @@ export function App() {
     loadWorld()
       .then((m) => m.forgetDownloads())
       .catch(() => {});
+    restartDownloads().catch(() => {});
     setWorld(() => lazy(loadWorld));
     setReady(false);
+    setFull(false);
     setFailed(false);
-    show.t = 0;
-    show.state = open ? "waiting" : "closed";
+    show.t = calm ? TIME.end : 0;
+    show.state = open ? "opening" : "closed";
   };
 
   const onReady = useCallback(() => setReady(true), []);
   const onSettled = useCallback(() => setSettled(true), []);
+  const onFull = useCallback(() => {
+    setFull(true);
+    if (show.state === "opening") show.state = "waiting";
+  }, []);
 
   // Closing hands focus back to the cover; a replay hands it to Skip.
   const wasOpen = useRef(false);
@@ -98,7 +110,7 @@ export function App() {
   };
   const panelClosed = () => opener.current?.focus();
 
-  const loading = open && !ready && !failed;
+  const loading = open && !full && !failed;
   const done = open && (settled || failed);
 
   return (
@@ -116,9 +128,9 @@ export function App() {
               </div>
             )}
             {loading && (
-              <div className="loading" role="status">
+              <div className="loading">
                 <img src={`${BASE}opening.jpg`} alt="" onError={(e) => (e.currentTarget.hidden = true)} />
-                <p>Loading Naji's farm…</p>
+                <Wreath ready={ready} calm={calm} onFull={onFull} />
               </div>
             )}
             {failed && <Fallback canRetry={has3D} onRetry={tryAgain} />}
@@ -128,7 +140,7 @@ export function App() {
             <button className="close" onClick={closeCard}>
               Close the card
             </button>
-            {open && !settled && !failed && (
+            {open && full && !settled && !failed && (
               <button ref={skip} className="skip" onClick={() => (show.t = TIME.end)}>
                 Skip to greeting
               </button>
