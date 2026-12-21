@@ -76,10 +76,10 @@ over an hour on the CPU):
 
 | File | What | Size |
 |---|---|---|
-| `farm.glb` | The farm, with the light painted on | **983 KB** |
+| `farm.glb` | The farm, with the light painted on (full bake, barn trimmed to 942 triangles) | **808 KB** |
 | `greeting.glb` | The felt words, and when the pen reaches each part | **209 KB** |
 | `card-shade.png` | The words' shadow on the snow | 141 KB |
-| `scene.json` | His road and his run, frame by frame | 29 KB |
+| `scene.json` | His road and his run, frame by frame | 33 KB |
 | `naji.glb` | Naji, with his hat and blanket | 652 KB |
 | `naji-hat.jpg`, `reveal-*.jpg` | Cover art, the fallback greeting | 23 to 57 KB each |
 
