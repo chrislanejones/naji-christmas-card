@@ -78,6 +78,12 @@ export function makeRoad(data: SceneData, laps = LAPS) {
     onRound(roadMeters: number, k: number) {
       return k === 0 ? roadMeters : leave + lap.length + (k - 1) * round + (roadMeters - rejoin);
     },
+    /** Which path he is on at these course meters, and how far along it. */
+    where(meters: number) {
+      const m = Math.max(0, Math.min(length, meters));
+      const p = piece(m);
+      return { lap: p.path === lap, meters: p.start + m - p.from };
+    },
     /** Writes the spot at this distance into out. */
     at(meters: number, out: Vector3) {
       const p = piece(Math.max(0, Math.min(length, meters)));

@@ -22,6 +22,7 @@ import {
 } from "three";
 import { makeDirector, type Shot } from "./director";
 import { Kicks } from "./Kicks";
+import { Wire } from "./Wire";
 import { Naji, type Drive } from "./Naji";
 import { download, type Urls } from "./downloads";
 import { makeRoad, makeRun, smooth, type SceneData } from "./scene";
@@ -160,6 +161,7 @@ function Farm({ calm, onReady, onSettled }: Props) {
       <hemisphereLight args={["#e4eefa", "#b9b2a6", 1.5]} />
       <Naji drive={drive} file={urls.naji} feet={feet} />
       <Kicks feet={feet} ground={drive} />
+      <Wire data={scene} road={road} run={run} calm={calm} />
       <Snow calm={calm} />
       <OrbitControls
         ref={orbit}
