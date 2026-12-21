@@ -83,6 +83,7 @@ function Farm({ calm, explore = false, onReady, onSettled }: Props) {
   const scene: SceneData = useMemo(() => JSON.parse(String(data)), [data]);
   const road = useMemo(() => makeRoad(scene), [scene]);
   const run = useMemo(() => makeRun(scene, road), [scene, road]);
+  const trough = scene.spots.trough as number[] | undefined; // where his hay used to be
   const director = useMemo(() => makeDirector(scene, road, run), [scene, road, run]);
 
   const write = useMemo(() => ({ value: 0 }), []);
@@ -102,7 +103,7 @@ function Farm({ calm, explore = false, onReady, onSettled }: Props) {
   const { camera, size, gl, scene: world, invalidate } = useThree();
 
   // One clock for everything: the camera, Naji, the doors, the pen and the snow all read show.t.
-  // It keeps going past the greeting (the camera holds there) until he stands by his hay.
+  // It keeps going past the greeting (the camera holds there) until he stands at the water trough.
   useFrame((_, delta) => {
     if (show.state === "waiting") show.state = "playing";
     // Riding keeps it going too, for the snow his hooves kick up.
@@ -115,7 +116,7 @@ function Farm({ calm, explore = false, onReady, onSettled }: Props) {
     if (show.state === "closed") show.t = 0;
   }, -3);
 
-  // Naji and the pen, from the clock. With reduced motion he just stands by his hay.
+  // Naji and the pen, from the clock. With reduced motion he just stands at the water trough.
   useFrame(({ camera: eye }, delta) => {
     const t = show.t;
     if (explore) {
@@ -129,6 +130,12 @@ function Farm({ calm, explore = false, onReady, onSettled }: Props) {
     road.at(now.meters, d.at);
     road.tangent(now.meters, ahead);
     d.yaw = Math.atan2(ahead.x, ahead.z);
+    // Pulling up at the end of his last lap, he turns to look right at the iced-over water trough.
+    if (trough && now.meters > road.length - 6) {
+      const look = Math.atan2(trough[0] - d.at.x, trough[2] - d.at.z);
+      const off = Math.atan2(Math.sin(look - d.yaw), Math.cos(look - d.yaw));
+      d.yaw += off * (1 - now.full);
+    }
     d.pitch = -Math.asin(Math.max(-1, Math.min(1, ahead.y)));
     d.lean = -road.lean(now.meters);
     d.strides = now.strides;

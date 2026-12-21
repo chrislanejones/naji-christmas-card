@@ -9,7 +9,7 @@ type Path = { length: number; step: number; points: V3[]; lean: number[] };
 export type SceneData = {
   fps: number;
   strideFrames: number;
-  /** Barn to the stop by his hay. */
+  /** Barn to the stop at the water trough. */
   road: Path;
   /**
    * Scene 3: from the field turn over the fence gap and back onto the lane. It leaves the road
@@ -42,7 +42,7 @@ function makePath(path: Path) {
 
 /**
  * His whole course: the first run to the field turn, then `laps` times the lap over the fence and
- * back round the U, and on the last time round he stops by his hay. Distances along it are
+ * back round the U, and on the last time round he stops at the water trough. Distances along it are
  * "course meters"; the road's own landmarks map into each time round.
  */
 export function makeRoad(data: SceneData, laps = LAPS) {

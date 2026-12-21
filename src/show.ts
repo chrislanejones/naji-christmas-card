@@ -3,7 +3,7 @@
 
 /**
  * How many times he goes round after the first run, hopping the field fence each time. On the
- * last one he stops by his hay. The camera plan needs at least 2 (lap 2 is the close-ups).
+ * last one he stops at the water trough. The camera plan needs at least 2 (lap 2 is the close-ups).
  */
 export const LAPS = 3;
 

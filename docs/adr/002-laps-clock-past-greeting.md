@@ -4,7 +4,7 @@ Date: 2026-12-21   Status: proposed
 ## Context
 Scene 3 asks for more of Naji: after the first run he leaves the road, hops the
 bottom rail of the field fence and rejoins the lane, three more times, then stops
-by his hay. The camera gets a low fence shot and lap-2 close-ups, so the rise,
+at the water trough. The camera gets a low fence shot and lap-2 close-ups, so the rise,
 the writing and the greeting move one lap later. The barn doors now slide open
 on the clock. ADR-001's clock stopped at `TIME.end`, the moment the greeting
 settles, but the laps run well past that.
@@ -26,6 +26,8 @@ settles, but the laps run well past that.
     `hop: { at, span, height }`. The hop is raised points in the lap itself.
   - `doors`: per node (`Barn door left`, `Barn door right`), `at` (open) and
     `shut` (the slide to nearly shut), in web coordinates.
+  - `spots.trough` replaces `spots.hisHay`: the water trough (card_trough.py)
+    stands where his hay was, and he turns to face it as he stops.
   - `spots.gapPosts`, `spots.bottomRail` (height, half-thickness), and
     `spots.barnSize` (length, width, aisle half-width) for Explore. The web
     falls back to the naji_route.py numbers if `barnSize` is missing.

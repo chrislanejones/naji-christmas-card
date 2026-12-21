@@ -17,7 +17,7 @@ Then open http://localhost:5173/?to=Bob
 |---|---|
 | Cover | One big button: Naji in his hat, the name, "Click the card to open" (phones say Tap) |
 | Loading | A wreath where the signature will be, lighting an eighth at a time as the files arrive. The show starts as soon as the farm is ready and the wreath fades off it |
-| The run | **Done**: the first run, then 3 laps with a hop over the fence's bottom rail. The greeting settles at about 33 s and he stops by his hay at about 54 s |
+| The run | **Done**: the first run, then 3 laps with a hop over the fence's bottom rail. The greeting settles at about 33 s and he stops at the water trough at about 54 s |
 | Naji | The real one, with his Santa hat and red blanket, lit live |
 | Farm | Baked in Blender, the U road, falling snow |
 | Greeting | Written into the snow by a pen as the camera rises: "Merry Christmas / from Chris, Becky and Naji" |
@@ -25,7 +25,7 @@ Then open http://localhost:5173/?to=Bob
 | Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Back to card or Escape |
 | How this was made | The whole card turns over: the card's insides drawn on the left page, the notes on the right |
 | The wire | The wire from the back page runs round the farm along the outside edge of his road |
-| Reduced motion | Opens straight on the greeting, no laps (he stands by his hay), snow stands still, the card swaps sides without turning |
+| Reduced motion | Opens straight on the greeting, no laps (he stands at the water trough), snow stands still, the card swaps sides without turning |
 | No WebGL or a failed download | A picture of the greeting, the words as text, Try again |
 | Other pages | The two small panels. The measuring page is not started |
 
@@ -43,9 +43,12 @@ Then open http://localhost:5173/?to=Bob
 | 24.8 | The words start writing themselves in, top line first |
 | 27 to 32.8 | High over the farm, then it turns until the words fill the card |
 | 32.8 on | It holds on the greeting. He passes at its lower-left and lower-right edges, never over the words, and hops at 27.3 and 38.1 |
-| About 54 | Naji stops by his hay |
+| About 54 | Naji stops at the water trough |
 
-- The clock keeps counting after the greeting settles (`TIME.end`), until he stands by his hay.
+- Where his hay was there is now a black plastic water trough, iced over, with an empty milk
+  jug floating in it (half full of frozen water, no label). Horses knock the jug with their noses
+  to break the ice, so it sits in a patch of open water. He stops and looks at it; he doesn't drink.
+- The clock keeps counting after the greeting settles (`TIME.end`), until he stands at the water trough.
   Skip jumps to the greeting at any point and he finishes his laps underneath it.
 - All the timing lives in `src/show.ts` (`TIME`, `LAPS`), and the shot marks are worked out from
   his run in `src/director.ts`. One clock drives everything, and React never redraws per frame.

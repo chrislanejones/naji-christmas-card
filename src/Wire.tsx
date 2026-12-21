@@ -50,7 +50,7 @@ export function Wire({ data, road, run, calm }: Props) {
   useFrame(() => {
     const t = show.t;
     const now = road.where(run.at(t).meters);
-    // On while he runs, gone once he stands by his hay (and never with reduced motion).
+    // On while he runs, gone once he stands at the water trough (and never with reduced motion).
     const on = calm ? 0 : Math.min(1, t / 1.5) * (1 - Math.min(1, Math.max(0, t - run.stops) / 1.5));
     const path = now.lap ? "lap" : "road";
     const lengths = along.current[path];
