@@ -1,0 +1,113 @@
+:root {
+  --pine: #1f4a38;
+  --pine-deep: #173a2c;
+  --thread: #f3e9d6;
+  --snow: #edf2f7;
+  --sky: #b9ccdf;
+  font-family: Georgia, "Times New Roman", serif;
+  color: var(--pine-deep);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  cursor: pointer;
+}
+
+.table {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: linear-gradient(var(--sky), var(--snow));
+  perspective: 2200px;
+}
+
+.card {
+  position: relative;
+  width: min(92vw, 130dvh);
+  height: min(82dvh, 120vw);
+  transform-style: preserve-3d;
+}
+
+.inside,
+.cover {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+}
+
+.inside {
+  overflow: hidden;
+  background: var(--sky);
+  box-shadow: 0 24px 60px rgb(23 58 44 / 0.28);
+}
+
+.close {
+  position: absolute;
+  right: 16px;
+  top: 16px;
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: var(--thread);
+}
+
+.cover {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.2em;
+  padding: 2rem;
+  text-align: center;
+  color: var(--thread);
+  background: var(--pine);
+  transform-origin: left center;
+  backface-visibility: hidden;
+  transition: transform 1.4s cubic-bezier(0.6, 0, 0.2, 1);
+}
+
+/* The stitched edge, like Naji's seams. */
+.cover::after {
+  content: "";
+  position: absolute;
+  inset: 16px;
+  border: 3px dashed var(--thread);
+  border-radius: 6px;
+  opacity: 0.75;
+}
+
+.cover[data-open="true"] {
+  transform: rotateY(-170deg);
+}
+
+.greeting {
+  font-size: clamp(2.5rem, 9vmin, 6rem);
+  font-family: Pacifico, Georgia, cursive;
+  line-height: 1.35;
+  max-width: 14ch;
+  text-wrap: balance;
+}
+
+.hint {
+  font-size: 1.15rem;
+}
+
+:focus-visible {
+  outline: 3px solid #b3202c;
+  outline-offset: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover {
+    transition: none;
+  }
+}
