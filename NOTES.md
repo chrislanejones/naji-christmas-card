@@ -15,16 +15,17 @@ Then open http://localhost:5173/?to=Bob
 
 | Piece | State |
 |---|---|
-| Cover | One big button: Naji in his hat, the name, "Click the card to open" (phones say Tap) |
-| Loading | A wreath where the signature will be, lighting an eighth at a time as the files arrive. The show starts as soon as the farm is ready and the wreath fades off it |
-| The run | **Done**: the first run, then 3 laps with a hop over the fence's bottom rail. The greeting settles at about 33 s and he stops at the water trough at about 54 s |
+| Cover | A 5 × 7 upright hard card on a green table, its cover standing a little open (more on hover). One big button: Naji in his hat, the name, "Click the card to open" (phones say Tap) |
+| Opening | The cover swings over to the left like a store card and the camera backs off to about 38°. The card lies open: a 10 × 7 spread, with the farm on a second hard board glued across both pages |
+| Loading | A wreath with the percent, lying on the board right where the greeting will write itself in, lighting an eighth at a time. The show starts as soon as the farm is ready: the wreath fades and the farm grows up out of the board |
+| The run | **Done**: the first run, then 3 laps with a hop over the fence's bottom rail. The greeting settles at 26 s and he stops at the water trough at about 54 s |
 | Naji | The real one, with his Santa hat and red blanket, lit live |
-| Farm | Baked in Blender, the U road, falling snow |
-| Greeting | Written into the snow by a pen as the camera rises: "Merry Christmas / from Chris, Becky and Naji" |
-| Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, Meet Naji, How this was made (top left, clear of him) |
+| Farm | Baked in Blender, the U road, snow falling over the board (none over the table), cut off at the board's edges |
+| Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky and Naji" |
+| Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, Meet Naji, How this was made (top left; along the bottom on upright phones) |
 | Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Back to card or Escape |
-| How this was made | The whole card turns over (it's hard board, with the battery on the back): the card's insides drawn on the left, the notes on the right |
-| The wire | The wire from the back page runs round the farm along the outside edge of his road |
+| How this was made | The card's back turns in over the table (it's hard board, with the battery on the back): the card's insides drawn on the left, the notes on the right |
+| The wire | Only on the back (How this was made), not on the farm |
 | Reduced motion | Opens straight on the greeting, no laps (he stands at the water trough), snow stands still, the card swaps sides without turning |
 | No WebGL or a failed download | A picture of the greeting, the words as text, Try again |
 | Other pages | The two small panels. The measuring page is not started |
@@ -33,16 +34,18 @@ Then open http://localhost:5173/?to=Bob
 
 | Seconds | You see |
 |---|---|
-| 0 | Low by the barn, the doors nearly shut, the snow falling |
-| 2.4 to 3.4 | The doors slide apart, like automatic doors |
-| 3 to 5 | Naji comes out of the barn and through the gate |
-| 5 to 12 | The camera rides beside him round the U and past the hay |
-| 12.6 to 16.6 | Up by the field fence for the back stretch, then down low as he hops the bottom rail (16.6) |
-| 17.8 to 23 | Lap 2 close-ups, about 2 s each: his face and hat, his hooves kicking up snow, beside him with the blanket |
-| 23.1 | The camera rises |
-| 24.8 | The words start writing themselves in, top line first |
-| 27 to 32.8 | High over the farm, then it turns until the words fill the card |
-| 32.8 on | It holds on the greeting. He passes at its lower-left and lower-right edges, never over the words, and hops at 27.3 and 38.1 |
+| Before 0 | The cover swings open (1.8 s), the camera backs off to the back camera, the wreath loads on the board |
+| 0 to 2 | Back camera: the farm grows up out of the board, like a pop-up card |
+| 2.4 to 4 | The camera pans and tilts in close to the barn as the doors slide apart (2.4 to 3.4) |
+| 3 to 6.2 | Close: Naji comes out of the barn and through the gate |
+| 6.2 | Cut to the back camera: the whole farm with him running |
+| About 9 to 11.7 | Cut to the hay camera: he goes away round the hay bales and comes back past them |
+| 11.7 to 13.2 | Back camera |
+| 13.2 to 15.1 | Close: down the hill toward us |
+| 15.1 to 16.6 | Back camera as he comes round to the fence |
+| 16.6 to 21.6 | As he hops the bottom rail, a slow hover up and over the words, ending straight above them |
+| 19.8 | The words start writing themselves in, top line first |
+| 26 on | It holds on the greeting. He runs round the road at its edges, and hops at 27.3 and 38.1 |
 | About 54 | Naji stops at the water trough |
 
 - Where his hay was there is now a black plastic water trough, iced over, with an empty milk
@@ -52,10 +55,12 @@ Then open http://localhost:5173/?to=Bob
   Skip jumps to the greeting at any point and he finishes his laps underneath it.
 - All the timing lives in `src/show.ts` (`TIME`, `LAPS`), and the shot marks are worked out from
   his run in `src/director.ts`. One clock drives everything, and React never redraws per frame.
-- Blends between shots near him swing round him (angle, distance and height about his spot),
-  so the camera never passes through him. Checked every 0.05 s from 3.5 to 24 s.
-- The words fill the card with at least 8% of room at each side. An upright phone gets its own,
-  higher view.
+- The camera mostly sits on the back camera, past the card's bottom edge, and cuts in close
+  for a couple of seconds at a time (the barn, the hay, the hill), so nobody gets seasick.
+- The last view looks straight down (88°) on the words with about 10% of room at each side, so
+  a little of his road shows round them.
+- The card's size and parts are in `src/card.ts`; the 3D card (boards, cover, shadow, the wreath
+  on the board) is `src/CardModel.tsx`. See ADR-003.
 
 ## The lettering and the farm
 
@@ -76,7 +81,7 @@ over an hour on the CPU):
 | `card-shade.png` | The words' shadow on the snow | 141 KB |
 | `scene.json` | His road and his run, frame by frame | 29 KB |
 | `naji.glb` | Naji, with his hat and blanket | 652 KB |
-| `opening.jpg`, `naji-hat.jpg`, `reveal-*.jpg` | Loading picture, cover art, the fallback greeting | 23 to 57 KB each |
+| `naji-hat.jpg`, `reveal-*.jpg` | Cover art, the fallback greeting | 23 to 57 KB each |
 
 To change the words, see the top of `card_naji.py` in the Naji folder. The cover uses the same
 font, Pacifico.
@@ -189,14 +194,14 @@ Not checked yet:
 ## Code notes
 
 - `eslint.config.js` turns off one React rule (`react-hooks/immutability`) for `World.tsx`,
-  `Naji.tsx`, `Kicks.tsx` and `Wire.tsx`. Three.js objects change every frame on purpose, and that
+  `Naji.tsx`, `Kicks.tsx` and `CardModel.tsx`. Three.js objects change every frame on purpose, and that
   rule can't tell.
 - Downloads go through `src/downloads.ts`, which counts bytes against the sizes Vite reads from
   `public/` at build time, so the wreath shows real progress without loading three.js.
 - Explore reuses Naji's steering (`steer()` in `src/Naji.tsx`) and keeps him on the farm with
   `src/explore.ts`: a height grid from the `Farm ground` triangles, the farm's edge and the barn
   walls (the aisle is open from the big doors). Fences he can run through.
-- The wire's color lives in `src/wire.ts`, shared by the back page and the farm.
+- The wire's color lives in `src/wire.ts`, used by the back page.
 - The 3D part is one big download (about 1 MB, 272 KB zipped). Vite warns about its size. It loads
   only after the cover is up.
 
