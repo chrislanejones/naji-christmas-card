@@ -1,6 +1,6 @@
-// The back of the card, for "How this was made": two white pages with a fold. The left page shows
+// The back of the card, for "How this was made": hard board, like the inside. The left half shows
 // the card's insides (a coin battery in its clip, a little circuit board, a speaker and wires), the
-// right page says how it was made. Plain SVG and CSS, no three.js.
+// right half says how it was made. Plain SVG and CSS, no three.js.
 import { useEffect, useRef, type CSSProperties } from "react";
 import { WIRE } from "./wire";
 

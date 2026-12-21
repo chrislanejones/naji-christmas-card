@@ -23,7 +23,7 @@ Then open http://localhost:5173/?to=Bob
 | Greeting | Written into the snow by a pen as the camera rises: "Merry Christmas / from Chris, Becky and Naji" |
 | Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, Meet Naji, How this was made (top left, clear of him) |
 | Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Back to card or Escape |
-| How this was made | The whole card turns over: the card's insides drawn on the left page, the notes on the right |
+| How this was made | The whole card turns over (it's hard board, with the battery on the back): the card's insides drawn on the left, the notes on the right |
 | The wire | The wire from the back page runs round the farm along the outside edge of his road |
 | Reduced motion | Opens straight on the greeting, no laps (he stands at the water trough), snow stands still, the card swaps sides without turning |
 | No WebGL or a failed download | A picture of the greeting, the words as text, Try again |

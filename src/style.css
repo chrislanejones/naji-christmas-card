@@ -69,9 +69,13 @@ button {
 /* The card is green stock (like its cover) with paper mounted on it almost to the edge, on both
    sides: the farm inside, the circuit and notes on the back. */
 .card {
-  --edge: clamp(6px, 1.1vmin, 11px);
+  --edge: clamp(6px, 1.1vmin, 11px); /* the green card stock showing at the edge */
+  --board: clamp(6px, 1.2vmin, 12px); /* then the cream board's margin */
+  --board-color: #ece7da;
 }
 
+/* The card is hard board, not paper (the battery is on the back): green edge, a cream inset
+   margin, then the farm, the same on both sides. */
 .inside::after {
   content: "";
   position: absolute;
@@ -80,7 +84,8 @@ button {
   pointer-events: none;
   box-shadow:
     inset 0 0 0 var(--edge) var(--pine),
-    inset 0 0 0 calc(var(--edge) + 1px) rgb(23 58 44 / 0.35);
+    inset 0 0 0 calc(var(--edge) + var(--board)) var(--board-color),
+    inset 0 0 0 calc(var(--edge) + var(--board) + 1px) rgb(23 58 44 / 0.3);
 }
 
 .inside {
@@ -428,57 +433,31 @@ dialog li + li {
   }
 }
 
-/* The back of the card: two white pages and the fold between them. */
+/* The back of the card: the same hard board, the circuit and the notes side by side on it. */
 .back {
   position: absolute;
   inset: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  padding: var(--edge);
+  padding: calc(var(--edge) + var(--board) + 1px);
   border-radius: 10px;
   overflow: hidden;
   color: var(--pine-deep);
-  background: var(--pine);
-  box-shadow: 0 24px 60px rgb(23 58 44 / 0.28);
+  background: #f7f4ec;
+  box-shadow:
+    inset 0 0 0 var(--edge) var(--pine),
+    inset 0 0 0 calc(var(--edge) + var(--board)) var(--board-color),
+    inset 0 0 0 calc(var(--edge) + var(--board) + 1px) rgb(23 58 44 / 0.3),
+    0 24px 60px rgb(23 58 44 / 0.28);
   transform: rotateY(180deg);
   backface-visibility: hidden;
 }
 
-.back::after {
-  content: "";
-  position: absolute;
-  inset: var(--edge) auto var(--edge) 50%;
-  width: 56px;
-  translate: -50% 0;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    rgb(60 50 30 / 0) 0%,
-    rgb(60 50 30 / 0.07) 38%,
-    rgb(60 50 30 / 0.16) 49%,
-    rgb(255 255 255 / 0.6) 51%,
-    rgb(60 50 30 / 0.06) 62%,
-    rgb(60 50 30 / 0) 100%
-  );
-}
 
 .page {
   position: relative;
   min-height: 0;
   overflow: hidden;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
-}
-
-.circuit {
-  border-radius: 3px 0 0 3px;
-}
-
-.words {
-  border-radius: 0 3px 3px 0;
-}
-
-.circuit {
-  background: linear-gradient(90deg, #fbfaf6 70%, #f1eee6);
 }
 
 /* The drawing fits the page; its long wire runs on past the left edge, where the page cuts it. */
@@ -510,7 +489,6 @@ dialog li + li {
 .words {
   overflow-y: auto;
   padding: clamp(18px, 4%, 40px) clamp(18px, 6%, 52px);
-  background: linear-gradient(90deg, #f1eee6, #fbfaf6 30%);
 }
 
 .words h2 {
@@ -543,38 +521,11 @@ dialog li + li {
   box-shadow: 0 2px 8px rgb(23 58 44 / 0.18);
 }
 
-/* Upright phones: the pages stack, the fold runs across, the words scroll. */
+/* Upright phones: the circuit above, the notes below, the notes scroll. */
 @media (max-aspect-ratio: 1/1) {
   .back {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 40%) minmax(0, 1fr);
-  }
-  .circuit {
-    border-radius: 3px 3px 0 0;
-  }
-  .words {
-    border-radius: 0 0 3px 3px;
-  }
-  .back::after {
-    inset: calc(var(--edge) + (100% - 2 * var(--edge)) * 0.4) var(--edge) auto var(--edge);
-    width: auto;
-    height: 56px;
-    translate: 0 -50%;
-    background: linear-gradient(
-      180deg,
-      rgb(60 50 30 / 0) 0%,
-      rgb(60 50 30 / 0.07) 38%,
-      rgb(60 50 30 / 0.16) 49%,
-      rgb(255 255 255 / 0.6) 51%,
-      rgb(60 50 30 / 0.06) 62%,
-      rgb(60 50 30 / 0) 100%
-    );
-  }
-  .circuit {
-    background: linear-gradient(180deg, #fbfaf6 70%, #f1eee6);
-  }
-  .words {
-    background: linear-gradient(180deg, #f1eee6, #fbfaf6 20%);
   }
 }
 
