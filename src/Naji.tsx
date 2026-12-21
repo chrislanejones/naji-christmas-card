@@ -28,6 +28,29 @@ export type Heading = { x: number; z: number };
  */
 export type Drive = { at: Vector3; yaw: number; pitch: number; lean: number; strides: number; full: number };
 
+/** How he is going while you ride him: which way he faces, how hard he runs, how far he leans. */
+export type Riding = { effort: number; facing: number; lean: number };
+
+/**
+ * One step of riding him: turn toward the heading the short way round, slow for sharp turns like
+ * a real horse, lean into the turn. Returns the strides he takes and the meters he covers.
+ */
+export function steer(me: Riding, want: Heading, dt: number) {
+  const going = want.x !== 0 || want.z !== 0;
+  let off = 0;
+  if (going) {
+    const goal = Math.atan2(want.x, want.z);
+    off = Math.atan2(Math.sin(goal - me.facing), Math.cos(goal - me.facing));
+    me.facing += Math.sign(off) * Math.min(Math.abs(off), TURN * dt);
+  }
+  const effort = going ? Math.max(0.3, 1 - Math.abs(off) / 2.2) : 0;
+  me.effort += Math.sign(effort - me.effort) * Math.min(Math.abs(effort - me.effort), dt * (going ? 1.1 : 0.8));
+  me.lean += (-Math.sign(off) * Math.min(Math.abs(off), 0.14) * me.effort - me.lean) * Math.min(1, dt * 5);
+  // Shorter, slower steps as he stops, so his hooves match the ground. Same rule as the Blender run.
+  const strides = (dt / STRIDE_SECONDS) * (1 - 0.42 * (1 - me.effort));
+  return { strides, meters: STRIDE * strides * me.effort };
+}
+
 /** Where his four hooves are in the world, written every frame (for the kicked-up snow). */
 type Feet = { feet?: Vector3[] };
 type Steer = { heading: RefObject<Heading>; at: RefObject<Vector3>; drive?: undefined; file?: string } & Feet;
@@ -38,7 +61,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
   const lift = useRef<Group>(null);
   const { scene, animations } = useGLTF(file);
   const { actions, mixer } = useAnimations(animations, scene);
-  const now = useRef({ effort: 0, facing: Math.PI / 2, lean: 0 });
+  const now = useRef<Riding>({ effort: 0, facing: Math.PI / 2, lean: 0 });
 
   const hooves = useMemo(() => {
     const found: Object3D[] = [];
@@ -103,28 +126,11 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
     if (!heading || !at || !place.current || !lift.current) return;
     const dt = Math.min(delta, 0.05);
     const me = now.current;
-    const want = heading.current;
-    const going = want.x !== 0 || want.z !== 0;
-
-    // Turn toward the arrow, the short way round.
-    let off = 0;
-    if (going) {
-      const goal = Math.atan2(want.x, want.z);
-      off = Math.atan2(Math.sin(goal - me.facing), Math.cos(goal - me.facing));
-      me.facing += Math.sign(off) * Math.min(Math.abs(off), TURN * dt);
-    }
-    // He slows for sharp turns, like a real horse.
-    const effort = going ? Math.max(0.3, 1 - Math.abs(off) / 2.2) : 0;
-    me.effort += Math.sign(effort - me.effort) * Math.min(Math.abs(effort - me.effort), dt * (going ? 1.1 : 0.8));
-    me.lean += (-Math.sign(off) * Math.min(Math.abs(off), 0.14) * me.effort - me.lean) * Math.min(1, dt * 5);
-
-    // Shorter, slower steps as he stops, so his hooves match the ground. Same rule as the Blender run.
-    const strides = (dt / STRIDE_SECONDS) * (1 - 0.42 * (1 - me.effort));
+    const { strides, meters: speed } = steer(me, heading.current, dt);
     blend(actions.run, me.effort);
     blend(actions.stand, 1 - me.effort);
     mixer.update(strides * STRIDE_SECONDS * (me.effort > 0 ? 1 : 0));
 
-    const speed = STRIDE * strides * me.effort;
     const p = place.current.position;
     p.x = clamp(p.x + Math.sin(me.facing) * speed);
     p.z = clamp(p.z + Math.cos(me.facing) * speed);

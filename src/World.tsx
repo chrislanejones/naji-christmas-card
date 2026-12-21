@@ -23,7 +23,9 @@ import {
 import { makeDirector, type Shot } from "./director";
 import { Kicks } from "./Kicks";
 import { Wire } from "./Wire";
-import { Naji, type Drive } from "./Naji";
+import { Naji, steer, type Drive, type Heading, type Riding } from "./Naji";
+import { makeFarmland, type Farmland } from "./explore";
+import { ride } from "./ride";
 import { download, type Urls } from "./downloads";
 import { makeRoad, makeRun, smooth, type SceneData } from "./scene";
 import { show, TIME, written } from "./show";
@@ -49,11 +51,13 @@ type Props = {
   calm: boolean;
   /** The card is turned over: stop drawing (the clock waits too). */
   paused?: boolean;
+  /** Riding Naji around the farm with the keys or the thumb pad. */
+  explore?: boolean;
   onReady: () => void;
   onSettled: () => void;
 };
 
-export default function World({ calm, paused = false, onReady, onSettled }: Props) {
+export default function World({ calm, paused = false, explore = false, onReady, onSettled }: Props) {
   return (
     <Canvas
       shadows="percentage"
@@ -64,13 +68,13 @@ export default function World({ calm, paused = false, onReady, onSettled }: Prop
     >
       <color attach="background" args={["#c9d6e3"]} />
       <Suspense fallback={null}>
-        <Farm calm={calm} onReady={onReady} onSettled={onSettled} />
+        <Farm calm={calm} explore={explore} onReady={onReady} onSettled={onSettled} />
       </Suspense>
     </Canvas>
   );
 }
 
-function Farm({ calm, onReady, onSettled }: Props) {
+function Farm({ calm, explore = false, onReady, onSettled }: Props) {
   const urls = use(download());
   useEffect(() => {
     seen = urls;
@@ -88,13 +92,21 @@ function Farm({ calm, onReady, onSettled }: Props) {
   const feet = useMemo<Vector3[]>(() => [], []);
   const orbit = useRef<ComponentRef<typeof OrbitControls>>(null);
   const placedFor = useRef(0); // the card shape the settled camera was placed for
+  // Explore: how he is going, where he may go, and whether the last frame was riding.
+  const riding = useRef<Riding>({ effort: 0, facing: 0, lean: 0 });
+  const farmland = useRef<Farmland | null>(null);
+  const rodeLast = useRef(false);
+  const aimedLast = useRef(false);
+  const want = useMemo<Heading>(() => ({ x: 0, z: 0 }), []);
+  const spare = useMemo(() => new Vector3(), []);
   const { camera, size, gl, scene: world, invalidate } = useThree();
 
   // One clock for everything: the camera, Naji, the doors, the pen and the snow all read show.t.
   // It keeps going past the greeting (the camera holds there) until he stands by his hay.
   useFrame((_, delta) => {
     if (show.state === "waiting") show.state = "playing";
-    const running = show.state === "playing" || (show.state === "done" && show.t < run.stops + 1);
+    // Riding keeps it going too, for the snow his hooves kick up.
+    const running = show.state === "playing" || (show.state === "done" && (show.t < run.stops + 1 || explore));
     if (running && !show.manual && !document.hidden) show.t += Math.min(delta, 0.1);
     if (show.state === "playing" && show.t >= TIME.end) {
       show.state = "done";
@@ -104,8 +116,14 @@ function Farm({ calm, onReady, onSettled }: Props) {
   }, -3);
 
   // Naji and the pen, from the clock. With reduced motion he just stands by his hay.
-  useFrame(() => {
+  useFrame(({ camera: eye }, delta) => {
     const t = show.t;
+    if (explore) {
+      rideOn(eye.position, Math.min(delta, 0.05));
+      write.value = written(t);
+      return;
+    }
+    rodeLast.current = false;
     const now = run.at(calm ? Infinity : t);
     const d = drive.current;
     road.at(now.meters, d.at);
@@ -118,11 +136,85 @@ function Farm({ calm, onReady, onSettled }: Props) {
     write.value = written(t);
   }, -2);
 
+  /** Explore: steer him with the keys or the pad, on the farm's ground, around the barn walls. */
+  function rideOn(eye: Vector3, dt: number) {
+    const d = drive.current;
+    const me = riding.current;
+    if (!farmland.current) farmland.current = makeFarmland(findGround(world), scene);
+    const land = farmland.current;
+    if (!rodeLast.current) {
+      Object.assign(me, { effort: 0, facing: d.yaw, lean: 0 });
+      rodeLast.current = true;
+    }
+    // "Up" always means away from you, even after you drag the view around (as in play.tsx).
+    const turn = Math.atan2(eye.x - d.at.x, eye.z - d.at.z);
+    want.x = ride.x * Math.cos(turn) + ride.z * Math.sin(turn);
+    want.z = -ride.x * Math.sin(turn) + ride.z * Math.cos(turn);
+    if (ride.x === 0 && ride.z === 0) want.x = want.z = 0;
+    const { strides, meters } = steer(me, want, dt);
+    const x = d.at.x + Math.sin(me.facing) * meters;
+    const z = d.at.z + Math.cos(me.facing) * meters;
+    // Slide along a wall or the farm's edge; head-on, he pulls up.
+    if (land.allowed(x, z)) d.at.set(x, d.at.y, z);
+    else if (land.allowed(x, d.at.z)) d.at.x = x;
+    else if (land.allowed(d.at.x, z)) d.at.z = z;
+    else me.effort = Math.max(0, me.effort - dt * 3);
+    const here = land.height(d.at.x, d.at.z);
+    if (!Number.isNaN(here)) d.at.y = here;
+    const fx = Math.sin(me.facing) * 0.9, fz = Math.cos(me.facing) * 0.9;
+    const rise = land.height(d.at.x + fx, d.at.z + fz) - land.height(d.at.x - fx, d.at.z - fz);
+    d.pitch = Number.isNaN(rise) ? 0 : -Math.atan2(rise, 1.8);
+    d.yaw = me.facing;
+    d.lean = me.lean;
+    d.strides += strides;
+    d.full = me.effort;
+  }
+
+  /** Explore: the camera rides along behind him; drag to look around him. */
+  function follow(cam: PerspectiveCamera, dt: number) {
+    const controls = orbit.current;
+    const d = drive.current;
+    spare.copy(d.at).y += 1.1;
+    if (!controls) return;
+    if (!aimedLast.current) {
+      aimedLast.current = true;
+      cam.position.set(d.at.x - Math.sin(d.yaw) * 6.5, d.at.y + 2.8, d.at.z - Math.cos(d.yaw) * 6.5);
+      controls.target.copy(spare);
+      cam.fov = 45;
+      cam.updateProjectionMatrix();
+    } else {
+      const ease = 1 - Math.exp(-dt * 6);
+      const dx = (spare.x - controls.target.x) * ease;
+      const dy = (spare.y - controls.target.y) * ease;
+      const dz = (spare.z - controls.target.z) * ease;
+      controls.target.x += dx;
+      controls.target.y += dy;
+      controls.target.z += dz;
+      cam.position.x += dx;
+      cam.position.y += dy;
+      cam.position.z += dz;
+    }
+    // Keep the camera out of the snow and out of the barn.
+    const land = farmland.current;
+    if (land) {
+      for (let k = 0; k < 24 && land.inBarn(cam.position.x, cam.position.z, 0.3); k++) cam.position.lerp(controls.target, 0.1);
+      const ground = land.height(cam.position.x, cam.position.z);
+      if (!Number.isNaN(ground) && cam.position.y < ground + 0.6) cam.position.y = ground + 0.6;
+    }
+    controls.update();
+  }
+
   // The camera, from the clock. Once settled it holds, and the drag controls take over.
-  useFrame(() => {
+  useFrame((_, delta) => {
     const cam = camera as PerspectiveCamera;
     const aspect = size.width / Math.max(1, size.height);
     const controls = orbit.current;
+    if (explore) {
+      follow(cam, Math.min(delta, 0.05));
+      placedFor.current = 0; // back to the card: the greeting view is placed again
+      return;
+    }
+    aimedLast.current = false;
     if (show.state === "done") {
       if (placedFor.current === aspect) return;
       placedFor.current = aspect;
@@ -148,14 +240,14 @@ function Farm({ calm, onReady, onSettled }: Props) {
   // Ready once everything has loaded and its shaders are built, so the first frames don't stall.
   useEffect(() => {
     gl.compile(world, camera);
-    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene }); // for tests
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current }); // for tests
     onReady();
   }, [gl, world, camera, onReady, director, road, run, scene]);
 
   const done = show.state === "done";
   return (
     <>
-      <Land file={urls.farm} doors={scene.doors} />
+      <Land file={urls.farm} doors={scene.doors} explore={explore} />
       <Words file={urls.words} shadeFile={urls.shade} write={write} />
       <Sun at={drive} />
       <hemisphereLight args={["#e4eefa", "#b9b2a6", 1.5]} />
@@ -165,22 +257,23 @@ function Farm({ calm, onReady, onSettled }: Props) {
       <Snow calm={calm} />
       <OrbitControls
         ref={orbit}
-        enabled={done}
+        enabled={done || explore}
         enablePan={false}
         enableDamping={false}
-        minDistance={6}
-        maxDistance={18}
-        minPolarAngle={0.05}
-        maxPolarAngle={0.95}
-        minAzimuthAngle={-0.7}
-        maxAzimuthAngle={0.7}
+        // Riding: close behind him, all the way round. The greeting: a little drag either way.
+        minDistance={explore ? 2.5 : 6}
+        maxDistance={explore ? 11 : 18}
+        minPolarAngle={explore ? 0.25 : 0.05}
+        maxPolarAngle={explore ? 1.4 : 0.95}
+        minAzimuthAngle={explore ? -Infinity : -0.7}
+        maxAzimuthAngle={explore ? Infinity : 0.7}
       />
     </>
   );
 }
 
 /** The farm, with Blender's light painted in: shown as is, no live lighting. */
-function Land({ file, doors }: { file: string; doors: SceneData["doors"] }) {
+function Land({ file, doors, explore }: { file: string; doors: SceneData["doors"]; explore: boolean }) {
   const { scene } = useGLTF(file);
   const catcher = useMemo(() => new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), []);
   // The barn doors slide along the front wall like automatic doors: nearly shut at first, open
@@ -195,7 +288,7 @@ function Land({ file, doors }: { file: string; doors: SceneData["doors"] }) {
   }, [scene, doors]);
   useFrame(() => {
     // Up high his long shadow would run across the words as he passes: keep only a trace of it.
-    catcher.opacity = 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.god - TIME.rise));
+    catcher.opacity = explore ? 0.3 : 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.god - TIME.rise));
     const open = smooth((show.t - TIME.doors) / (TIME.doorsOpen - TIME.doors));
     for (const door of sliding) door.node.position.copy(door.open).addScaledVector(door.shut, 1 - open);
   });
@@ -402,4 +495,15 @@ function Snow({ calm, count = 1600 }: { calm: boolean; count?: number }) {
     if (!calm) material.uniforms.uTime.value += Math.min(delta, 0.1);
   });
   return <points geometry={geometry} material={material} frustumCulled={false} renderOrder={3} />;
+}
+
+/** The farm's own ground (not its see-through shadow copy). */
+function findGround(world: Object3D): Mesh {
+  let ground: Mesh | undefined;
+  world.traverse((o) => {
+    const mesh = o as Mesh;
+    if (mesh.isMesh && /ground/i.test(mesh.name) && mesh.userData.catcher !== true) ground = mesh;
+  });
+  if (!ground) throw new Error("The farm has no ground mesh");
+  return ground;
 }

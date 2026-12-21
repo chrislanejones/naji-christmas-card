@@ -1,6 +1,8 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
+import { Pad } from "./Pad";
+import { useRideKeys } from "./ride";
 import { show, TIME } from "./show";
 import { Wreath } from "./Wreath";
 
@@ -47,11 +49,13 @@ export function App() {
   const [failed, setFailed] = useState(!has3D);
   const [flipped, setFlipped] = useState(false); // turned over to "How this was made"
   const [still, setStill] = useState(false); // fully turned over: the 3D stops drawing
+  const [exploring, setExploring] = useState(false); // riding Naji around the farm
   const [World, setWorld] = useState(() => lazy(loadWorld));
   const cover = useRef<HTMLButtonElement>(null);
   const skip = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const naji = useRef<HTMLDialogElement>(null);
+  const backToCard = useRef<HTMLButtonElement>(null);
 
   const openCard = () => {
     if (open) return;
@@ -66,6 +70,7 @@ export function App() {
 
   const closeCard = () => {
     setOpen(false);
+    setExploring(false);
     setFlipped(false);
     setStill(false);
     setSettled(false);
@@ -129,6 +134,25 @@ export function App() {
     setFlipped(false);
     setStill(false);
   }, []);
+  // Explore: ride him with the keys or the pad. Back to card (or Escape) returns to the greeting.
+  useRideKeys(exploring);
+  const explore = (from: HTMLButtonElement) => {
+    opener.current = from;
+    setExploring(true);
+  };
+  const wasExploring = useRef(false);
+  useEffect(() => {
+    if (exploring) backToCard.current?.focus();
+    else if (wasExploring.current) opener.current?.focus();
+    wasExploring.current = exploring;
+    if (!exploring) return;
+    const press = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExploring(false);
+    };
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
+  }, [exploring]);
+
   const wasFlipped = useRef(false);
   useEffect(() => {
     if (wasFlipped.current && !flipped) opener.current?.focus();
@@ -153,7 +177,7 @@ export function App() {
               <div className="scene" role="img" aria-label={sceneWords}>
                 <Boundary onError={() => setFailed(true)}>
                   <Suspense fallback={null}>
-                    <World calm={calm} paused={still} onReady={onReady} onSettled={onSettled} />
+                    <World calm={calm} paused={still} explore={exploring} onReady={onReady} onSettled={onSettled} />
                   </Suspense>
                 </Boundary>
               </div>
@@ -172,9 +196,22 @@ export function App() {
             <p className="sr-only" role="status">
               {settled ? GREETING : ""}
             </p>
-            <button className="close" onClick={closeCard}>
-              Close the card
-            </button>
+            {exploring ? (
+              <div className="riding">
+                <button ref={backToCard} onClick={() => setExploring(false)}>
+                  Back to card
+                </button>
+                <p className="hint-ride">
+                  <span className="click">Arrow keys to ride. Drag to look around.</span>
+                  <span className="tap">Use the pad to ride. Drag to look around.</span>
+                </p>
+                <Pad />
+              </div>
+            ) : (
+              <button className="close" onClick={closeCard}>
+                Close the card
+              </button>
+            )}
             {open && full && !settled && !failed && (
               <button ref={skip} className="skip" onClick={() => (show.t = TIME.end)}>
                 Skip to greeting
@@ -192,8 +229,9 @@ export function App() {
           {done && <Made shown={flipped} onBack={turnBack} />}
         </div>
         {done && (
-          <nav className="links" aria-label="More" inert={flipped} data-hidden={flipped}>
+          <nav className="links" aria-label="More" inert={flipped || exploring} data-hidden={flipped || exploring}>
             {!failed && <button onClick={replay}>Replay</button>}
+            {!failed && <button onClick={(e) => explore(e.currentTarget)}>Explore</button>}
             <button onClick={(e) => meetNaji(e.currentTarget)}>Meet Naji</button>
             <button onClick={(e) => turnOver(e.currentTarget)}>How this was made</button>
           </nav>
