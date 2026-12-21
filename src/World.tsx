@@ -1,187 +1,376 @@
 import { OrbitControls, useGLTF } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef } from "react";
-import type { Group, Mesh, Points } from "three";
+import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef } from "react";
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DirectionalLight,
+  FileLoader,
+  MeshBasicMaterial,
+  MultiplyBlending,
+  NoColorSpace,
+  Object3D,
+  PerspectiveCamera,
+  ShaderMaterial,
+  ShadowMaterial,
+  TextureLoader,
+  Vector3,
+  type Mesh,
+  type Texture,
+} from "three";
+import { makeDirector, type Shot } from "./director";
+import { Naji, type Drive } from "./Naji";
+import { BASE, makeRoad, makeRun, SCENE_FILE, type SceneData } from "./scene";
+import { show, TIME, written } from "./show";
 
-const ROAD_RADIUS = 3;
-const LAP_SECONDS = 16; // same as one lap in the Blender video
-const SNOW_TOP = 7;
+/** Built in Blender: ./make_card.sh in the Naji folder (web_farm.py --card). */
+const FARM = `${BASE}farm.glb`;
+const WORDS = `${BASE}greeting.glb`;
+const SHADE = `${BASE}card-shade.png`;
+useGLTF.preload(FARM);
+useGLTF.preload(WORDS);
 
-/** Built in Blender: see text_naji.py in the Naji folder. */
-const GREETING = `${import.meta.env.BASE_URL}greeting.glb`;
-useGLTF.preload(GREETING);
+/** For "Try again": forget a failed download so the next try fetches it fresh. */
+export function forgetDownloads() {
+  // One at a time: a list here would name a single cache entry made of all three.
+  for (const file of [FARM, WORDS, `${BASE}naji.glb`]) useGLTF.clear(file);
+  useLoader.clear(FileLoader, SCENE_FILE);
+  useLoader.clear(TextureLoader, SHADE);
+}
 
-export default function World({ running }: { running: boolean }) {
-  const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Where the sun is in Blender, so Naji's live light matches the farm's painted light.
+const SUN = new Vector3(0.453, -0.665, -0.593).normalize();
 
-  // Phones held upright need to stand back to fit the whole road.
-  const upright = window.innerHeight > window.innerWidth;
+type Props = {
+  calm: boolean;
+  onReady: () => void;
+  onSettled: () => void;
+};
 
+export default function World({ calm, onReady, onSettled }: Props) {
   return (
     <Canvas
       shadows="percentage"
       dpr={[1, 2]}
-      camera={{ position: upright ? [0, 6.5, 18] : [0, 4.6, 12.2], fov: 40 }}
-      frameloop={running && !calm ? "always" : "demand"}
+      camera={{ fov: 40, near: 0.1, far: 400, position: [-2.6, 2.25, 8.9] }}
+      frameloop="always"
+      aria-hidden
     >
-      <color attach="background" args={["#b9ccdf"]} />
-      <fog attach="fog" args={["#dfe8f0", 18, 42]} />
-      <hemisphereLight args={["#eaf2fb", "#b8b0a4", 1.6]} />
-      <directionalLight
-        position={[6, 12, 9]}
-        intensity={2.4}
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-normalBias={0.04}
-      >
-        {/* Wide enough to cover both lines of lettering. */}
-        <orthographicCamera attach="shadow-camera" args={[-9, 9, 9, -9, 1, 40]} />
-      </directionalLight>
-
-      <mesh rotation-x={-Math.PI / 2} receiveShadow>
-        <circleGeometry args={[40, 64]} />
-        <meshStandardMaterial color="#f4f7fb" roughness={1} />
-      </mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.01} receiveShadow>
-        <ringGeometry args={[ROAD_RADIUS - 0.5, ROAD_RADIUS + 0.5, 96]} />
-        <meshStandardMaterial color="#d9c29a" roughness={1} />
-      </mesh>
-
+      <color attach="background" args={["#c9d6e3"]} />
       <Suspense fallback={null}>
-        <Greeting />
+        <Farm calm={calm} onReady={onReady} onSettled={onSettled} />
       </Suspense>
-      <Pine />
-      <StandInHorse />
-      <Snow />
-      <OrbitControls
-        target={[0, 1.3, 0]}
-        enablePan={false}
-        minDistance={4}
-        maxDistance={24}
-        maxPolarAngle={1.5}
-      />
     </Canvas>
   );
 }
 
-/** "Merry Christmas" on candy canes, "from Chris, Becky and Naji" on the snowbank. */
-function Greeting() {
-  const { scene } = useGLTF(GREETING);
+function Farm({ calm, onReady, onSettled }: Props) {
+  const data = useLoader(FileLoader, SCENE_FILE);
+  const scene: SceneData = useMemo(() => JSON.parse(String(data)), [data]);
+  const road = useMemo(() => makeRoad(scene), [scene]);
+  const run = useMemo(() => makeRun(scene), [scene]);
+  const director = useMemo(() => makeDirector(scene, road, run), [scene, road, run]);
+
+  const write = useMemo(() => ({ value: 0 }), []);
+  const drive = useRef<Drive>({ at: new Vector3(), yaw: 0, pitch: 0, lean: 0, strides: 0, full: 0 });
+  const view = useRef<Shot>({ at: new Vector3(), look: new Vector3(), fov: 40 });
+  const ahead = useMemo(() => new Vector3(), []);
+  const orbit = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const placedFor = useRef(0); // the card shape the settled camera was placed for
+  const { camera, size, gl, scene: world, invalidate } = useThree();
+
+  // One clock for everything: the camera, Naji, the pen and the snow all read show.t.
+  useFrame((_, delta) => {
+    if (show.state === "waiting") show.state = "playing";
+    if (show.state === "playing" && !show.manual && !document.hidden) show.t += Math.min(delta, 0.1);
+    if (show.state === "playing" && show.t >= TIME.end) {
+      show.state = "done";
+      onSettled();
+    }
+    if (show.state === "closed") show.t = 0;
+  }, -3);
+
+  // Naji and the pen, from the clock.
+  useFrame(() => {
+    const t = show.state === "done" ? Math.max(show.t, TIME.end) : show.t;
+    const now = run.at(t);
+    const d = drive.current;
+    road.at(now.meters, d.at);
+    road.tangent(now.meters, ahead);
+    d.yaw = Math.atan2(ahead.x, ahead.z);
+    d.pitch = -Math.asin(Math.max(-1, Math.min(1, ahead.y)));
+    d.lean = -road.lean(now.meters);
+    d.strides = now.strides;
+    d.full = now.full;
+    write.value = written(t);
+  }, -2);
+
+  // The camera, from the clock. Once settled it holds, and the drag controls take over.
+  useFrame(() => {
+    const cam = camera as PerspectiveCamera;
+    const aspect = size.width / Math.max(1, size.height);
+    const controls = orbit.current;
+    if (show.state === "done") {
+      if (placedFor.current === aspect) return;
+      placedFor.current = aspect;
+      const last = director.last(aspect);
+      cam.position.copy(last.at);
+      cam.fov = last.fov;
+      cam.updateProjectionMatrix();
+      if (controls) {
+        controls.target.copy(last.look);
+        controls.update();
+      } else cam.lookAt(last.look);
+      invalidate();
+      return;
+    }
+    placedFor.current = 0;
+    director.at(show.t, aspect, view.current);
+    cam.position.copy(view.current.at);
+    cam.fov = view.current.fov;
+    cam.updateProjectionMatrix();
+    cam.lookAt(view.current.look);
+  }, -1);
+
+  // Ready once everything has loaded and its shaders are built, so the first frames don't stall.
   useEffect(() => {
+    gl.compile(world, camera);
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world }); // for tests
+    onReady();
+  }, [gl, world, camera, onReady]);
+
+  const done = show.state === "done";
+  return (
+    <>
+      <Land />
+      <Words write={write} />
+      <Sun at={drive} />
+      <hemisphereLight args={["#e4eefa", "#b9b2a6", 1.5]} />
+      <Naji drive={drive} />
+      <Snow calm={calm} />
+      <OrbitControls
+        ref={orbit}
+        enabled={done}
+        enablePan={false}
+        enableDamping={false}
+        minDistance={6}
+        maxDistance={18}
+        minPolarAngle={0.05}
+        maxPolarAngle={0.95}
+        minAzimuthAngle={-0.7}
+        maxAzimuthAngle={0.7}
+      />
+    </>
+  );
+}
+
+/** The farm, with Blender's light painted in: shown as is, no live lighting. */
+function Land() {
+  const { scene } = useGLTF(FARM);
+  const catcher = useMemo(() => new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), []);
+  useLayoutEffect(() => {
+    let ground: Mesh | undefined;
     scene.traverse((part) => {
-      if ((part as Mesh).isMesh) part.castShadow = part.receiveShadow = true;
+      const mesh = part as Mesh;
+      if (!mesh.isMesh || mesh.userData.painted) return;
+      const old = mesh.material as MeshBasicMaterial;
+      mesh.material = new MeshBasicMaterial({
+        map: old.map ?? null,
+        vertexColors: Boolean(mesh.geometry.getAttribute("color")),
+        toneMapped: false,
+        fog: false,
+        depthWrite: !/sky/i.test(mesh.name),
+      });
+      if (/sky/i.test(mesh.name)) mesh.renderOrder = -1;
+      if (/snow_?field/i.test(mesh.name)) evenOut(mesh);
+      mesh.userData.painted = true;
+      if (/ground/i.test(mesh.name)) ground = mesh;
     });
-  }, [scene]);
+    // Naji's shadow lands on a see-through copy of the ground.
+    if (ground && !ground.userData.catcher) {
+      const copy = ground.clone();
+      copy.material = catcher;
+      copy.receiveShadow = true;
+      copy.renderOrder = 1;
+      copy.userData = { painted: true, catcher: true };
+      ground.userData.catcher = copy;
+      ground.parent?.add(copy);
+    }
+  }, [scene, catcher]);
   return <primitive object={scene} />;
 }
 
-function Pine() {
-  return (
-    <group>
-      <mesh position-y={0.3} castShadow>
-        <cylinderGeometry args={[0.16, 0.2, 0.6]} />
-        <meshStandardMaterial color="#6f4a30" />
-      </mesh>
-      {[0, 1, 2].map((i) => (
-        <mesh key={i} position-y={1.1 + i * 0.65} castShadow>
-          <coneGeometry args={[1.15 - i * 0.28, 1.2, 24]} />
-          <meshStandardMaterial color="#3f6b4c" roughness={1} />
-        </mesh>
-      ))}
-    </group>
-  );
-}
-
-/** Boxes for now. Swap for <Naji /> once the compressed .glb exists (see NOTES.md). */
-function StandInHorse() {
-  const track = useRef<Group>(null);
-  const body = useRef<Group>(null);
-
-  useFrame(({ clock }) => {
-    const t = clock.elapsedTime;
-    if (track.current) track.current.rotation.y = (t / LAP_SECONDS) * Math.PI * 2;
-    if (body.current) {
-      body.current.position.y = Math.abs(Math.sin(t * 7)) * 0.12;
-      body.current.rotation.z = Math.sin(t * 7) * 0.06;
-    }
-  });
-
-  return (
-    <group ref={track}>
-      {/* Faces +x at the front of the ring, which is the way the track turns. */}
-      <group ref={body} position-z={ROAD_RADIUS}>
-        <Box at={[0, 0.85, 0]} size={[1, 0.42, 0.36]} />
-        <Box at={[0.55, 1.2, 0]} size={[0.24, 0.62, 0.22]} tilt={-0.5} />
-        <Box at={[0.8, 1.45, 0]} size={[0.42, 0.2, 0.2]} tilt={-0.35} />
-        <Box at={[-0.58, 0.8, 0]} size={[0.1, 0.5, 0.1]} tilt={-0.35} color="#3a2318" />
-        {[-0.38, 0.38].flatMap((x) =>
-          [-0.12, 0.12].map((z) => (
-            <Box key={`${x}${z}`} at={[x, 0.35, z]} size={[0.11, 0.7, 0.11]} />
-          )),
-        )}
-        <mesh position={[0.66, 1.72, 0]} rotation-z={0.3} castShadow>
-          <coneGeometry args={[0.13, 0.36, 20]} />
-          <meshStandardMaterial color="#b3202c" roughness={1} />
-        </mesh>
-      </group>
-    </group>
-  );
-}
-
-type Vec3 = [number, number, number];
-
-function Box({
-  at,
-  size,
-  tilt = 0,
-  color = "#8a4a2a",
-}: {
-  at: Vec3;
-  size: Vec3;
-  tilt?: number;
-  color?: string;
-}) {
-  return (
-    <mesh position={at} rotation-z={tilt} castShadow>
-      <boxGeometry args={size} />
-      <meshStandardMaterial color={color} roughness={1} />
-    </mesh>
-  );
-}
-
-function Snow({ count = 700 }) {
-  const flakes = useRef<Points>(null);
-  const positions = useMemo(() => scatter(count), [count]);
-
-  useFrame((_, delta) => {
-    const spots = flakes.current?.geometry.attributes.position;
-    if (!spots) return;
-    // A tab left in the background hands back one huge delta, so cap it.
-    const fall = Math.min(delta, 0.1) * 0.7;
-    for (let i = 0; i < spots.count; i++) {
-      const y = spots.getY(i) - fall;
-      spots.setY(i, y < 0 ? y + SNOW_TOP : y);
-    }
-    spots.needsUpdate = true;
-  });
-
-  return (
-    <points ref={flakes} frustumCulled={false}>
-      <bufferGeometry>
-        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
-      </bufferGeometry>
-      <pointsMaterial color="#ffffff" size={0.06} transparent opacity={0.9} />
-    </points>
-  );
-}
-
-/** Even spread from the golden ratio, so every visit gets the same snow. */
-function scatter(count: number) {
-  const out = new Float32Array(count * 3);
-  for (let i = 0; i < count; i++) {
-    out[i * 3] = (((i * 0.8191725) % 1) - 0.5) * 18;
-    out[i * 3 + 1] = ((i * 0.6710436) % 1) * SNOW_TOP;
-    out[i * 3 + 2] = (((i * 0.5497005) % 1) - 0.5) * 18;
+/**
+ * The snow beyond the farm is only a few points, so the farm's shadows land on it as big gray
+ * wedges that show from up high. Lift every point to at least the field's usual brightness.
+ */
+function evenOut(mesh: Mesh) {
+  const color = mesh.geometry.getAttribute("color");
+  if (!color) return;
+  const order = [...Array(color.count).keys()].map((i) => [color.getX(i) + color.getY(i) + color.getZ(i), i]);
+  order.sort((x, y) => x[0] - y[0]);
+  const at = order[Math.floor(order.length * 0.75)][1];
+  const floor = [color.getX(at), color.getY(at), color.getZ(at)].map((v) => v * 0.97);
+  for (let i = 0; i < color.count; i++) {
+    color.setXYZ(i, Math.max(floor[0], color.getX(i)), Math.max(floor[1], color.getY(i)), Math.max(floor[2], color.getZ(i)));
   }
-  return out;
+  color.needsUpdate = true;
+}
+
+/** "Merry Christmas / from Chris, Becky and Naji", written in as the pen moves (write: 0 to 2). */
+function Words({ write }: { write: { value: number } }) {
+  const { scene } = useGLTF(WORDS);
+  const shadeMap = useLoader(TextureLoader, SHADE) as Texture;
+  useLayoutEffect(() => {
+    shadeMap.colorSpace = NoColorSpace;
+    shadeMap.flipY = false;
+    shadeMap.needsUpdate = true;
+    scene.traverse((part) => {
+      const mesh = part as Mesh;
+      if (!mesh.isMesh || mesh.userData.written) return;
+      mesh.userData.written = true;
+      if (/shade/i.test(mesh.name)) {
+        mesh.material = shadeMaterial(shadeMap, write);
+        mesh.renderOrder = 2;
+        return;
+      }
+      // The pen time rides in the first UV map: u along the pen, v the line (0 top, 1 signature).
+      const geometry = mesh.geometry as BufferGeometry;
+      const uv = geometry.getAttribute("uv");
+      if (uv) {
+        geometry.setAttribute("write", uv as BufferAttribute);
+        geometry.deleteAttribute("uv");
+      }
+      mesh.material = penMaterial(write);
+      mesh.frustumCulled = false;
+    });
+  }, [scene, shadeMap, write]);
+  return <primitive object={scene} />;
+}
+
+function penMaterial(write: { value: number }) {
+  const mat = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, fog: false });
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWrite = write;
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec2 write;\nvarying vec2 vWrite;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWrite = write;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uWrite;\nvarying vec2 vWrite;")
+      .replace("void main() {", "void main() {\n  if (step(0.5, vWrite.y) + vWrite.x > uWrite) discard;");
+  };
+  mat.customProgramCacheKey = () => "pen";
+  return mat;
+}
+
+/** The words' soft shadow, laid over the ground: red is the light left, green and blue the pen. */
+function shadeMaterial(map: Texture, write: { value: number }) {
+  return new ShaderMaterial({
+    uniforms: { map: { value: map }, uWrite: write },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D map;
+      uniform float uWrite;
+      varying vec2 vUv;
+      void main() {
+        vec3 s = texture2D(map, vUv).rgb;
+        float when = step(0.5, s.b) + s.g;
+        float shown = clamp((uWrite - when) / 0.04, 0.0, 1.0);
+        gl_FragColor = vec4(vec3(mix(1.0, pow(s.r, 0.45), shown * 0.85)), 1.0);
+      }`,
+    blending: MultiplyBlending,
+    premultipliedAlpha: true,
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
+  });
+}
+
+/** Sunlight for Naji alone, from where Blender's sun is, with a tight shadow that follows him. */
+function Sun({ at }: { at: { current: Drive } }) {
+  const sun = useRef<DirectionalLight>(null);
+  const aim = useMemo(() => new Object3D(), []);
+  useFrame(() => {
+    const light = sun.current;
+    if (!light) return;
+    aim.position.copy(at.current.at);
+    aim.updateMatrixWorld();
+    light.target = aim;
+    light.position.copy(at.current.at).addScaledVector(SUN, -12);
+  });
+  return (
+    <directionalLight ref={sun} intensity={2.6} color="#fff3e2" castShadow shadow-mapSize={[1024, 1024]} shadow-normalBias={0.03}>
+      <orthographicCamera attach="shadow-camera" args={[-2.6, 2.6, 2.6, -2.6, 2, 26]} />
+    </directionalLight>
+  );
+}
+
+/** One snowfall that travels with the camera, so there are always flakes nearby. */
+function Snow({ calm, count = 1600 }: { calm: boolean; count?: number }) {
+  const { camera, size } = useThree();
+  const geometry = useMemo(() => {
+    const g = new BufferGeometry();
+    const p = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      // Even spread from the golden ratio, so every visit gets the same snow.
+      p[i * 3] = (i * 0.8191725) % 1;
+      p[i * 3 + 1] = (i * 0.6710436) % 1;
+      p[i * 3 + 2] = (i * 0.5497005) % 1;
+    }
+    g.setAttribute("position", new BufferAttribute(p, 3));
+    return g;
+  }, [count]);
+  const material = useMemo(
+    () =>
+      new ShaderMaterial({
+        uniforms: { uTime: { value: 0 }, uCenter: { value: new Vector3() }, uScale: { value: 400 } },
+        vertexShader: /* glsl */ `
+          uniform float uTime;
+          uniform vec3 uCenter;
+          uniform float uScale;
+          varying float vFade;
+          void main() {
+            vec3 box = vec3(24.0, 14.0, 24.0);
+            vec3 p = position * box;
+            float speed = 0.45 + 0.35 * fract(position.x * 91.7);
+            p.y -= uTime * speed;
+            p.x += sin(uTime * 0.5 + position.z * 40.0) * 0.3;
+            p.z += cos(uTime * 0.4 + position.x * 30.0) * 0.2;
+            vec3 low = uCenter - box * 0.5;
+            p = mod(p - low, box) + low;
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            float size = 0.03 + 0.03 * fract(position.y * 53.1);
+            gl_PointSize = clamp(size * uScale / -mv.z, 1.0, 9.0);
+            vFade = smoothstep(0.3, 1.2, -mv.z);
+            gl_Position = projectionMatrix * mv;
+          }`,
+        fragmentShader: /* glsl */ `
+          varying float vFade;
+          void main() {
+            float r = length(gl_PointCoord - 0.5);
+            if (r > 0.5) discard;
+            gl_FragColor = vec4(vec3(1.0), (1.0 - smoothstep(0.25, 0.5, r)) * 0.85 * vFade);
+          }`,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+      }),
+    [],
+  );
+  useFrame((state, delta) => {
+    const cam = camera as PerspectiveCamera;
+    material.uniforms.uCenter.value.copy(cam.position);
+    material.uniforms.uScale.value = (size.height * state.viewport.dpr) / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    if (!calm) material.uniforms.uTime.value += Math.min(delta, 0.1);
+  });
+  return <points geometry={geometry} material={material} frustumCulled={false} renderOrder={3} />;
 }

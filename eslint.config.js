@@ -11,4 +11,10 @@ export default tseslint.config(
     plugins: { "react-hooks": reactHooks },
     rules: { ...reactHooks.configs.recommended.rules },
   },
+  {
+    // three.js objects are meant to be changed in place: React Three Fiber moves them every frame
+    // in useFrame, outside React's render. This rule is for React state, not for these.
+    files: ["src/World.tsx", "src/Naji.tsx"],
+    rules: { "react-hooks/immutability": "off" },
+  },
 );
