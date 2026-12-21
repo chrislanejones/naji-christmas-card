@@ -139,13 +139,23 @@ dialog button {
 }
 
 /* The wreath loader: eight parts, dim until their eighth of the farm has arrived. */
+/* It sits where "from Chris, Becky and Naji" writes itself in at the end (measured from the
+   last view: 58% across, 66% down on a wide card, 72% on an upright one). */
 .wreath {
-  position: relative;
-  align-self: center;
+  position: absolute;
+  left: 58%;
+  top: 66%;
+  transform: translate(-50%, -50%);
   width: clamp(150px, 34vmin, 260px);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .wreath {
+    top: 72%;
+  }
 }
 
 .wreath svg {

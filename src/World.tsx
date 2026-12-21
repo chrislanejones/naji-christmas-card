@@ -21,9 +21,10 @@ import {
   type Texture,
 } from "three";
 import { makeDirector, type Shot } from "./director";
+import { Kicks } from "./Kicks";
 import { Naji, type Drive } from "./Naji";
 import { download, type Urls } from "./downloads";
-import { makeRoad, makeRun, type SceneData } from "./scene";
+import { makeRoad, makeRun, smooth, type SceneData } from "./scene";
 import { show, TIME, written } from "./show";
 
 // The files are built in Blender (./make_card.sh in the Naji folder, web_farm.py --card) and
@@ -74,21 +75,24 @@ function Farm({ calm, onReady, onSettled }: Props) {
   const data = useLoader(FileLoader, urls.scene);
   const scene: SceneData = useMemo(() => JSON.parse(String(data)), [data]);
   const road = useMemo(() => makeRoad(scene), [scene]);
-  const run = useMemo(() => makeRun(scene), [scene]);
+  const run = useMemo(() => makeRun(scene, road), [scene, road]);
   const director = useMemo(() => makeDirector(scene, road, run), [scene, road, run]);
 
   const write = useMemo(() => ({ value: 0 }), []);
   const drive = useRef<Drive>({ at: new Vector3(), yaw: 0, pitch: 0, lean: 0, strides: 0, full: 0 });
   const view = useRef<Shot>({ at: new Vector3(), look: new Vector3(), fov: 40 });
   const ahead = useMemo(() => new Vector3(), []);
+  const feet = useMemo<Vector3[]>(() => [], []);
   const orbit = useRef<ComponentRef<typeof OrbitControls>>(null);
   const placedFor = useRef(0); // the card shape the settled camera was placed for
   const { camera, size, gl, scene: world, invalidate } = useThree();
 
-  // One clock for everything: the camera, Naji, the pen and the snow all read show.t.
+  // One clock for everything: the camera, Naji, the doors, the pen and the snow all read show.t.
+  // It keeps going past the greeting (the camera holds there) until he stands by his hay.
   useFrame((_, delta) => {
     if (show.state === "waiting") show.state = "playing";
-    if (show.state === "playing" && !show.manual && !document.hidden) show.t += Math.min(delta, 0.1);
+    const running = show.state === "playing" || (show.state === "done" && show.t < run.stops + 1);
+    if (running && !show.manual && !document.hidden) show.t += Math.min(delta, 0.1);
     if (show.state === "playing" && show.t >= TIME.end) {
       show.state = "done";
       onSettled();
@@ -96,10 +100,10 @@ function Farm({ calm, onReady, onSettled }: Props) {
     if (show.state === "closed") show.t = 0;
   }, -3);
 
-  // Naji and the pen, from the clock.
+  // Naji and the pen, from the clock. With reduced motion he just stands by his hay.
   useFrame(() => {
-    const t = show.state === "done" ? Math.max(show.t, TIME.end) : show.t;
-    const now = run.at(t);
+    const t = show.t;
+    const now = run.at(calm ? Infinity : t);
     const d = drive.current;
     road.at(now.meters, d.at);
     road.tangent(now.meters, ahead);
@@ -141,18 +145,19 @@ function Farm({ calm, onReady, onSettled }: Props) {
   // Ready once everything has loaded and its shaders are built, so the first frames don't stall.
   useEffect(() => {
     gl.compile(world, camera);
-    if (import.meta.env.DEV) Object.assign(window, { cardScene: world }); // for tests
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene }); // for tests
     onReady();
-  }, [gl, world, camera, onReady]);
+  }, [gl, world, camera, onReady, director, road, run]);
 
   const done = show.state === "done";
   return (
     <>
-      <Land file={urls.farm} />
+      <Land file={urls.farm} doors={scene.doors} />
       <Words file={urls.words} shadeFile={urls.shade} write={write} />
       <Sun at={drive} />
       <hemisphereLight args={["#e4eefa", "#b9b2a6", 1.5]} />
-      <Naji drive={drive} file={urls.naji} />
+      <Naji drive={drive} file={urls.naji} feet={feet} />
+      <Kicks feet={feet} ground={drive} />
       <Snow calm={calm} />
       <OrbitControls
         ref={orbit}
@@ -171,8 +176,22 @@ function Farm({ calm, onReady, onSettled }: Props) {
 }
 
 /** The farm, with Blender's light painted in: shown as is, no live lighting. */
-function Land({ file }: { file: string }) {
+function Land({ file, doors }: { file: string; doors: SceneData["doors"] }) {
   const { scene } = useGLTF(file);
+  // The barn doors slide along the front wall like automatic doors: nearly shut at first, open
+  // before he reaches the doorway, from the clock (so Replay shuts them and Skip opens them).
+  const sliding = useMemo(() => {
+    const found: { node: Object3D; open: Vector3; shut: Vector3 }[] = [];
+    for (const [name, door] of Object.entries(doors ?? {})) {
+      const node = scene.getObjectByName(name.replace(/ /g, "_")) ?? scene.getObjectByName(name);
+      if (node) found.push({ node, open: new Vector3(...door.at), shut: new Vector3(...door.shut) });
+    }
+    return found;
+  }, [scene, doors]);
+  useFrame(() => {
+    const open = smooth((show.t - TIME.doors) / (TIME.doorsOpen - TIME.doors));
+    for (const door of sliding) door.node.position.copy(door.open).addScaledVector(door.shut, 1 - open);
+  });
   const catcher = useMemo(() => new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), []);
   useLayoutEffect(() => {
     let ground: Mesh | undefined;

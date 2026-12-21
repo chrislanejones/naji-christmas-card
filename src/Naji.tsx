@@ -28,10 +28,12 @@ export type Heading = { x: number; z: number };
  */
 export type Drive = { at: Vector3; yaw: number; pitch: number; lean: number; strides: number; full: number };
 
-type Steer = { heading: RefObject<Heading>; at: RefObject<Vector3>; drive?: undefined; file?: string };
-type Driven = { drive: RefObject<Drive>; heading?: undefined; at?: undefined; file?: string };
+/** Where his four hooves are in the world, written every frame (for the kicked-up snow). */
+type Feet = { feet?: Vector3[] };
+type Steer = { heading: RefObject<Heading>; at: RefObject<Vector3>; drive?: undefined; file?: string } & Feet;
+type Driven = { drive: RefObject<Drive>; heading?: undefined; at?: undefined; file?: string } & Feet;
 
-export function Naji({ heading, at, drive, file = NAJI_FILE }: Steer | Driven) {
+export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Driven) {
   const place = useRef<Group>(null);
   const lift = useRef<Group>(null);
   const { scene, animations } = useGLTF(file);
@@ -88,7 +90,14 @@ export function Naji({ heading, at, drive, file = NAJI_FILE }: Steer | Driven) {
       const lowest = Math.min(...hooves.map((hoof) => hoof.getWorldPosition(spot).y)) - d.at.y;
       lift.current.position.y = (HOOF_JOINT - lowest) * Math.min(1, (1 - d.full) * 4);
     }
+    writeFeet();
   });
+
+  function writeFeet() {
+    if (!feet || !place.current) return;
+    place.current.updateMatrixWorld(true);
+    hooves.forEach((hoof, i) => hoof.getWorldPosition(feet[i] ?? (feet[i] = new Vector3())));
+  }
 
   useFrame((_, delta) => {
     if (!heading || !at || !place.current || !lift.current) return;
@@ -128,6 +137,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE }: Steer | Driven) {
     const lowest = Math.min(...hooves.map((hoof) => hoof.getWorldPosition(spot).y));
     if (hooves.length) lift.current.position.y = (HOOF_JOINT - lowest) * Math.min(1, (1 - me.effort) * 4);
     at.current.copy(p);
+    writeFeet();
   });
 
   return (

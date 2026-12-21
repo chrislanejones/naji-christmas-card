@@ -92,9 +92,19 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
 
   const n = new Vector3();
   const ahead = new Vector3();
+  const side = new Vector3();
+  const p = new Vector3();
   const a = shot();
   const c = shot();
   const doorway = b(-9.66, 0.72, 1.15);
+
+  // When things happen, from his run, so they follow the road if it is re-baked.
+  const crest1 = run.when(data.landmarks.crest.meters);
+  const hop1 = run.when(road.hops[0]);
+  const lane2 = run.when(road.onRound(data.lap.rejoin, 1)); // back on the lane after the first hop
+  const cornerOut = run.when(road.onRound(data.landmarks["hay corner"].meters + 4.2, 1));
+  const CLOSE = { face: lane2 - 0.2, hooves: lane2 + 1.85, shoulder: cornerOut + 0.1 };
+  const gap = b(-2.86, 1.72, 0); // the fence gap he hops (Blender map)
 
   /** Naji's spot at time t: from the road itself, so the camera never bobs with his stride. */
   function naji(t: number) {
@@ -138,6 +148,51 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
     out.fov = fovFor(38 + 6 * k, 54, aspect);
   }
 
+  function fence(t: number, aspect: number, out: Shot) {
+    // By the field fence: up high while he comes down the back stretch (so the rails don't hide
+    // him), down low for the hop, so he comes over the rail toward us.
+    naji(t);
+    const low = smooth((t - (hop1 - 2.6)) / 1.8);
+    out.at.copy(b(-0.6, -0.9, 3.1)).lerp(b(1.15, -2.85, 0.75), low);
+    out.look.copy(n).add(UP_1);
+    // Hold the gap in the picture as he comes to it, so he lands in it.
+    out.look.lerp(p.copy(gap).add(UP_HALF), 0.35 * low * (1 - smooth((t - hop1) / 0.6)));
+    out.fov = fovFor(40 - 6 * low, 56, aspect);
+  }
+
+  /** Riding with him: `ahead` meters in front of him on his road, `across` to his left, `up` high. */
+  function ride(t: number, front: number, across: number, up: number, out: Vector3) {
+    const m = naji(t);
+    road.at(m + front, out);
+    road.tangent(m + front, side);
+    side.set(side.z, 0, -side.x).normalize(); // his left
+    return out.addScaledVector(side, across).add(p.set(0, up, 0));
+  }
+
+  function face(t: number, aspect: number, out: Shot) {
+    // His face and Santa hat, from just in front of him: the camera runs ahead on the road.
+    ride(t, 3.5, 0.5, 1.6, out.at);
+    const m = naji(t);
+    road.at(m + 1.2, out.look).add(p.set(0, 1.5, 0));
+    out.fov = fovFor(30, 42, aspect);
+  }
+
+  function hooves(t: number, aspect: number, out: Shot) {
+    // Down by the snow, a little ahead, looking back at his legs and the snow they kick up.
+    ride(t, 3.0, 0.75, 0.32, out.at);
+    const m = naji(t);
+    road.at(m + 0.3, out.look).add(p.set(0, 0.5, 0));
+    out.fov = fovFor(40, 52, aspect);
+  }
+
+  function shoulder(t: number, aspect: number, out: Shot) {
+    // Beside him at shoulder height on his right, the red blanket in the middle of the picture.
+    ride(t, 0.2, -2.7, 1.5, out.at);
+    const m = naji(t);
+    road.at(m, out.look).add(p.set(0, 1.15, 0));
+    out.fov = fovFor(42, 54, aspect);
+  }
+
   const mix = (to: Shot, from: Shot, w: number) => {
     to.at.lerp(from.at, w);
     to.look.lerp(from.look, w);
@@ -158,6 +213,10 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
       if (t > 3.0) { door(t, aspect, a); mix(out, a, smooth((t - 3.0) / 1.4)); }
       if (t > 5.0) { track(t, aspect, a); mix(out, a, smoother((t - 5.0) / 0.9)); }
       if (t > 7.0) { wide(t, aspect, a); mix(out, a, smoother((t - 7.0) / 1.4)); }
+      if (t > crest1) { fence(t, aspect, a); mix(out, a, smoother((t - crest1) / 1.6)); }
+      if (t > CLOSE.face) { face(t, aspect, a); mix(out, a, smoother((t - CLOSE.face) / 0.6)); }
+      if (t > CLOSE.hooves) { hooves(t, aspect, a); mix(out, a, smoother((t - CLOSE.hooves) / 0.6)); }
+      if (t > CLOSE.shoulder) { shoulder(t, aspect, a); mix(out, a, smoother((t - CLOSE.shoulder) / 0.6)); }
       if (t > TIME.rise) mix(out, god, smoother((t - TIME.rise) / (TIME.god - TIME.rise)));
       if (t > TIME.turn) mix(out, last, smoother((t - TIME.turn) / (TIME.end - TIME.turn)));
       return out;
@@ -165,8 +224,11 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
     /** The last view, for the drag controls once settled. */
     last: (aspect: number) => settled(aspect).last,
     stops: run.stops,
+    /** When each shot starts, for tests and notes. */
+    marks: { crest1, hop1, lane2, ...CLOSE },
   };
 }
 export type Director = ReturnType<typeof makeDirector>;
 
 const UP_1 = new Vector3(0, 1.05, 0);
+const UP_HALF = new Vector3(0, 0.5, 0);

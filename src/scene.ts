@@ -1,25 +1,115 @@
-// The farm's numbers from Blender (web_farm.py --card): Naji's road, his run, the words' outline.
-// Everything here is in web coordinates: meters, y up.
+// The farm's numbers from Blender (web_farm.py --card): Naji's road, his lap, his run, the doors
+// and the words' outline. Everything here is in web coordinates: meters, y up.
 import { Vector3 } from "three";
-import { TIME } from "./show";
-
+import { LAPS, TIME } from "./show";
 
 type V3 = [number, number, number];
+type Path = { length: number; step: number; points: V3[]; lean: number[] };
 
 export type SceneData = {
   fps: number;
   strideFrames: number;
-  road: { length: number; step: number; points: V3[]; lean: number[] };
+  /** Barn to the stop by his hay. */
+  road: Path;
+  /**
+   * Scene 3: from the field turn over the fence gap and back onto the lane. It leaves the road
+   * `leave` meters along it and rejoins it at `rejoin`. The hop is in its points, `hop.at`
+   * meters along it.
+   */
+  lap: Path & { leave: number; rejoin: number; hop: { at: number; span: number; height: number } };
   run: { meters: number[]; strides: number[]; full: number[]; brakeFrame: number };
   landmarks: Record<string, { meters: number; at: V3 }>;
-  spots: Record<string, V3 | V3[] | number>;
+  spots: Record<string, V3 | V3[] | number | number[]>;
+  /** The barn doors, standing open; `shut` is how far each slides to stand nearly closed. */
+  doors: Record<string, { at: V3; shut: V3 }>;
   greeting: { lines: Record<"top" | "low", { outline: V3[] }> };
 };
 
-/** His run in the card: stands, sets off, then Blender's own gallop and stop. */
-export type Run = { at: (t: number) => { meters: number; strides: number; full: number }; stops: number };
+/** One path by distance: where it is, which way it runs, how far he leans. */
+function makePath(path: Path) {
+  const pts = path.points.map((p) => new Vector3(...p));
+  const step = path.length / (pts.length - 1);
+  return {
+    length: path.length,
+    at(meters: number, out: Vector3) {
+      const f = Math.min(pts.length - 1.0001, Math.max(0, meters / step));
+      const i = Math.floor(f);
+      return out.lerpVectors(pts[i], pts[i + 1], f - i);
+    },
+    lean: (meters: number) => sampleList(path.lean, meters / step),
+  };
+}
 
-export function makeRun(data: SceneData): Run {
+/**
+ * His whole course: the first run to the field turn, then `laps` times the lap over the fence and
+ * back round the U, and on the last time round he stops by his hay. Distances along it are
+ * "course meters"; the road's own landmarks map into each time round.
+ */
+export function makeRoad(data: SceneData, laps = LAPS) {
+  const road = makePath(data.road);
+  const lap = makePath(data.lap);
+  const { leave, rejoin } = data.lap;
+  /** One time round: the lap, then the road from the lane back to the field turn. */
+  const round = lap.length + (leave - rejoin);
+  type Piece = { from: number; to: number; path: typeof road; start: number };
+  const pieces: Piece[] = [{ from: 0, to: leave, path: road, start: 0 }];
+  let d = leave;
+  for (let k = 0; k < laps; k++) {
+    pieces.push({ from: d, to: d + lap.length, path: lap, start: 0 });
+    d += lap.length;
+    const end = k < laps - 1 ? leave : road.length;
+    pieces.push({ from: d, to: d + end - rejoin, path: road, start: rejoin });
+    d += end - rejoin;
+  }
+  const length = d;
+  const piece = (m: number) => {
+    for (const p of pieces) if (m < p.to) return p;
+    return pieces[pieces.length - 1];
+  };
+  const behind = new Vector3();
+  return {
+    length,
+    /** Course meters of one time round. */
+    round,
+    laps,
+    /** Course meters where each hop is at its highest. */
+    hops: Array.from({ length: laps }, (_, k) => leave + k * round + data.lap.hop.at),
+    /** Course meters of a road landmark (or any road meters past the lane) on time round k (0 the first run). */
+    onRound(roadMeters: number, k: number) {
+      return k === 0 ? roadMeters : leave + lap.length + (k - 1) * round + (roadMeters - rejoin);
+    },
+    /** Writes the spot at this distance into out. */
+    at(meters: number, out: Vector3) {
+      const p = piece(Math.max(0, Math.min(length, meters)));
+      return p.path.at(p.start + Math.max(0, Math.min(length, meters)) - p.from, out);
+    },
+    /** The way the road runs here, smoothed over about a meter. */
+    tangent(meters: number, out: Vector3) {
+      this.at(Math.min(length, meters + 0.5), out);
+      this.at(Math.max(0, meters - 0.5), behind);
+      return out.sub(behind).normalize();
+    },
+    /** How far he leans into the turn here. */
+    lean(meters: number) {
+      const p = piece(Math.max(0, Math.min(length, meters)));
+      return p.path.lean(p.start + meters - p.from);
+    },
+  };
+}
+export type Road = ReturnType<typeof makeRoad>;
+
+/** His run in the card: stands, sets off, gallops every lap, then Blender's own stop. */
+export type Run = {
+  at: (t: number) => { meters: number; strides: number; full: number };
+  /** When he is standing still by his hay. */
+  stops: number;
+  /** The time he reaches these course meters. */
+  when: (meters: number) => number;
+  /** Meters a second at a full gallop. */
+  speed: number;
+};
+
+export function makeRun(data: SceneData, road: Road): Run {
   const { meters, strides, full, brakeFrame } = data.run;
   const fps = data.fps;
   const v = (meters[1] - meters[0]) * fps; // meters a second at a full gallop
@@ -28,7 +118,9 @@ export function makeRun(data: SceneData): Run {
     const i = Math.min(list.length - 2, Math.max(0, Math.floor(f)));
     return list[i] + (list[i + 1] - list[i]) * Math.min(1, Math.max(0, f - i));
   };
-  const brakeAt = sample(meters, brakeFrame);
+  // Blender's stop is for the road alone; the laps come before it, so it starts that much later.
+  const extra = road.length - data.road.length;
+  const brakeAt = sample(meters, brakeFrame) + extra;
   const brakeStrides = sample(strides, brakeFrame);
 
   // Table at 120 a second: the start (no skating: shorter, slower steps), the gallop, the stop.
@@ -49,13 +141,14 @@ export function makeRun(data: SceneData): Run {
   const last = meters.length - 1;
   for (let u = dt; brakeFrame + u * fps <= last; u += dt) {
     const f = brakeFrame + u * fps;
-    s.push(sample(meters, f));
+    s.push(sample(meters, f) + extra);
     n.push(strideAtBrake + sample(strides, f) - brakeStrides);
     k.push(sample(full, f));
   }
   const stops = TIME.run + (s.length - 1) * dt;
   return {
     stops,
+    speed: v,
     at(t) {
       if (t <= TIME.run) return { meters: 0, strides: 0, full: 0 };
       const f = (t - TIME.run) / dt;
@@ -64,35 +157,20 @@ export function makeRun(data: SceneData): Run {
       const w = f - i;
       return { meters: s[i] + (s[i + 1] - s[i]) * w, strides: n[i] + (n[i + 1] - n[i]) * w, full: k[i] + (k[i + 1] - k[i]) * w };
     },
+    when(m) {
+      let lo = 0;
+      let hi = s.length - 1;
+      if (m >= s[hi]) return stops;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (s[mid] < m) lo = mid;
+        else hi = mid;
+      }
+      const w = (m - s[lo]) / Math.max(1e-9, s[hi] - s[lo]);
+      return TIME.run + (lo + w) * dt;
+    },
   };
 }
-
-/** The road by distance: where he is, which way the road runs, and how far he leans. */
-export function makeRoad(data: SceneData) {
-  const pts = data.road.points.map((p) => new Vector3(...p));
-  const step = data.road.length / (pts.length - 1);
-  const ahead = new Vector3();
-  const lean = (meters: number) => sampleList(data.road.lean, meters / step);
-  return {
-    length: data.road.length,
-    /** Writes the spot at this distance into out. */
-    at(meters: number, out: Vector3) {
-      const f = Math.min(pts.length - 1.0001, Math.max(0, meters / step));
-      const i = Math.floor(f);
-      return out.lerpVectors(pts[i], pts[i + 1], f - i);
-    },
-    /** The way the road runs here, smoothed over about a meter. */
-    tangent(meters: number, out: Vector3) {
-      const a = Math.max(0, meters - 0.5);
-      const b = Math.min(data.road.length, meters + 0.5);
-      this.at(b, out);
-      this.at(a, ahead);
-      return out.sub(ahead).normalize();
-    },
-    lean,
-  };
-}
-export type Road = ReturnType<typeof makeRoad>;
 
 function sampleList(list: number[], f: number) {
   const i = Math.min(list.length - 2, Math.max(0, Math.floor(f)));
