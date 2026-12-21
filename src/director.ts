@@ -193,8 +193,29 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
     out.fov = fovFor(42, 54, aspect);
   }
 
-  const mix = (to: Shot, from: Shot, w: number) => {
-    to.at.lerp(from.at, w);
+  /**
+   * Blend toward another shot. The camera swings around him (angle, distance and height about
+   * his spot) instead of going straight, so a blend from one side of him to the other never
+   * passes through him.
+   */
+  const mix = (to: Shot, from: Shot, w: number, around = true) => {
+    if (w <= 0) return;
+    if (!around) {
+      to.at.lerp(from.at, w);
+      to.look.lerp(from.look, w);
+      to.fov += (from.fov - to.fov) * w;
+      return;
+    }
+    // n is his spot: every shot function sets it with naji(t).
+    const ax = to.at.x - n.x, az = to.at.z - n.z;
+    const bx = from.at.x - n.x, bz = from.at.z - n.z;
+    const r0 = Math.hypot(ax, az), r1 = Math.hypot(bx, bz);
+    let turn = Math.atan2(bz, bx) - Math.atan2(az, ax);
+    turn -= Math.round(turn / (2 * Math.PI)) * 2 * Math.PI; // the short way round
+    const angle = Math.atan2(az, ax) + turn * w;
+    const r = r0 + (r1 - r0) * w;
+    const y = to.at.y + (from.at.y - to.at.y) * w;
+    to.at.set(n.x + r * Math.cos(angle), y, n.z + r * Math.sin(angle));
     to.look.lerp(from.look, w);
     to.fov += (from.fov - to.fov) * w;
   };
@@ -217,8 +238,9 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
       if (t > CLOSE.face) { face(t, aspect, a); mix(out, a, smoother((t - CLOSE.face) / 0.6)); }
       if (t > CLOSE.hooves) { hooves(t, aspect, a); mix(out, a, smoother((t - CLOSE.hooves) / 0.6)); }
       if (t > CLOSE.shoulder) { shoulder(t, aspect, a); mix(out, a, smoother((t - CLOSE.shoulder) / 0.6)); }
-      if (t > TIME.rise) mix(out, god, smoother((t - TIME.rise) / (TIME.god - TIME.rise)));
-      if (t > TIME.turn) mix(out, last, smoother((t - TIME.turn) / (TIME.end - TIME.turn)));
+      // The rise and the turn to the greeting go straight: away from him, and far from him.
+      if (t > TIME.rise) mix(out, god, smoother((t - TIME.rise) / (TIME.god - TIME.rise)), false);
+      if (t > TIME.turn) mix(out, last, smoother((t - TIME.turn) / (TIME.end - TIME.turn)), false);
       return out;
     },
     /** The last view, for the drag controls once settled. */

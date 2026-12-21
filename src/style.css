@@ -30,7 +30,6 @@ button {
   place-items: center;
   overflow: hidden;
   background: linear-gradient(var(--sky), var(--snow));
-  perspective: 2200px;
 }
 
 /* The card, with its links laid over its corner. Upright screens put them below instead. */
@@ -38,6 +37,7 @@ button {
   display: grid;
   grid-template-areas: "card";
   place-items: center;
+  perspective: 2800px; /* for the cover opening and the card turning over */
 }
 
 .card {
@@ -46,6 +46,17 @@ button {
   width: min(92vw, 130dvh);
   height: min(82dvh, 120vw);
   transform-style: preserve-3d;
+  transition: transform 1.1s cubic-bezier(0.55, 0, 0.25, 1);
+}
+
+/* "How this was made" turns the whole card over. */
+.card[data-flipped="true"] {
+  transform: rotateY(180deg);
+}
+
+/* Folded open behind the card, the cover would face us once it is turned over. */
+.card[data-flipped="true"] .cover {
+  visibility: hidden;
 }
 
 .inside,
@@ -57,6 +68,7 @@ button {
 
 .inside {
   overflow: hidden;
+  backface-visibility: hidden;
   background: var(--sky);
   box-shadow: 0 24px 60px rgb(23 58 44 / 0.28);
 }
@@ -101,6 +113,10 @@ dialog button {
   gap: 8px;
   margin: 16px;
   z-index: 1;
+}
+
+.links[data-hidden="true"] {
+  visibility: hidden;
 }
 
 .links button {
@@ -388,8 +404,143 @@ dialog li + li {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .card,
   .cover,
   .wreath .part {
     transition: none;
+  }
+}
+
+/* The back of the card: two white pages and the fold between them. */
+.back {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 10px;
+  overflow: hidden;
+  color: var(--pine-deep);
+  background: #fbfaf6;
+  box-shadow: 0 24px 60px rgb(23 58 44 / 0.28);
+  transform: rotateY(180deg);
+  backface-visibility: hidden;
+}
+
+.back::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 56px;
+  translate: -50% 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgb(60 50 30 / 0) 0%,
+    rgb(60 50 30 / 0.07) 38%,
+    rgb(60 50 30 / 0.16) 49%,
+    rgb(255 255 255 / 0.6) 51%,
+    rgb(60 50 30 / 0.06) 62%,
+    rgb(60 50 30 / 0) 100%
+  );
+}
+
+.page {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.circuit {
+  background: linear-gradient(90deg, #fbfaf6 70%, #f1eee6);
+}
+
+/* The drawing fits the page; its long wire runs on past the left edge, where the page cuts it. */
+.circuit svg {
+  position: absolute;
+  top: 5%;
+  left: 2%;
+  width: 90%;
+  height: 90%;
+  overflow: visible;
+}
+
+.circuit .wire {
+  fill: none;
+  stroke: var(--wire);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.circuit .wire.black {
+  stroke: #26282b;
+}
+
+.circuit .tape {
+  fill: rgb(255 255 255 / 0.5);
+  stroke: rgb(120 110 90 / 0.18);
+}
+
+.words {
+  overflow-y: auto;
+  padding: clamp(18px, 4%, 40px) clamp(18px, 6%, 52px);
+  background: linear-gradient(90deg, #f1eee6, #fbfaf6 30%);
+}
+
+.words h2 {
+  margin: 0 0 0.6em;
+  font-family: Pacifico, Georgia, cursive;
+  font-weight: 400;
+  color: var(--cranberry);
+}
+
+.words h2:focus {
+  outline: none;
+}
+
+.words ul {
+  padding-left: 1.2em;
+}
+
+.words li + li {
+  margin-top: 0.4em;
+}
+
+.words .joke {
+  font-style: italic;
+}
+
+.words button {
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: var(--thread);
+  box-shadow: 0 2px 8px rgb(23 58 44 / 0.18);
+}
+
+/* Upright phones: the pages stack, the fold runs across, the words scroll. */
+@media (max-aspect-ratio: 1/1) {
+  .back {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 40%) minmax(0, 1fr);
+  }
+  .back::after {
+    inset: 40% 0 auto 0;
+    width: auto;
+    height: 56px;
+    translate: 0 -50%;
+    background: linear-gradient(
+      180deg,
+      rgb(60 50 30 / 0) 0%,
+      rgb(60 50 30 / 0.07) 38%,
+      rgb(60 50 30 / 0.16) 49%,
+      rgb(255 255 255 / 0.6) 51%,
+      rgb(60 50 30 / 0.06) 62%,
+      rgb(60 50 30 / 0) 100%
+    );
+  }
+  .circuit {
+    background: linear-gradient(180deg, #fbfaf6 70%, #f1eee6);
+  }
+  .words {
+    background: linear-gradient(180deg, #f1eee6, #fbfaf6 20%);
   }
 }

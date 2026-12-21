@@ -1,5 +1,6 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { download, restartDownloads } from "./downloads";
+import { Made } from "./Made";
 import { show, TIME } from "./show";
 import { Wreath } from "./Wreath";
 
@@ -36,7 +37,6 @@ const GREETING = "Merry Christmas from Chris, Becky and Naji";
 // For tests and the video recorder: the card's clock, from the browser console.
 if (import.meta.env.DEV) Object.assign(window, { cardShow: show, cardTime: TIME });
 
-type Panel = "naji" | "made";
 
 export function App() {
   const [open, setOpen] = useState(false);
@@ -45,11 +45,13 @@ export function App() {
   const [gone, setGone] = useState(false); // the wreath has faded out
   const [settled, setSettled] = useState(false);
   const [failed, setFailed] = useState(!has3D);
+  const [flipped, setFlipped] = useState(false); // turned over to "How this was made"
+  const [still, setStill] = useState(false); // fully turned over: the 3D stops drawing
   const [World, setWorld] = useState(() => lazy(loadWorld));
   const cover = useRef<HTMLButtonElement>(null);
   const skip = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
-  const dialogs = useRef<Record<Panel, HTMLDialogElement | null>>({ naji: null, made: null });
+  const naji = useRef<HTMLDialogElement>(null);
 
   const openCard = () => {
     if (open) return;
@@ -64,6 +66,8 @@ export function App() {
 
   const closeCard = () => {
     setOpen(false);
+    setFlipped(false);
+    setStill(false);
     setSettled(false);
     setFull(false);
     setGone(false);
@@ -109,11 +113,27 @@ export function App() {
     if (open && !settled && document.activeElement === document.body) skip.current?.focus();
   }, [open, settled]);
 
-  const showPanel = (panel: Panel, from: HTMLButtonElement) => {
+  const meetNaji = (from: HTMLButtonElement) => {
     opener.current = from;
-    dialogs.current[panel]?.showModal();
+    naji.current?.showModal();
   };
   const panelClosed = () => opener.current?.focus();
+
+  // "How this was made" turns the whole card over. With reduced motion it just swaps sides.
+  const turnOver = (from: HTMLButtonElement) => {
+    opener.current = from;
+    setFlipped(true);
+    if (calm) setStill(true);
+  };
+  const turnBack = useCallback(() => {
+    setFlipped(false);
+    setStill(false);
+  }, []);
+  const wasFlipped = useRef(false);
+  useEffect(() => {
+    if (wasFlipped.current && !flipped) opener.current?.focus();
+    wasFlipped.current = flipped;
+  }, [flipped]);
 
   const loading = open && !gone && !failed;
   const done = open && (settled || failed);
@@ -121,13 +141,19 @@ export function App() {
   return (
     <main className="table">
       <div className="stage">
-        <div className="card">
-          <div className="inside" inert={!open}>
+        <div
+          className="card"
+          data-flipped={flipped}
+          onTransitionEnd={(e) => {
+            if (e.target === e.currentTarget && e.propertyName === "transform" && flipped) setStill(true);
+          }}
+        >
+          <div className="inside" inert={!open || flipped}>
             {!failed && (
               <div className="scene" role="img" aria-label={sceneWords}>
                 <Boundary onError={() => setFailed(true)}>
                   <Suspense fallback={null}>
-                    <World calm={calm} onReady={onReady} onSettled={onSettled} />
+                    <World calm={calm} paused={still} onReady={onReady} onSettled={onSettled} />
                   </Suspense>
                 </Boundary>
               </div>
@@ -163,36 +189,24 @@ export function App() {
               <span className="tap">Tap the card to open</span>
             </span>
           </button>
+          {done && <Made shown={flipped} onBack={turnBack} />}
         </div>
         {done && (
-          <nav className="links" aria-label="More">
+          <nav className="links" aria-label="More" inert={flipped} data-hidden={flipped}>
             {!failed && <button onClick={replay}>Replay</button>}
-            <button onClick={(e) => showPanel("naji", e.currentTarget)}>Meet Naji</button>
-            <button onClick={(e) => showPanel("made", e.currentTarget)}>How this was made</button>
+            <button onClick={(e) => meetNaji(e.currentTarget)}>Meet Naji</button>
+            <button onClick={(e) => turnOver(e.currentTarget)}>How this was made</button>
           </nav>
         )}
       </div>
 
-      <dialog ref={(d) => void (dialogs.current.naji = d)} onClose={panelClosed} aria-labelledby="naji-title">
+      <dialog ref={naji} onClose={panelClosed} aria-labelledby="naji-title">
         <h2 id="naji-title">Meet Naji</h2>
         <p>
           Naji is a chestnut Arabian gelding. His name means “survivor.” He lives in Florida, so this is the
           most snow he’s ever going to see.
         </p>
         <p>The Santa hat and the red blanket are new. He’s putting up with them.</p>
-        <form method="dialog">
-          <button>Close</button>
-        </form>
-      </dialog>
-      <dialog ref={(d) => void (dialogs.current.made = d)} onClose={panelClosed} aria-labelledby="made-title">
-        <h2 id="made-title">How this was made</h2>
-        <ul>
-          <li>I built Naji in Blender from photos of the real horse, down to the shape of his head.</li>
-          <li>He has 47 bones and about 85,000 hairs. The web copy trims him to 39,000 triangles so he loads on a phone.</li>
-          <li>The farm’s sunlight was worked out in Blender and painted onto the farm, so your phone only has to light Naji.</li>
-          <li>The words follow the same pen path as the cursive letters, one stroke at a time.</li>
-          <li>The page runs on React Three Fiber.</li>
-        </ul>
         <form method="dialog">
           <button>Close</button>
         </form>

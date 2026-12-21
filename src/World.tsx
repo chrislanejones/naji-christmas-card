@@ -46,17 +46,19 @@ const SUN = new Vector3(0.453, -0.665, -0.593).normalize();
 
 type Props = {
   calm: boolean;
+  /** The card is turned over: stop drawing (the clock waits too). */
+  paused?: boolean;
   onReady: () => void;
   onSettled: () => void;
 };
 
-export default function World({ calm, onReady, onSettled }: Props) {
+export default function World({ calm, paused = false, onReady, onSettled }: Props) {
   return (
     <Canvas
       shadows="percentage"
       dpr={[1, 2]}
       camera={{ fov: 40, near: 0.1, far: 400, position: [-2.6, 2.25, 8.9] }}
-      frameloop="always"
+      frameloop={paused ? "never" : "always"}
       aria-hidden
     >
       <color attach="background" args={["#c9d6e3"]} />
