@@ -254,8 +254,10 @@ export function App() {
 }
 
 const sceneWords =
-  "Naji, a chestnut horse in a Santa hat and red blanket, gallops out of a red barn across a snowy farm. " +
-  "The view rises over the hill as “Merry Christmas from Chris, Becky and Naji” writes itself in red felt on the snow.";
+  "The barn doors slide open and Naji, a chestnut horse in a Santa hat and red blanket, gallops out across a snowy farm. " +
+  "He hops the low rail of the field fence and runs laps of the farm, close enough to see his hat and the snow his hooves kick up. " +
+  "The view rises over the hill as “Merry Christmas from Chris, Becky and Naji” writes itself in red felt on the snow, " +
+  "while he finishes his laps and stops by his hay.";
 
 /** The same view as the end of the card, as a picture, with the words also as text. */
 function Fallback({ canRetry, onRetry }: { canRetry: boolean; onRetry: () => void }) {
