@@ -50,6 +50,7 @@ export function App() {
   const [flipped, setFlipped] = useState(false); // turned over to "How this was made"
   const [still, setStill] = useState(false); // fully turned over: the 3D stops drawing
   const [exploring, setExploring] = useState(false); // riding Naji around the farm
+  const [takeover, setTakeover] = useState(false); // the 3D card has taken over from the page's closed card
   const [World, setWorld] = useState(() => lazy(loadWorld));
   const cover = useRef<HTMLButtonElement>(null);
   const skip = useRef<HTMLButtonElement>(null);
@@ -76,6 +77,7 @@ export function App() {
     setSettled(false);
     setFull(false);
     setGone(false);
+    setTakeover(false);
     show.state = "closed";
     show.t = 0;
   };
@@ -102,6 +104,7 @@ export function App() {
 
   const onReady = useCallback(() => setReady(true), []);
   const onSettled = useCallback(() => setSettled(true), []);
+  const onShown = useCallback(() => setTakeover(true), []);
   const onFull = useCallback(() => {
     setFull(true);
     if (calm) setGone(true); // reduced motion: no fade, the wreath goes at once
@@ -162,72 +165,75 @@ export function App() {
   const loading = open && !gone && !failed;
   const done = open && (settled || failed);
 
+  const loader = loading ? (
+    <div className="card-loader" data-leaving={full} onAnimationEnd={(e) => e.target === e.currentTarget && setGone(true)}>
+      <Wreath ready={ready} onFull={onFull} />
+    </div>
+  ) : undefined;
+
   return (
     <main className="table">
-      <div className="stage">
-        <div
-          className="card"
-          data-flipped={flipped}
-          onTransitionEnd={(e) => {
-            if (e.target === e.currentTarget && e.propertyName === "transform" && flipped) setStill(true);
-          }}
-        >
-          <div className="inside" inert={!open || flipped}>
-            {!failed && (
-              <div className="scene" role="img" aria-label={sceneWords}>
-                <Boundary onError={() => setFailed(true)}>
-                  <Suspense fallback={null}>
-                    <World calm={calm} paused={still} explore={exploring} onReady={onReady} onSettled={onSettled} />
-                  </Suspense>
-                </Boundary>
-              </div>
-            )}
-            {loading && (
-              <div
-                className="loading"
-                data-leaving={full}
-                onAnimationEnd={(e) => e.target === e.currentTarget && setGone(true)}
-              >
-                <img src={`${BASE}opening.jpg`} alt="" onError={(e) => (e.currentTarget.hidden = true)} />
-                <Wreath ready={ready} onFull={onFull} />
-              </div>
-            )}
-            {failed && <Fallback canRetry={has3D} onRetry={tryAgain} />}
-            <p className="sr-only" role="status">
-              {settled ? GREETING : ""}
-            </p>
-            {exploring ? (
-              <div className="riding">
-                <button ref={backToCard} onClick={() => setExploring(false)}>
-                  Back to card
-                </button>
-                <p className="hint-ride">
-                  <span className="click">Arrow keys to ride. Drag to look around.</span>
-                  <span className="tap">Use the pad to ride. Drag to look around.</span>
-                </p>
-                <Pad />
-              </div>
-            ) : (
-              <button className="close" onClick={closeCard}>
-                Close the card
-              </button>
-            )}
-            {open && full && !settled && !failed && (
-              <button ref={skip} className="skip" onClick={() => (show.t = TIME.end)}>
-                Skip to greeting
-              </button>
-            )}
-          </div>
-          <button ref={cover} className="cover" data-open={open} inert={open} onClick={openCard}>
-            <img className="art" src={`${BASE}naji-hat.jpg`} alt="" width={400} height={400} />
-            <span className="greeting">Merry Christmas{name && `, ${name}`}</span>
-            <span className="hint">
-              <span className="click">Click the card to open</span>
-              <span className="tap">Tap the card to open</span>
-            </span>
-          </button>
-          {done && <Made shown={flipped} onBack={turnBack} />}
+      {/* The card lies open on the green table: the whole window is the 3D view. */}
+      {!failed && (
+        <div className="scene" role="img" aria-label={sceneWords} data-shown={open && takeover && !flipped}>
+          <Boundary onError={() => setFailed(true)}>
+            <Suspense fallback={null}>
+              <World
+                calm={calm}
+                open={open}
+                name={name}
+                paused={still}
+                explore={exploring}
+                loader={loader}
+                onShown={onShown}
+                onReady={onReady}
+                onSettled={onSettled}
+              />
+            </Suspense>
+          </Boundary>
         </div>
+      )}
+
+      {/* The closed card: 5 by 7, standing a little open. The 3D card takes over once opened. */}
+      <div className="closed" data-gone={open && (takeover || failed)}>
+        <div className="under" aria-hidden="true" />
+        <button ref={cover} className="cover" data-open={open} inert={open} onClick={openCard}>
+          <img className="art" src={`${BASE}naji-hat.jpg`} alt="" width={400} height={400} />
+          <span className="greeting">Merry Christmas{name && `, ${name}`}</span>
+          <span className="hint">
+            <span className="click">Click the card to open</span>
+            <span className="tap">Tap the card to open</span>
+          </span>
+        </button>
+      </div>
+
+      <div className="overlay" inert={!open || flipped}>
+        <p className="sr-only" role="status">
+          {settled ? GREETING : ""}
+        </p>
+        {exploring ? (
+          <div className="riding">
+            <button ref={backToCard} onClick={() => setExploring(false)}>
+              Back to card
+            </button>
+            <p className="hint-ride">
+              <span className="click">Arrow keys to ride. Drag to look around.</span>
+              <span className="tap">Use the pad to ride. Drag to look around.</span>
+            </p>
+            <Pad />
+          </div>
+        ) : (
+          open && (
+            <button className="close" onClick={closeCard}>
+              Close the card
+            </button>
+          )
+        )}
+        {open && full && !settled && !failed && (
+          <button ref={skip} className="skip" onClick={() => (show.t = TIME.end)}>
+            Skip to greeting
+          </button>
+        )}
         {done && (
           <nav className="links" aria-label="More" inert={flipped || exploring} data-hidden={flipped || exploring}>
             {!failed && <button onClick={replay}>Replay</button>}
@@ -236,6 +242,21 @@ export function App() {
             <button onClick={(e) => turnOver(e.currentTarget)}>How this was made</button>
           </nav>
         )}
+      </div>
+
+      {/* Turned over: the hard board's back, with the circuit and the notes. */}
+      <div className="stage">
+        <div
+          className="card"
+          data-flipped={flipped}
+          data-shown={flipped || (open && failed)}
+          onTransitionEnd={(e) => {
+            if (e.target === e.currentTarget && e.propertyName === "transform" && flipped) setStill(true);
+          }}
+        >
+          {failed && open && <Fallback canRetry={has3D} onRetry={tryAgain} />}
+          {done && <Made shown={flipped} onBack={turnBack} />}
+        </div>
       </div>
 
       <dialog ref={naji} onClose={panelClosed} aria-labelledby="naji-title">
@@ -254,9 +275,10 @@ export function App() {
 }
 
 const sceneWords =
-  "The barn doors slide open and Naji, a chestnut horse in a Santa hat and red blanket, gallops out across a snowy farm. " +
-  "He hops the low rail of the field fence and runs laps of the farm, close enough to see his hat and the snow his hooves kick up. " +
-  "The view rises over the hill as “Merry Christmas from Chris, Becky and Naji” writes itself in red felt on the snow, " +
+  "The card lies open on a green table and a snowy farm grows up out of it like a pop-up card. " +
+  "The barn doors slide open and Naji, a chestnut horse in a Santa hat and red blanket, gallops out. " +
+  "He gallops round the hay and down the hill, and as he hops the low rail of the field fence the view hovers up over the card " +
+  "until it looks straight down on “Merry Christmas from Chris, Becky and Naji”, writing itself in red felt on the snow, " +
   "while he finishes his laps and stops to look at an iced-over water trough with an old milk jug floating in it.";
 
 /** The same view as the end of the card, as a picture, with the words also as text. */

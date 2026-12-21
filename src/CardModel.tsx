@@ -1,0 +1,241 @@
+// The card in 3D: a 5×7 hard card lying on the green table. Shut, it is the same as the page's
+// own closed card (which shows while three.js loads), seen from straight above. Opening, the
+// cover swings over to the left on its fold and the camera moves back and down to the back
+// camera, past the card's bottom edge. The farm then grows up out of the glued-in board (World).
+import { Html } from "@react-three/drei";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { BoxGeometry, CanvasTexture, Group, MeshBasicMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from "three";
+import { closedView, coverAngle, EDGE, growView, INNER, PAGE, SPREAD, UNFOLD, unfold, Y, type View } from "./card";
+import { smoother } from "./scene";
+import { show } from "./show";
+
+const PINE = "#1f4a38";
+const PINE_SIDE = "#173a2c";
+const CREAM = "#ece7da";
+const SNOW = "#eef2f6";
+const BOARD_SIDE = "#d9d4c6";
+
+type Props = {
+  name: string;
+  calm: boolean;
+  /** Shown on the board while the farm downloads: the wreath. */
+  loader?: ReactNode;
+  /** Opened, with the cover's picture drawn and a frame on screen: the page's own card can go. */
+  onShown: () => void;
+};
+
+/** A box with its top one color and its sides another (unlit, like the farm). */
+function boardMaterials(top: string, side: string) {
+  const s = new MeshBasicMaterial({ color: side, toneMapped: false });
+  const t = new MeshBasicMaterial({ color: top, toneMapped: false });
+  return [s, s, t, s, s, s];
+}
+
+export function CardModel({ name, calm, loader, onShown }: Props) {
+  const { camera, size } = useThree();
+  const cover = useRef<Group>(null);
+  const leftShadow = useRef<MeshBasicMaterial>(null);
+  const loaderBox = useRef<HTMLDivElement>(null);
+  const views = useMemo(() => ({ shut: view(), open: view() }), []);
+  const shown = useRef(false);
+  const front = useCoverPicture(name);
+
+  const outerBox = useMemo(() => new BoxGeometry(PAGE.w, Y.outerT, PAGE.h), []);
+  const innerBox = useMemo(() => new BoxGeometry(PAGE.w - 1.5, Y.innerT, INNER.z1 - INNER.z0), []);
+  const outerMats = useMemo(() => boardMaterials(PINE, PINE_SIDE), []);
+  const innerMats = useMemo(() => boardMaterials(SNOW, BOARD_SIDE), []);
+  const shadow = useMemo(() => shadowTexture(), []);
+
+  useFrame((_, delta) => {
+    // The cover's swing is wall time, before the clock starts: shut while closed, then open.
+    if (show.state === "closed") unfold.u = 0;
+    else if (calm) unfold.u = 1;
+    else if (!show.manual) unfold.u = Math.min(1, unfold.u + Math.min(delta, 0.05) / UNFOLD); // tests set it
+    const u = unfold.u;
+    if (cover.current) cover.current.rotation.z = coverAngle(u);
+    if (leftShadow.current) leftShadow.current.opacity = 0.42 * u;
+    if (loaderBox.current) loaderBox.current.style.opacity = String(Math.min(1, Math.max(0, (u - 0.8) / 0.2)));
+
+    // The camera, until the show's clock takes over: straight down on the shut card, then back
+    // and down to the back camera as the cover opens.
+    if (show.state === "playing" || show.state === "done") return;
+    const cam = camera as PerspectiveCamera;
+    const aspect = size.width / Math.max(1, size.height);
+    const share = Math.min(0.8 * size.height, 0.92 * size.width * 1.4) / size.height;
+    closedView(aspect, share, views.shut);
+    growView(aspect, views.open);
+    const w = smoother(u);
+    cam.position.copy(views.shut.at).lerp(views.open.at, w);
+    cam.fov = views.shut.fov + (views.open.fov - views.shut.fov) * w;
+    cam.updateProjectionMatrix();
+    cam.lookAt(views.shut.look.lerp(views.open.look, w));
+  }, -0.5);
+
+  // Once opened with the cover's picture on, the 3D card stands in for the page's closed card.
+  useFrame(() => {
+    if (show.state === "closed") shown.current = false;
+    if (shown.current || !front.ready || show.state === "closed") return;
+    shown.current = true;
+    requestAnimationFrame(onShown);
+  });
+
+  const right = SPREAD.x + PAGE.w / 2;
+  const left = SPREAD.x - PAGE.w / 2;
+  const innerY = Y.inner - Y.innerT / 2;
+  const outerY = Y.outer - Y.outerT / 2;
+  const floor = Y.outer - Y.outerT - 0.02;
+  // The cover turns about the fold at the inner board's top, so shut it lies on the right page.
+  const pivot = Y.inner;
+  return (
+    <group>
+      {/* Soft shadows on the table: the right page's, and the cover's once it lies open. */}
+      <mesh rotation-x={-Math.PI / 2} position={[right + 0.5, floor, SPREAD.z + 0.8]}>
+        <planeGeometry args={[PAGE.w + 4, PAGE.h + 4]} />
+        <meshBasicMaterial map={shadow} transparent opacity={0.42} depthWrite={false} color="#0b2016" toneMapped={false} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[left + 0.5, floor, SPREAD.z + 0.8]}>
+        <planeGeometry args={[PAGE.w + 4, PAGE.h + 4]} />
+        <meshBasicMaterial ref={leftShadow} map={shadow} transparent opacity={0} depthWrite={false} color="#0b2016" toneMapped={false} />
+      </mesh>
+
+      {/* The right page. */}
+      <Page x={right} outerY={outerY} innerY={innerY} outerBox={outerBox} innerBox={innerBox} outerMats={outerMats} innerMats={innerMats} side={1} />
+      {/* The fold line, where the margins show it. */}
+      <mesh rotation-x={-Math.PI / 2} position={[SPREAD.x, Y.outer + 0.006, SPREAD.z]}>
+        <planeGeometry args={[0.08, PAGE.h - 2 * EDGE]} />
+        <meshBasicMaterial color="#b9b29f" toneMapped={false} />
+      </mesh>
+
+      {/* The cover: its inside is the left page; its front is the picture. */}
+      <group ref={cover} position={[SPREAD.x, pivot, 0]}>
+        <group position={[0, -pivot, 0]}>
+          <Page x={left} outerY={outerY} innerY={innerY} outerBox={outerBox} innerBox={innerBox} outerMats={outerMats} innerMats={innerMats} side={-1} />
+          <mesh rotation-x={Math.PI / 2} position={[left, Y.outer - Y.outerT - 0.004, SPREAD.z]}>
+            <planeGeometry args={[PAGE.w, PAGE.h]} />
+            <meshBasicMaterial map={front.texture} toneMapped={false} />
+          </mesh>
+        </group>
+      </group>
+
+      {loader && (
+        <Html transform rotation-x={-Math.PI / 2} position={[6.2, Y.inner + 0.05, -0.5]} distanceFactor={10} pointerEvents="none" zIndexRange={[5, 0]}>
+          <div ref={loaderBox} style={{ opacity: 0 }}>
+            {loader}
+          </div>
+        </Html>
+      )}
+    </group>
+  );
+}
+
+type PageProps = {
+  x: number;
+  outerY: number;
+  innerY: number;
+  outerBox: BoxGeometry;
+  innerBox: BoxGeometry;
+  outerMats: MeshBasicMaterial[];
+  innerMats: MeshBasicMaterial[];
+  /** 1 the right page, -1 the left: the glued-in board's half runs right up to the fold. */
+  side: 1 | -1;
+};
+
+/** One page: the green card stock with its cream face, and its half of the glued-in board. */
+function Page({ x, outerY, innerY, outerBox, innerBox, outerMats, innerMats, side }: PageProps) {
+  return (
+    <group>
+      <mesh geometry={outerBox} material={outerMats} position={[x, outerY, SPREAD.z]} />
+      <mesh rotation-x={-Math.PI / 2} position={[x, Y.outer + 0.003, SPREAD.z]}>
+        <planeGeometry args={[PAGE.w - 2 * EDGE, PAGE.h - 2 * EDGE]} />
+        <meshBasicMaterial color={CREAM} toneMapped={false} />
+      </mesh>
+      <mesh geometry={innerBox} material={innerMats} position={[x - (side * 1.5) / 2, innerY, (INNER.z0 + INNER.z1) / 2]} />
+    </group>
+  );
+}
+
+function view(): View {
+  return { at: new Vector3(), look: new Vector3(), fov: 30 };
+}
+
+/** A soft dark rectangle, blurred at its edges, for the card's shadow on the table. */
+function shadowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 256;
+  const g = c.getContext("2d")!;
+  g.filter = "blur(14px)";
+  g.fillStyle = "#fff";
+  g.fillRect(34, 34, 188, 188);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+/** The cover's front, drawn like the page's closed card: green, stitched edge, Naji, the greeting. */
+function useCoverPicture(name: string) {
+  const state = useMemo(() => {
+    const c = document.createElement("canvas");
+    c.width = 1000;
+    c.height = 1400;
+    const texture = new CanvasTexture(c);
+    texture.colorSpace = SRGBColorSpace;
+    texture.center.set(0.5, 0.5);
+    texture.rotation = Math.PI; // the cover lies face down while open: shut, it turns over
+    texture.anisotropy = 8;
+    return { canvas: c, texture, ready: false };
+  }, []);
+  useEffect(() => {
+    let live = true;
+    const img = new Image();
+    img.src = `${import.meta.env.BASE_URL}naji-hat.jpg`;
+    Promise.all([img.decode().catch(() => {}), document.fonts.load('110px "Pacifico"').catch(() => {})]).then(() => {
+      if (!live) return;
+      drawCover(state.canvas, img, name);
+      state.texture.needsUpdate = true;
+      state.ready = true;
+    });
+    return () => {
+      live = false;
+    };
+  }, [state, name]);
+  return state;
+}
+
+function drawCover(c: HTMLCanvasElement, img: HTMLImageElement, name: string) {
+  const g = c.getContext("2d")!;
+  const W = c.width, H = c.height;
+  g.fillStyle = PINE;
+  g.fillRect(0, 0, W, H);
+  g.strokeStyle = "rgba(243,233,214,0.78)";
+  g.lineWidth = 7;
+  g.setLineDash([26, 16]);
+  g.strokeRect(46, 46, W - 92, H - 92);
+  // Naji in his hat, in a stitched ring.
+  const r = 230, cx = W / 2, cy = H * 0.36;
+  g.setLineDash([22, 14]);
+  g.beginPath();
+  g.arc(cx, cy, r + 14, 0, Math.PI * 2);
+  g.stroke();
+  g.save();
+  g.beginPath();
+  g.arc(cx, cy, r, 0, Math.PI * 2);
+  g.clip();
+  g.fillStyle = "#173a2c";
+  g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
+  if (img.naturalWidth) g.drawImage(img, cx - r, cy - r, 2 * r, 2 * r);
+  g.restore();
+  // The greeting.
+  g.setLineDash([]);
+  g.fillStyle = "#f3e9d6";
+  g.textAlign = "center";
+  g.textBaseline = "middle";
+  const lines = name ? ["Merry Christmas,", name] : ["Merry", "Christmas"];
+  let size = 118;
+  g.font = `${size}px Pacifico, Georgia, cursive`;
+  while (Math.max(...lines.map((l) => g.measureText(l).width)) > W - 180 && size > 60) {
+    size -= 4;
+    g.font = `${size}px Pacifico, Georgia, cursive`;
+  }
+  lines.forEach((l, i) => g.fillText(l, cx, H * 0.7 + i * size * 1.3));
+}

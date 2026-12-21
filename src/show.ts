@@ -8,22 +8,22 @@
 export const LAPS = 3;
 
 /**
- * The order of things, in seconds from the moment the card opens. One time round the farm takes
- * 10.76 s, so everything after the close-ups is the Scene 2 timing plus that.
+ * The order of things, in seconds from the moment the card has opened (the cover's swing comes
+ * before, see card.ts). One time round the farm takes 10.76 s.
  */
 export const TIME = {
+  grow: 2.0, // the farm grows up out of the card
   run: 3.0, // he sets off from the barn aisle
   ramp: 1.0, // and is at a full gallop a second later
   doors: 2.4, // the barn doors start to slide open
   doorsOpen: 3.4, // and are fully open
-  rise: 23.1, // the camera starts to climb as he crests the hill on lap 2
-  write: 24.8, // the pen starts on "Merry Christmas", once the camera is up off the ground
+  rise: 16.6, // as he hops the field fence the camera starts its slow hover over the words
+  over: 21.6, // straight above them
+  write: 19.8, // the pen starts on "Merry Christmas" as the camera comes over the words
   top: 3.0, // seconds of ink for the top line
   pause: 0.3,
   low: 2.4, // and for "from Chris, Becky and Naji"
-  god: 27.0, // high over the farm, as he hops the fence a second time
-  turn: 29.4, // the last tilt toward the words
-  end: 32.8, // settled: the words fill the card. The clock keeps going while he runs his last laps.
+  end: 26.0, // settled on the words. The clock keeps going while he runs his last laps.
 };
 
 /** How much is written at time t: 0 nothing, 1 the top line, 2 both lines. */

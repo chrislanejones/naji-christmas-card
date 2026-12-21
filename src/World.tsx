@@ -1,6 +1,6 @@
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Suspense, use, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef } from "react";
+import { Suspense, use, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode } from "react";
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -11,8 +11,11 @@ import {
   MeshBasicMaterial,
   MultiplyBlending,
   NoColorSpace,
+  Group,
   Object3D,
   PerspectiveCamera,
+  Plane,
+  Points,
   ShaderMaterial,
   ShadowMaterial,
   TextureLoader,
@@ -22,7 +25,8 @@ import {
 } from "three";
 import { makeDirector, type Shot } from "./director";
 import { Kicks } from "./Kicks";
-import { Wire } from "./Wire";
+import { CardModel } from "./CardModel";
+import { INNER, unfold, Y } from "./card";
 import { Naji, steer, type Drive, type Heading, type Riding } from "./Naji";
 import { makeFarmland, type Farmland } from "./explore";
 import { ride } from "./ride";
@@ -47,6 +51,17 @@ export function forgetDownloads() {
 // Where the sun is in Blender, so Naji's live light matches the farm's painted light.
 const SUN = new Vector3(0.453, -0.665, -0.593).normalize();
 
+/** The table the card lies on. */
+export const TABLE = "#dbe5e8";
+
+/** The farm stops at the glued-in board's edges: nothing of it shows past them. */
+const EDGES = [
+  new Plane(new Vector3(1, 0, 0), -INNER.x0),
+  new Plane(new Vector3(-1, 0, 0), INNER.x1),
+  new Plane(new Vector3(0, 0, 1), -INNER.z0),
+  new Plane(new Vector3(0, 0, -1), INNER.z1),
+];
+
 type Props = {
   calm: boolean;
   /** The card is turned over: stop drawing (the clock waits too). */
@@ -57,16 +72,33 @@ type Props = {
   onSettled: () => void;
 };
 
-export default function World({ calm, paused = false, explore = false, onReady, onSettled }: Props) {
+type WorldProps = Props & {
+  /** The card is open (or opening): shut, the 3D card stands still behind the page's own. */
+  open: boolean;
+  name: string;
+  loader?: ReactNode;
+  onShown: () => void;
+};
+
+export default function World({ calm, paused = false, explore = false, open, name, loader, onShown, onReady, onSettled }: WorldProps) {
   return (
     <Canvas
       shadows="percentage"
       dpr={[1, 2]}
-      camera={{ fov: 40, near: 0.1, far: 400, position: [-2.6, 2.25, 8.9] }}
-      frameloop={paused ? "never" : "always"}
+      camera={{ fov: 30, near: 0.1, far: 400, position: [9.5, 60, -4] }}
+      frameloop={paused || !open ? "never" : "always"}
+      onCreated={({ gl }) => {
+        gl.localClippingEnabled = true;
+      }}
       aria-hidden
     >
-      <color attach="background" args={["#c9d6e3"]} />
+      <color attach="background" args={[TABLE]} />
+      <CardModel
+        name={name}
+        calm={calm}
+        loader={loader}
+        onShown={onShown}
+      />
       <Suspense fallback={null}>
         <Farm calm={calm} explore={explore} onReady={onReady} onSettled={onSettled} />
       </Suspense>
@@ -105,7 +137,7 @@ function Farm({ calm, explore = false, onReady, onSettled }: Props) {
   // One clock for everything: the camera, Naji, the doors, the pen and the snow all read show.t.
   // It keeps going past the greeting (the camera holds there) until he stands at the water trough.
   useFrame((_, delta) => {
-    if (show.state === "waiting") show.state = "playing";
+    if (show.state === "waiting" && unfold.u >= 1) show.state = "playing";
     // Riding keeps it going too, for the snow his hooves kick up.
     const running = show.state === "playing" || (show.state === "done" && (show.t < run.stops + 1 || explore));
     if (running && !show.manual && !document.hidden) show.t += Math.min(delta, 0.1);
@@ -222,6 +254,7 @@ function Farm({ calm, explore = false, onReady, onSettled }: Props) {
       return;
     }
     aimedLast.current = false;
+    if (show.state === "closed" || show.state === "opening" || show.state === "waiting") return; // the card's own camera
     if (show.state === "done") {
       if (placedFor.current === aspect) return;
       placedFor.current = aspect;
@@ -247,20 +280,33 @@ function Farm({ calm, explore = false, onReady, onSettled }: Props) {
   // Ready once everything has loaded and its shaders are built, so the first frames don't stall.
   useEffect(() => {
     gl.compile(world, camera);
-    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current }); // for tests
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold }); // for tests
     onReady();
   }, [gl, world, camera, onReady, director, road, run, scene]);
+
+  // The farm grows up out of the card as the clock starts, like a pop-up card opening.
+  const grower = useRef<Group>(null);
+  useFrame(() => {
+    const g = grower.current;
+    if (!g) return;
+    const on = show.state === "playing" || show.state === "done";
+    g.visible = on;
+    g.scale.y = 0.02 + 0.98 * smooth(show.t / TIME.grow);
+  });
 
   const done = show.state === "done";
   return (
     <>
-      <Land file={urls.farm} doors={scene.doors} explore={explore} />
-      <Words file={urls.words} shadeFile={urls.shade} write={write} />
+      <group ref={grower} position-y={Y.inner} visible={false}>
+        <group position-y={-Y.inner}>
+          <Land file={urls.farm} doors={scene.doors} explore={explore} />
+          <Words file={urls.words} shadeFile={urls.shade} write={write} />
+          <Naji drive={drive} file={urls.naji} feet={feet} />
+          <Kicks feet={feet} ground={drive} />
+        </group>
+      </group>
       <Sun at={drive} />
       <hemisphereLight args={["#e4eefa", "#b9b2a6", 1.5]} />
-      <Naji drive={drive} file={urls.naji} feet={feet} />
-      <Kicks feet={feet} ground={drive} />
-      <Wire data={scene} road={road} run={run} calm={calm} />
       <Snow calm={calm} />
       <OrbitControls
         ref={orbit}
@@ -282,7 +328,7 @@ function Farm({ calm, explore = false, onReady, onSettled }: Props) {
 /** The farm, with Blender's light painted in: shown as is, no live lighting. */
 function Land({ file, doors, explore }: { file: string; doors: SceneData["doors"]; explore: boolean }) {
   const { scene } = useGLTF(file);
-  const catcher = useMemo(() => new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), []);
+  const catcher = useMemo(() => new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, clippingPlanes: EDGES }), []);
   // The barn doors slide along the front wall like automatic doors: nearly shut at first, open
   // before he reaches the doorway, from the clock (so Replay shuts them and Skip opens them).
   const sliding = useMemo(() => {
@@ -295,7 +341,7 @@ function Land({ file, doors, explore }: { file: string; doors: SceneData["doors"
   }, [scene, doors]);
   useFrame(() => {
     // Up high his long shadow would run across the words as he passes: keep only a trace of it.
-    catcher.opacity = explore ? 0.3 : 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.god - TIME.rise));
+    catcher.opacity = explore ? 0.3 : 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.over - TIME.rise));
     const open = smooth((show.t - TIME.doors) / (TIME.doorsOpen - TIME.doors));
     for (const door of sliding) door.node.position.copy(door.open).addScaledVector(door.shut, 1 - open);
   });
@@ -310,9 +356,10 @@ function Land({ file, doors, explore }: { file: string; doors: SceneData["doors"
         vertexColors: Boolean(mesh.geometry.getAttribute("color")),
         toneMapped: false,
         fog: false,
-        depthWrite: !/sky/i.test(mesh.name),
+        clippingPlanes: EDGES,
       });
-      if (/sky/i.test(mesh.name)) mesh.renderOrder = -1;
+      // The card lies on a table: no sky, and the snow stops at the board's edge.
+      if (/sky/i.test(mesh.name)) mesh.visible = false;
       if (/snow_?field/i.test(mesh.name)) evenOut(mesh);
       mesh.userData.painted = true;
       if (/ground/i.test(mesh.name)) ground = mesh;
@@ -443,8 +490,8 @@ function Sun({ at }: { at: { current: Drive } }) {
   );
 }
 
-/** One snowfall that travels with the camera, so there are always flakes nearby. */
-function Snow({ calm, count = 1600 }: { calm: boolean; count?: number }) {
+/** Snow falling over the farm's board, like a snow globe: none over the table. */
+function Snow({ calm, count = 1800 }: { calm: boolean; count?: number }) {
   const { camera, size } = useThree();
   const geometry = useMemo(() => {
     const g = new BufferGeometry();
@@ -461,14 +508,15 @@ function Snow({ calm, count = 1600 }: { calm: boolean; count?: number }) {
   const material = useMemo(
     () =>
       new ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uCenter: { value: new Vector3() }, uScale: { value: 400 } },
+        uniforms: { uTime: { value: 0 }, uCenter: { value: new Vector3((INNER.x0 + INNER.x1) / 2, Y.inner + 6.2, (INNER.z0 + INNER.z1) / 2) }, uBox: { value: new Vector3(INNER.x1 - INNER.x0, 12, INNER.z1 - INNER.z0) }, uScale: { value: 400 } },
         vertexShader: /* glsl */ `
           uniform float uTime;
           uniform vec3 uCenter;
+          uniform vec3 uBox;
           uniform float uScale;
           varying float vFade;
           void main() {
-            vec3 box = vec3(24.0, 14.0, 24.0);
+            vec3 box = uBox;
             vec3 p = position * box;
             float speed = 0.45 + 0.35 * fract(position.x * 91.7);
             p.y -= uTime * speed;
@@ -495,13 +543,14 @@ function Snow({ calm, count = 1600 }: { calm: boolean; count?: number }) {
       }),
     [],
   );
+  const flakes = useRef<Points>(null);
   useFrame((state, delta) => {
     const cam = camera as PerspectiveCamera;
-    material.uniforms.uCenter.value.copy(cam.position);
+    if (flakes.current) flakes.current.visible = show.state === "playing" || show.state === "done";
     material.uniforms.uScale.value = (size.height * state.viewport.dpr) / (2 * Math.tan((cam.fov * Math.PI) / 360));
     if (!calm) material.uniforms.uTime.value += Math.min(delta, 0.1);
   });
-  return <points geometry={geometry} material={material} frustumCulled={false} renderOrder={3} />;
+  return <points ref={flakes} geometry={geometry} material={material} frustumCulled={false} renderOrder={3} visible={false} />;
 }
 
 /** The farm's own ground (not its see-through shadow copy). */

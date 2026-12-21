@@ -24,28 +24,91 @@ button {
   cursor: pointer;
 }
 
+/* The table the card lies on: the same color as the 3D view's background. */
 .table {
+  --table: #dbe5e8;
+  position: relative;
   min-height: 100dvh;
-  display: grid;
-  place-items: center;
   overflow: hidden;
-  background: linear-gradient(var(--sky), var(--snow));
+  background: var(--table);
 }
 
-/* The card, with its links laid over its corner. Upright screens put them below instead. */
+/* The 3D view fills the window once the card is open. */
+.scene {
+  position: fixed;
+  inset: 0;
+  visibility: hidden;
+}
+
+.scene[data-shown="true"] {
+  visibility: visible;
+}
+
+/* The closed card: 5 by 7, upright, lying on the table with its cover standing a little open. */
+.closed {
+  --h: min(80dvh, 92vw * 1.4);
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--h) * 5 / 7);
+  height: var(--h);
+  transform: translate(-50%, -50%);
+  perspective: 1800px;
+}
+
+.closed[data-gone="true"] {
+  visibility: hidden;
+}
+
+/* The page under the cover: green card stock, its cream face, the white glued-in board. */
+.under {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: #eef2f6;
+  box-shadow:
+    inset 0 0 0 clamp(4px, 0.9vmin, 9px) var(--pine),
+    inset 0 0 0 clamp(14px, 4.4vmin, 40px) #ece7da,
+    0 22px 46px rgb(11 32 22 / 0.42),
+    0 3px 8px rgb(11 32 22 / 0.3);
+}
+
+/* Overlays on the 3D view: the buttons in the corners. */
+.overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.overlay > *,
+.overlay .riding > * {
+  pointer-events: auto;
+}
+
+/* Turned over, the card's back: the circuit and the notes. */
 .stage {
+  position: fixed;
+  inset: 0;
   display: grid;
-  grid-template-areas: "card";
   place-items: center;
-  perspective: 2800px; /* for the cover opening and the card turning over */
+  perspective: 2800px;
+  pointer-events: none;
 }
 
 .card {
-  grid-area: card;
   position: relative;
+  pointer-events: auto;
+  visibility: hidden;
   width: min(92vw, 130dvh);
   height: min(82dvh, 120vw);
   transform-style: preserve-3d;
+  transition:
+    transform 1.1s cubic-bezier(0.55, 0, 0.25, 1),
+    visibility 0s 1.1s;
+}
+
+.card[data-shown="true"] {
+  visibility: visible;
   transition: transform 1.1s cubic-bezier(0.55, 0, 0.25, 1);
 }
 
@@ -54,51 +117,18 @@ button {
   transform: rotateY(180deg);
 }
 
-/* Folded open behind the card, the cover would face us once it is turned over. */
-.card[data-flipped="true"] .cover {
-  visibility: hidden;
-}
-
-.inside,
 .cover {
   position: absolute;
   inset: 0;
-  border-radius: 10px;
+  border-radius: 6px;
 }
 
-/* The card is green stock (like its cover) with paper mounted on it almost to the edge, on both
-   sides: the farm inside, the circuit and notes on the back. */
 .card {
   --edge: clamp(6px, 1.1vmin, 11px); /* the green card stock showing at the edge */
   --board: clamp(6px, 1.2vmin, 12px); /* then the cream board's margin */
   --board-color: #ece7da;
 }
 
-/* The card is hard board, not paper (the battery is on the back): green edge, a cream inset
-   margin, then the farm, the same on both sides. */
-.inside::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  box-shadow:
-    inset 0 0 0 var(--edge) var(--pine),
-    inset 0 0 0 calc(var(--edge) + var(--board)) var(--board-color),
-    inset 0 0 0 calc(var(--edge) + var(--board) + 1px) rgb(23 58 44 / 0.3);
-}
-
-.inside {
-  overflow: hidden;
-  backface-visibility: hidden;
-  background: var(--sky);
-  box-shadow: 0 24px 60px rgb(23 58 44 / 0.28);
-}
-
-.scene {
-  position: absolute;
-  inset: 0;
-}
 
 .close,
 .skip,
@@ -127,9 +157,9 @@ dialog button {
 /* Quiet links once the words are written: over the card's top-left corner (he runs past the
    bottom corners), or under the card on narrow screens. */
 .links {
-  grid-area: card;
-  align-self: start;
-  justify-self: start;
+  position: absolute;
+  top: 0;
+  left: 0;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -147,32 +177,9 @@ dialog button {
   background: rgb(243 233 214 / 0.82);
 }
 
-@media (orientation: portrait), (max-width: 560px) {
-  .stage {
-    grid-template-areas: "card" "links";
-    gap: 14px;
-  }
-  .links {
-    grid-area: links;
-    justify-self: center;
-    justify-content: center;
-    margin: 0 12px;
-  }
-}
 
-/* A still of the farm while the 3D files come in. */
-.loading {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(#c9d6e3, #eef2f6);
-}
-
-/* Once the scene is ready the show starts underneath and the loader fades off it. The backdrop is
-   the opening shot, so the fade doesn't jump. */
-.loading[data-leaving="true"] {
-  pointer-events: none;
+/* The wreath lies on the card's board while the farm's files come in, then fades as it grows. */
+.card-loader[data-leaving="true"] {
   animation: loader-out 0.6s ease-in forwards;
 }
 
@@ -182,33 +189,17 @@ dialog button {
   }
 }
 
-.loading img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
 /* The wreath loader: eight parts, dim until their eighth of the farm has arrived. */
 /* It sits where "from Chris, Becky and Naji" writes itself in at the end (measured from the
    last view: 58% across, 66% down on a wide card, 72% on an upright one). */
 .wreath {
-  position: absolute;
-  left: 58%;
-  top: 66%;
-  transform: translate(-50%, -50%);
-  width: clamp(150px, 34vmin, 260px);
+  position: relative;
+  width: 220px;
   aspect-ratio: 1;
   display: grid;
   place-items: center;
 }
 
-@media (max-aspect-ratio: 1/1) {
-  .wreath {
-    top: 72%;
-  }
-}
 
 .wreath svg {
   position: absolute;
@@ -329,8 +320,19 @@ dialog button {
   color: var(--thread);
   background: var(--pine);
   transform-origin: left center;
+  transform: rotateY(-12deg); /* standing a little open */
   backface-visibility: hidden;
-  transition: transform 1.4s cubic-bezier(0.6, 0, 0.2, 1);
+  box-shadow: 10px 12px 26px rgb(11 32 22 / 0.35);
+  transition:
+    transform 0.5s cubic-bezier(0.3, 0, 0.2, 1),
+    box-shadow 0.5s;
+}
+
+.cover:hover,
+.cover:focus-visible,
+.cover[data-open="true"] {
+  transform: rotateY(-22deg);
+  box-shadow: 18px 18px 34px rgb(11 32 22 / 0.38);
 }
 
 /* The stitched edge, like Naji's seams. */
@@ -342,10 +344,6 @@ dialog button {
   border-radius: 6px;
   opacity: 0.75;
   pointer-events: none;
-}
-
-.cover[data-open="true"] {
-  transform: rotateY(-170deg);
 }
 
 .art {

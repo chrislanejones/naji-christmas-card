@@ -15,6 +15,7 @@ type Props = {
 
 export function Wreath({ ready, onFull }: Props) {
   const box = useRef<HTMLDivElement>(null);
+  const percent = useRef<HTMLSpanElement>(null);
 
   // The show doesn't wait for the last parts to light: the camera has to catch Naji coming out
   // of the barn, and everyone knows what a loader means.
@@ -27,14 +28,16 @@ export function Wreath({ ready, onFull }: Props) {
     let frame = 0;
     let shownLit = -1;
     const tick = () => {
-      const lit = Math.floor(downloaded() * PARTS + 1e-6);
+      const got = downloaded();
+      const lit = Math.floor(got * PARTS + 1e-6);
+      if (percent.current) percent.current.textContent = `${Math.floor(got * 100)}%`;
       if (lit !== shownLit && box.current) {
         shownLit = lit;
         box.current.querySelectorAll<SVGGElement>(".part").forEach((part, i) => {
           part.classList.toggle("lit", i < lit);
         });
       }
-      if (lit < PARTS) frame = requestAnimationFrame(tick);
+      if (got < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
@@ -55,6 +58,7 @@ export function Wreath({ ready, onFull }: Props) {
       </svg>
       <div className="wreath-words" aria-hidden="true">
         <span>Loading</span>
+        <span ref={percent}>0%</span>
       </div>
     </div>
   );
