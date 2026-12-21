@@ -52,7 +52,7 @@ export function forgetDownloads() {
 const SUN = new Vector3(0.453, -0.665, -0.593).normalize();
 
 /** The table the card lies on. */
-export const TABLE = "#dbe5e8";
+export const TABLE = "#6f9476";
 
 /** The farm stops at the glued-in board's edges: nothing of it shows past them. */
 const EDGES = [

@@ -26,7 +26,7 @@ button {
 
 /* The table the card lies on: the same color as the 3D view's background. */
 .table {
-  --table: #dbe5e8;
+  --table: #6f9476;
   position: relative;
   min-height: 100dvh;
   overflow: hidden;
