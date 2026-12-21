@@ -1,5 +1,5 @@
 # ADR-001: Scene 2 runs on one module-level clock and replays a Blender bake
-Date: 2026-12-21   Status: draft
+Date: 2026-12-21   Status: accepted
 
 ## Context
 Scene 2 is a ~22 s scripted camera run. Naji gallops a baked farm, then the
