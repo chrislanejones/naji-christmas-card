@@ -56,7 +56,8 @@ export function App() {
   const [flipped, setFlipped] = useState(false); // About is open
   const [still, setStill] = useState(false); // the board has turned over and lies still
   const [exploring, setExploring] = useState(false); // riding Naji around the farm
-  const [music, setMusic] = useState(false); // on: only ever by its button
+  const [music, setMusic] = useState(false); // starts as the card is clicked open, unless they have turned it off
+  const quiet = useRef(false); // they pressed Music to turn it off: opened again, it stays off
   const [sounds, setSounds] = useState(false); // the same, for hooves and hay in Explore
   const [barn, setBarn] = useState(false); // the sign, the portrait, the TV and the ball
   const [hint, setHint] = useState(true); // how to ride, until it is closed or times out
@@ -80,6 +81,7 @@ export function App() {
   const openCard = () => {
     if (open) return;
     setOpen(true);
+    if (canPlay && !quiet.current) playMusic(true); // browsers allow it: this is a click
     setSettled(false);
     setFull(false);
     setGone(false);
@@ -90,7 +92,7 @@ export function App() {
   };
 
   const closeCard = () => {
-    playMusic(false); // opened again, it starts quiet again
+    playMusic(false);
     playSounds(false);
     setOpen(false);
     setExploring(false);
@@ -333,7 +335,12 @@ export function App() {
                   <span>Sounds</span>
                 </button>
               )}
-              <button aria-pressed={music} aria-label="Music" title={music ? "Turn the music off" : "Turn the music on"} onClick={() => playMusic(!music)}>
+              <button aria-pressed={music} aria-label="Music" title={music ? "Turn the music off" : "Turn the music on"} 
+                onClick={() => {
+                  quiet.current = music;
+                  playMusic(!music);
+                }}
+              >
                 {/* Lucide has no crossed-out note, so this is theirs with their slash. */}
                 <Music>{!music && <path d="m2 2 20 20" />}</Music>
                 <span>Music</span>

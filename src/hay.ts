@@ -29,7 +29,7 @@ type Body = {
   moving: boolean;
 };
 type Bale = Body & { home: Vector3; under: number[]; gone: boolean; split: boolean; knocks: number; wait: number };
-type Flake = Body & { out: boolean };
+type Flake = Body & { out: boolean; slot: number }; // slot: its place in the drawing, in the order bales broke
 
 export type Hay = ReturnType<typeof makeHay>;
 const some = (a: number, b: number) => a + Math.random() * (b - a);
@@ -56,12 +56,13 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
     wait: 0,
   }));
   const flakes: Flake[] = list.flatMap((b) =>
-    Array.from({ length: FLAKES }, () => ({ ...body(new Vector3(), b.turn, new Vector3(b.wide / 2, b.tall / 2, b.long / 2 / FLAKES)), out: false })),
+    Array.from({ length: FLAKES }, () => ({ ...body(new Vector3(), b.turn, new Vector3(b.wide / 2, b.tall / 2, b.long / 2 / FLAKES)), out: false, slot: 0 })),
   );
   const mesh = new InstancedMesh(flakeShape(), new MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: DoubleSide }), flakes.length);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.visible = false;
+  mesh.count = 0; // only the broken bales' flakes are drawn
 
   const way = new Vector3();
   const size = new Vector3();
@@ -77,12 +78,10 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
     if (b.split) baleMoves[i].copy(nothing);
     else baleMoves[i].makeRotationFromQuaternion(b.turn).setPosition(b.at).multiply(back.makeTranslation(-b.home.x, -b.home.y, -b.home.z));
   };
-  const placeFlake = (f: Flake, i: number) => {
-    if (!f.out) return mesh.setMatrixAt(i, nothing);
+  const placeFlake = (f: Flake) => {
     own.makeBasis(f.ways[0], f.ways[1], f.ways[2]).scale(size.copy(f.half).multiplyScalar(2));
-    mesh.setMatrixAt(i, back.makeRotationFromQuaternion(f.turn).setPosition(f.at).multiply(own));
+    mesh.setMatrixAt(f.slot, back.makeRotationFromQuaternion(f.turn).setPosition(f.at).multiply(own));
   };
-  flakes.forEach(placeFlake);
 
   /** Turns a resting piece the last few degrees, so it lies flat on its nearest side. */
   const settle = (b: Body, dt: number) => {
@@ -141,13 +140,14 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
       const f = flakes[i * FLAKES + k];
       const along = k - (FLAKES - 1) / 2;
       f.out = f.moving = true;
+      f.slot = mesh.count++;
       f.turn.copy(b.turn);
       f.at.copy(b.at).addScaledVector(long, along * f.half.z * 2);
       f.speed.copy(b.speed).multiplyScalar(some(0.55, 1.05)).addScaledVector(long, along * some(0.35, 0.8));
       f.speed.y = Math.max(0.6, b.speed.y * 0.7) + some(0, 1.4);
       f.axis.set(some(-1, 1), some(-0.3, 0.3), some(-1, 1)).normalize();
       f.spin = some(1.5, 6);
-      placeFlake(f, i * FLAKES + k);
+      placeFlake(f);
     }
     mesh.visible = true;
     mesh.instanceMatrix.needsUpdate = true;
@@ -170,11 +170,9 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
         b.knocks = b.wait = 0;
         baleMoves[i].identity();
       });
-      flakes.forEach((f, i) => {
-        f.out = f.moving = false;
-        placeFlake(f, i);
-      });
+      for (const f of flakes) f.out = f.moving = false;
       mesh.visible = false;
+      mesh.count = 0;
     },
     /** Anything still tumbling. */
     busy: () => bales.some((b) => b.moving) || flakes.some((f) => f.moving),
@@ -245,10 +243,10 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
         place(b, i);
       });
       if (!mesh.visible) return;
-      flakes.forEach((f, i) => {
+      flakes.forEach((f) => {
         if (!f.moving) return;
         tumble(f, dt, land);
-        placeFlake(f, i);
+        placeFlake(f);
         mesh.instanceMatrix.needsUpdate = true;
       });
     },
@@ -294,20 +292,20 @@ function flakeShape() {
     }
   }
   // Straws lying on its two big sides, light and dark, so it reads as hay and not as a block.
-  for (let i = 0; i < 170; i++) {
+  for (let i = 0; i < 56; i++) {
     const [x, y, a] = [rand(-0.48, 0.48), rand(-0.48, 0.48), rand(0, Math.PI)];
-    const z = (i % 2 ? 1 : -1) * rand(0.52, 0.66), long = rand(0.08, 0.2), wide = 0.011;
+    const z = (i % 2 ? 1 : -1) * rand(0.52, 0.66), long = rand(0.08, 0.2), wide = 0.017;
     const shade = rand(0.6, 1.2);
     const c = Math.cos(a), s = Math.sin(a);
     corner([x - c * long - s * wide, y - s * long + c * wide, z], shade);
     corner([x - c * long + s * wide, y - s * long - c * wide, z], shade);
     corner([x + c * long, y + s * long, z], shade);
   }
-  for (let i = 0; i < 110; i++) {
+  for (let i = 0; i < 44; i++) {
     const a = rand(0, Math.PI * 2);
     const reach = 0.5 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
     const from = [Math.cos(a) * reach * 0.8, Math.sin(a) * reach * 0.8, rand(-0.5, 0.5)];
-    const lean = a + rand(-0.9, 0.9), long = rand(0.16, 0.42), wide = 0.014;
+    const lean = a + rand(-0.9, 0.9), long = rand(0.16, 0.42), wide = 0.02;
     const to = [from[0] + Math.cos(lean) * long, from[1] + Math.sin(lean) * long, from[2] + rand(-0.6, 0.6)];
     const shade = rand(0.85, 1.25);
     corner([from[0] - Math.sin(lean) * wide, from[1] + Math.cos(lean) * wide, from[2]], shade * 0.8);

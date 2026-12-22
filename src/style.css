@@ -136,6 +136,7 @@ button {
 
 
 .bar button,
+.turn button,
 .fallback button {
   padding: 10px 16px;
   border-radius: 6px;
@@ -169,17 +170,18 @@ button {
   display: none;
 }
 
-.bar button {
+.bar button,
+.turn button {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  width: 76px;
-  height: 76px;
+  gap: 5px;
+  width: 72px; /* the same everywhere, on every screen */
+  height: 72px;
   padding: 4px;
   border-radius: 12px;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.1;
   text-align: center;
   text-wrap: balance;
@@ -187,10 +189,11 @@ button {
   pointer-events: auto;
 }
 
-.bar svg {
+.bar svg,
+.turn svg {
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
 }
 
 .sound button[aria-pressed="true"] {
@@ -198,24 +201,11 @@ button {
   background: var(--cranberry);
 }
 
-/* Phones: a little smaller. */
 @media (max-width: 700px), (max-height: 500px) {
   .bar {
     top: 12px;
     left: 12px;
     right: 12px;
-  }
-
-  .bar button {
-    gap: 5px;
-    width: 72px;
-    height: 72px;
-    font-size: 12px;
-  }
-
-  .bar svg {
-    width: 24px;
-    height: 24px;
   }
 }
 
@@ -574,64 +564,49 @@ button {
 
 @media (max-height: 520px) {
   .about {
-    padding: 0 14px 0 6px;
-    font-size: 0.82rem;
+    font-size: 0.78rem;
   }
 }
 
+/* One page of About: the words and pictures take the room there is, the square buttons sit under them. */
 .words {
-  overflow-y: auto;
-  padding: 0 clamp(18px, 6%, 52px) clamp(18px, 4%, 40px); /* the links on top have the top margin */
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: clamp(16px, 4%, 36px) clamp(18px, 6%, 52px);
 }
 
 /* On the 3D page: slim margins, clear of the tape down its right edge. */
 .about.words {
-  padding: 0 40px 24px 24px;
+  padding: 16px 40px 16px 24px;
 }
 
 @media (max-aspect-ratio: 1/1) {
   .about.words {
-    padding: 0 20px 20px;
+    padding: 14px 18px;
   }
 }
 
-/* The two links at the top of the page stay there as it scrolls. */
-.parts {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+/* Short upright phones: a taller page, over the battery. */
+@media (max-aspect-ratio: 1/1) and (max-height: 700px) {
+  .about {
+    top: 31%;
+    font-size: 0.85rem;
+  }
+}
+
+/* It only ever scrolls if someone has made their text very big. */
+.leaf {
+  flex: 1;
+  min-height: 0;
   display: flex;
-  gap: 18px;
-  margin: 0 -4px 10px;
-  padding: 14px 4px 8px;
-  background: #ece7da;
-}
-
-.back .parts {
-  background: #f7f4ec;
-}
-
-.words .parts button {
-  margin: 0;
-  padding: 6px 0;
-  font-size: 0.95em;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  color: var(--pine-deep);
-  background: none;
-  box-shadow: none;
-}
-
-.words * + h2 {
-  margin-top: 1.6em;
-}
-
-.words .parts + h2 {
-  margin-top: 0;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
 }
 
 .words h2 {
-  margin: 0 0 0.6em;
+  margin: 0;
   font-family: Pacifico, Georgia, cursive;
   font-weight: 400;
   color: var(--cranberry);
@@ -641,71 +616,100 @@ button {
   outline: none;
 }
 
-.words ul {
-  padding-left: 1.2em;
-}
-
-.words li + li {
-  margin-top: 0.4em;
-}
-
-.words h3 {
-  margin: 1.7em 0 0.3em;
-  font-family: Pacifico, Georgia, cursive;
-  font-weight: 400;
-  font-size: 1.25em;
-  color: var(--pine-deep);
-}
-
 .words p {
-  margin: 0.5em 0;
-  line-height: 1.45;
+  margin: 0;
+  line-height: 1.4;
+  text-wrap: pretty;
 }
 
-.words figure {
-  margin: 0.9em 0 1.2em;
-}
-
-/* Photos stuck on the page: a white edge and a small shadow. */
-.words .pics {
-  display: flex;
-  gap: 8px;
-}
-
-.words .pics img {
-  flex: 1 1 0;
-  min-width: 0;
-  width: 100%;
-  height: auto;
-  object-fit: cover;
-  border: 4px solid #fffdf8;
-  border-radius: 3px;
-  background: rgb(23 58 44 / 0.08);
-  box-shadow: 0 2px 7px rgb(23 58 44 / 0.25);
-}
-
-.words figcaption {
-  margin-top: 0.45em;
+.words .under-pics {
   font-size: 0.88em;
-  line-height: 1.35;
+  line-height: 1.3;
 }
 
 .words .joke {
   font-style: italic;
 }
 
-.words button {
-  padding: 10px 16px;
-  border-radius: 6px;
-  background: var(--thread);
-  box-shadow: 0 2px 8px rgb(23 58 44 / 0.18);
+/* Photos stuck on the page: a white edge and a small shadow. As big as fits, both ways. */
+.words .pics {
+  container-type: size;
+  flex: 0 1 auto;
+  aspect-ratio: var(--all);
+  min-height: 70px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
 }
 
-/* Upright phones: the circuit above, the notes below, the notes scroll. */
+.words .pics img {
+  flex: none;
+  width: min((100cqw - var(--gaps) * 8px) * var(--shape) / var(--all), (100cqh - 6px) * var(--shape));
+  height: auto;
+  aspect-ratio: var(--shape);
+  object-fit: cover;
+  border: 4px solid #fffdf8;
+  border-radius: 3px;
+  background: rgb(23 58 44 / 0.08);
+  box-shadow: 0 2px 4px rgb(23 58 44 / 0.25);
+}
+
+.turn {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.turn .count {
+  margin-left: auto;
+  font-size: 0.88em;
+  white-space: nowrap;
+}
+
+.turn button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Upright phones: the circuit above, the notes below. */
 @media (max-aspect-ratio: 1/1) {
   .back {
     grid-template-columns: 1fr;
     grid-template-rows: minmax(0, 40%) minmax(0, 1fr);
+  }
+}
+
+/* Phones on their side: the page is small, so its buttons go down the screen's right edge instead. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .about.words {
+    padding: 8px 24px 8px 12px;
+  }
+
+  .about .turn {
+    position: fixed;
+    right: 12px;
+    bottom: 12px;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .about .turn .count {
+    order: -1;
+    margin: 0;
+    color: var(--thread);
+  }
+}
+
+/* The narrowest phones: no room beside the buttons, so the page number goes above them. */
+@media (max-width: 350px) {
+  .turn {
+    flex-wrap: wrap;
+  }
+
+  .turn .count {
+    order: -1;
+    flex-basis: 100%;
   }
 }
 

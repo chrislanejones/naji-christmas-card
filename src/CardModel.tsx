@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from "three";
 import { closedView, coverAngle, EDGE, growView, INNER, PAGE, SPREAD, UNFOLD, unfold, Y, type View } from "./card";
 import { CIRCUIT, circuitUrl } from "./circuit";
+import { level } from "./strong";
 import { smoother } from "./scene";
 import { FLAT, peel, show } from "./show";
 
@@ -233,13 +234,13 @@ function printHalf(side: 1 | -1) {
   return Object.assign(ground, { snow: new Mesh(quad(INNER.x1, INNER.z0, INNER.z1, Y.inner + 0.012), print.snow) });
 }
 
-/** The card's insides as a picture, drawn the first time "How this was made" opens. */
+/** The card's insides as a picture, drawn the first time About opens. Slow devices get a blank side. */
 function useInsides(wanted: boolean) {
   const { gl, invalidate } = useThree();
   const texture = useMemo(() => {
     const c = document.createElement("canvas");
-    c.width = CIRCUIT.w;
-    c.height = CIRCUIT.h;
+    c.width = level === 0 ? 8 : CIRCUIT.w;
+    c.height = level === 0 ? 8 : CIRCUIT.h;
     const g = c.getContext("2d")!;
     g.fillStyle = "#e6dfcd";
     g.fillRect(0, 0, c.width, c.height);
@@ -252,7 +253,7 @@ function useInsides(wanted: boolean) {
   }, [gl]);
   const drawn = useRef(false);
   useEffect(() => {
-    if (!wanted || drawn.current) return;
+    if (!wanted || drawn.current || level === 0) return;
     drawn.current = true;
     const img = new Image();
     img.onload = () => {

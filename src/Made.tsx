@@ -1,8 +1,11 @@
-// About: how the card was made, then Naji himself. In the 3D card the board's right half turns over and shows the card's insides
-// (CardModel), and these words lie on the bare page it leaves. Where there is no 3D, the picture card
-// turns over instead: the insides on one half of its back, the words on the other.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+// About: how the card was made, then Naji himself, a page at a time. In the 3D card the board's right half
+// turns over and shows the card's insides (CardModel), and these words lie on the bare page it leaves.
+// Where there is no 3D, the picture card turns over instead: the insides on one half of its back, the words
+// on the other.
+import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { circuitUrl } from "./circuit";
+import { extras, level } from "./strong";
 
 type Props = {
   /** No 3D: draw the card's whole back. */
@@ -12,7 +15,7 @@ type Props = {
   onBack: () => void;
 };
 
-/** The pictures, in public/made: name, width, height. They are only fetched once the page is turned. */
+/** The pictures, in public/made: name, width, height. Each is fetched as its page comes up, and the next page's with it. */
 const SIZES = {
   naji: [760, 1013],
   photo: [520, 693],
@@ -32,156 +35,176 @@ const SIZES = {
 } as const;
 type Name = keyof typeof SIZES;
 
-function Pictures({ show, of, children }: { show: boolean; of: [Name, string][]; children: ReactNode }) {
+/** One page: a little to read and one picture, or two side by side, made to fit with no scrolling. */
+type Page = { title: string; words?: string[]; pics?: [Name, string][]; under?: string; joke?: string };
+
+const PAGES: Page[] = [
+  {
+    title: "How it was made",
+    pics: [["naji", "A chestnut horse with a white star looks into the camera under a wooden shelter, with a stem of hay in his mouth."]],
+    under: "This is the real Naji. The hay is always there.",
+  },
+  {
+    title: "First he was a toy",
+    words: ["The first Naji I built in Blender was a stuffed toy made of felt, with sewn seams, a Santa hat and a candy cane he could pick up."],
+    pics: [
+      ["toy-first", "The first toy Naji, orange felt with dotted seams, holding a candy cane."],
+      ["toy", "The later toy Naji in a Santa hat, with a boot on one front leg."],
+    ],
+    under: "The boot is real too: he wears one some years to keep the flies off an old injury.",
+  },
+  {
+    title: "All that thread",
+    pics: [["stitches", "Close-up of the toy's big brown eye, with thread stitches running through fuzzy felt."]],
+    under: "Every stitch is its own piece of thread.",
+  },
+  {
+    title: "Then he got real",
+    words: ["A toy wasn’t enough. I went back to dozens of photos and built him again: his head, the uneven star, the round hay belly, the two white feet, and four hooves in four different colors."],
+    pics: [["refs", "Eight photos of the real horse: tail, legs, white feet, belly, ears and face."]],
+    under: "A few of the photos I worked from.",
+  },
+  {
+    title: "Spot the real one",
+    words: ["He has about 1.5 million short hairs, and 85,000 long ones in his mane, forelock and tail."],
+    pics: [
+      ["photo", "A photo of the real Naji's face from the side, a stem of hay in his mouth."],
+      ["blender", "The Blender model of Naji from nearly the same side, also with a stem of hay."],
+    ],
+    under: "Left: Naji. Right: Blender. His head lands within about four pixels of the photos.",
+  },
+  {
+    title: "He learned to run",
+    words: ["Inside him are 47 bones. One stride takes 0.8 seconds and covers 3.65 meters, about 12 feet, then it repeats."],
+    pics: [["gallop", "The realistic Blender Naji at full gallop across a green field."]],
+    under: "No hat, no blanket, no snow. He liked this part.",
+  },
+  {
+    title: "He got a farm",
+    words: ["The barn, the fences, the hay and the hills are all Blender too. It worked out how the winter sun lands on everything, and that light is painted on. Your screen only has to light Naji."],
+    pics: [["farm", "Naji in a Santa hat and red blanket gallops through a snowy toy farm in Blender."]],
+    under: "An early look, back when it still had flowers in the snow.",
+  },
+  {
+    title: "His water tank",
+    pics: [
+      ["tank", "The real Naji standing by a big black plastic water tank."],
+      ["card-tank", "The card's black water tank, full of broken ice with a milk jug floating in it."],
+    ],
+    under: "The milk jug is a real trick: horses bump it, and that keeps the ice broken.",
+  },
+  {
+    title: "He had to fit on a phone",
+    words: ["Millions of hairs won’t load on a phone. So his fur became a painting, his mane and tail became flat ribbons, and he came down to 39,000 triangles. All the 3D files add up to about 1.3 MB."],
+    pics: [
+      ["solid", "Naji galloping uphill in the card."],
+      ["wire", "The same moment drawn as a net of triangles."],
+    ],
+    under: "It’s triangles all the way down.",
+  },
+  {
+    title: "And fold up like a card",
+    words: ["The farm folds the way a pop-up book does, and the red words follow a pen path, one stroke at a time. It all runs in your browser with React Three Fiber."],
+    pics: [["pop", "Four steps of the farm popping up: flat, the barn half folded, the trees swinging up, and all standing."]],
+    under: "On a fast computer, the barn unfolds like a box.",
+  },
+  {
+    title: "Tricks to try",
+    words: [
+      extras()
+        ? "Press Explore and run into things. Hay breaks apart, there’s a ball by the barn, and a good gallop knocks the water tank over."
+        : "Press Explore and ride him round the farm. Fast computers get more: hay that breaks apart, a ball, and a water tank he can knock over.",
+    ],
+    pics: [["hay", "A hay bale bursts into flakes, straw and snow."]],
+  },
+  {
+    title: "About Naji",
+    words: [
+      "Naji is a chestnut Arabian gelding. His name means “survivor.” He lives in Florida, so this is the most snow he’s ever going to see.",
+      "The Santa hat and the red blanket are new. He’s putting up with them.",
+    ],
+    joke: "The foil runs under the snow to Naji. Please don’t unplug him.",
+  },
+];
+
+const file = (name: Name) => `${import.meta.env.BASE_URL}made/${name}.webp`;
+
+function Pictures({ of }: { of: [Name, string][] }) {
+  const all = of.reduce((sum, [name]) => sum + SIZES[name][0] / SIZES[name][1], 0);
   return (
-    <figure>
-      <div className="pics">
-        {of.map(([name, alt]) => {
-          const [width, height] = SIZES[name];
-          const src = show ? `${import.meta.env.BASE_URL}made/${name}.webp` : undefined;
-          return <img key={name} src={src} alt={alt} width={width} height={height} loading="lazy" decoding="async" style={{ aspectRatio: `${width} / ${height}` }} />;
-        })}
-      </div>
-      <figcaption>{children}</figcaption>
-    </figure>
+    <div className="pics" style={{ "--all": all, "--gaps": of.length - 1 } as CSSProperties}>
+      {of.map(([name, alt]) => {
+        const [width, height] = SIZES[name];
+        // As big as the room allows, side by side at one height (style.css).
+        const shape = { "--shape": width / height } as CSSProperties;
+        return <img key={name} src={file(name)} alt={alt} width={width} height={height} decoding="sync" style={shape} />;
+      })}
+    </div>
   );
 }
 
 export function Made({ back, shown, onBack }: Props) {
   const title = useRef<HTMLHeadingElement>(null);
-  const about = useRef<HTMLHeadingElement>(null);
-  const [seen, setSeen] = useState(shown);
-  if (shown && !seen) setSeen(true);
+  const [at, setAt] = useState(0);
+  const [wasShown, setWasShown] = useState(shown);
+  // It always opens at the first page.
+  if (shown !== wasShown) {
+    setWasShown(shown);
+    if (shown) setAt(0);
+  }
+  const page = PAGES[at];
+  const first = at === 0, last = at === PAGES.length - 1;
 
-  // Turned over: the heading takes focus, and Escape puts the card back.
+  // Turned over: the heading takes focus. Escape puts the card back, and the arrow keys turn the pages.
   useEffect(() => {
     if (!shown) return;
     title.current?.focus({ preventScroll: true });
     const press = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key === "Escape") onBack();
+      if (e.key === "ArrowRight") setAt((n) => Math.min(PAGES.length - 1, n + 1));
+      if (e.key === "ArrowLeft") setAt((n) => Math.max(0, n - 1));
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
   }, [shown, onBack]);
 
-  /** Scrolls the page to a heading and moves the focus there. */
-  const goTo = (to: HTMLHeadingElement | null) => {
-    const page = to?.closest(".words");
-    if (!to || !page) return;
-    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const top = to === title.current ? 0 : page.scrollTop + to.getBoundingClientRect().top - page.getBoundingClientRect().top - 56;
-    page.scrollTo({ top, behavior: calm ? "auto" : "smooth" });
-    to.focus({ preventScroll: true });
-  };
+  // The next page's pictures come in while this one is read.
+  useEffect(() => {
+    if (!shown) return;
+    for (const [name] of PAGES[at + 1]?.pics ?? []) new Image().src = file(name);
+  }, [shown, at]);
 
   const words = (
     <>
-      <nav className="parts" aria-label="On this page">
-        <button onClick={() => goTo(title.current)}>How it was made</button>
-        <button onClick={() => goTo(about.current)}>About Naji</button>
+      <div className="leaf" key={at}>
+        <h2 id="made-title" ref={title} tabIndex={-1}>
+          {page.title}
+        </h2>
+        {page.words?.map((text) => <p key={text}>{text}</p>)}
+        {shown && page.pics && <Pictures of={page.pics} />}
+        {page.under && <p className="under-pics">{page.under}</p>}
+        {page.joke && level > 0 && <p className="joke">{page.joke}</p>}
+      </div>
+      <nav className="turn" aria-label="Pages">
+        <button onClick={onBack}>
+          <Undo2 />
+          <span>Back</span>
+        </button>
+        {/* Not `disabled` at the ends: that would drop the focus. */}
+        <button aria-disabled={first} onClick={() => setAt(Math.max(0, at - 1))}>
+          <ChevronLeft />
+          <span>Previous</span>
+        </button>
+        <button aria-disabled={last} onClick={() => setAt(Math.min(PAGES.length - 1, at + 1))}>
+          <ChevronRight />
+          <span>Next</span>
+        </button>
+        <p className="count" aria-live="polite">
+          <span className="sr-only">{page.title}, page </span>
+          {at + 1} of {PAGES.length}
+        </p>
       </nav>
-      <h2 id="made-title" ref={title} tabIndex={-1}>
-        How it was made
-      </h2>
-      <Pictures show={seen} of={[["naji", "A chestnut horse with a white star looks into the camera under a wooden shelter, with a stem of hay in his mouth."]]}>
-        This is the real Naji. The hay is always there.
-      </Pictures>
-
-      <h3>First he was a toy</h3>
-      <p>The first Naji I built in Blender was a stuffed toy made of felt, with sewn seams, a Santa hat and a candy cane he could pick up.</p>
-      <Pictures
-        show={seen}
-        of={[
-          ["toy-first", "The first toy Naji, orange felt with dotted seams, holding a candy cane."],
-          ["toy", "The later toy Naji in a Santa hat, with a boot on one front leg."],
-        ]}
-      >
-        The first try, and the one with the hat. The boot is real too: he wears one some years to keep the flies off an old injury.
-      </Pictures>
-      <Pictures show={seen} of={[["stitches", "Close-up of the toy's big brown eye, with thread stitches running through fuzzy felt."]]}>
-        Every stitch is its own piece of thread.
-      </Pictures>
-
-      <h3>Then he got real</h3>
-      <p>
-        A toy wasn’t enough. I went back to dozens of photos and built him again: the shape of his head, the uneven star, the
-        round hay belly, the two white feet, and four hooves in four different colors.
-      </p>
-      <Pictures show={seen} of={[["refs", "Eight photos of the real horse: tail, legs, white feet, belly, ears and face."]]}>
-        A few of the photos I worked from.
-      </Pictures>
-      <Pictures
-        show={seen}
-        of={[
-          ["photo", "A photo of the real Naji's face from the side, a stem of hay in his mouth."],
-          ["blender", "The Blender model of Naji from nearly the same side, also with a stem of hay."],
-        ]}
-      >
-        Left: Naji. Right: Blender. His head was measured from eight photos, and it lands within about four pixels of them.
-      </Pictures>
-      <p>He has about 1.5 million short hairs, and 85,000 long ones in his mane, forelock and tail.</p>
-
-      <h3>He learned to run</h3>
-      <p>Inside him are 47 bones. One stride takes 0.8 seconds and covers 3.65 meters, about 12 feet, then it repeats.</p>
-      <Pictures show={seen} of={[["gallop", "The realistic Blender Naji at full gallop across a green field."]]}>
-        No hat, no blanket, no snow. He liked this part.
-      </Pictures>
-
-      <h3>He got a farm</h3>
-      <p>
-        The barn, the fences, the hay and the hills are all Blender too. Blender worked out how the winter sun lands on
-        everything, and that light is painted onto the farm. Your screen only has to light Naji.
-      </p>
-      <Pictures show={seen} of={[["farm", "Naji in a Santa hat and red blanket gallops through a snowy toy farm in Blender."]]}>
-        An early look at the farm, back when it still had flowers in the snow.
-      </Pictures>
-      <Pictures
-        show={seen}
-        of={[
-          ["tank", "The real Naji standing by a big black plastic water tank."],
-          ["card-tank", "The card's black water tank, full of broken ice with a milk jug floating in it."],
-        ]}
-      >
-        His water tank is in the card. The milk jug is a real trick: horses bump it, and that keeps the ice broken.
-      </Pictures>
-
-      <h3>Then he had to fit on a phone</h3>
-      <p>
-        Millions of hairs won’t load on a phone. So his fur became a painting, his mane and tail became flat ribbons, and he
-        came down to 39,000 triangles. All his files and the farm’s add up to about 1.4 MB, less than many single photos.
-      </p>
-      <Pictures
-        show={seen}
-        of={[
-          ["solid", "Naji galloping uphill in the card."],
-          ["wire", "The same moment drawn as a net of triangles."],
-        ]}
-      >
-        The same moment, with and without its skin. It’s triangles all the way down.
-      </Pictures>
-
-      <h3>And fold up like a card</h3>
-      <p>
-        The farm folds the way a pop-up book does, and the red words follow a pen path, one stroke at a time. It all runs in
-        your browser with React Three Fiber.
-      </p>
-      <Pictures show={seen} of={[["pop", "Four steps of the farm popping up: flat, the barn half folded, the trees swinging up, and all standing."]]}>
-        On a fast computer, the barn unfolds like a box and the trees swing up.
-      </Pictures>
-      <Pictures show={seen} of={[["hay", "A hay bale bursts into flakes, straw and snow."]]}>
-        Fast computers also get hay that breaks apart and ice that sloshes. Go to Explore and run into things.
-      </Pictures>
-
-      <h2 ref={about} tabIndex={-1}>
-        About Naji
-      </h2>
-      <p>
-        Naji is a chestnut Arabian gelding. His name means “survivor.” He lives in Florida, so this is the most snow he’s
-        ever going to see.
-      </p>
-      <p>The Santa hat and the red blanket are new. He’s putting up with them.</p>
-      <p className="joke">The foil runs under the snow to Naji. Please don’t unplug him.</p>
-      <button className="flip-back" onClick={onBack}>{back ? "Flip back" : "Tape it back down"}</button>
     </>
   );
   if (!back) {
@@ -194,7 +217,7 @@ export function Made({ back, shown, onBack }: Props) {
   return (
     <section className="back" inert={!shown} aria-labelledby="made-title">
       <div className="page circuit" aria-hidden="true">
-        <img src={circuitUrl(false)} alt="" />
+        {level > 0 && <img src={circuitUrl(false)} alt="" />}
       </div>
       <div className="page words">{words}</div>
     </section>

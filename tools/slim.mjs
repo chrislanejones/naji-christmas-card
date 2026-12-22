@@ -21,7 +21,7 @@ MeshoptSimplifier.useExperimentalFeatures = true;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
 
 /** How much of each part's triangles to keep. */
-const KEEP = { pine: 0.4, tree: 0.46, bush: 0.35, barn: 0.7, hay: 0.5, words: 0.4 };
+const KEEP = { pine: 0.4, tree: 0.46, bush: 0.35, barn: 0.7, roofSnow: 0.22, post: 0.32, door: 0.5, trim: 0.7, hay: 0.5, words: 0.4 };
 /** When each part starts to pop up, 0 to 1 of the growth (src/pop.ts). The ground goes first. */
 const ORDER = { tree: [0.12, 0.5], barn: 0.3, bush: [0.45, 0.65], fence: [0.5, 0.75], trough: 0.7, hay: [0.6, 0.8] };
 /** Heights are packed into a byte: from POP_LOW, POP_SPAN meters up. Same numbers in src/pop.ts. */
@@ -238,6 +238,21 @@ const round = (v) => Math.round(v * 1000) / 1000;
   const tag = (p, base, order) => {
     for (const v of p.idx) { pop[v * 2] = (base - POP_LOW) / POP_SPAN; pop[v * 2 + 1] = order; }
   };
+  // The round trees' snow lies partly inside their leaves, baked dark, and pokes out as gray marks. Leave it out.
+  let marks = 0;
+  const noMarks = (idx) => {
+    const shade = (v) => [0, 1, 2].map((k) => color.list[v * color.size + k]);
+    const gray = (v) => { const [r, g, b] = shade(v); return Math.max(r, g, b) - Math.min(r, g, b) < 0.06 * (r + g + b); };
+    if ([...idx].filter((v) => gray(v) && shade(v)[1] > 0.04).length < idx.length * 0.3) return idx; // leaves or trunk
+    const kept = [];
+    for (let i = 0; i < idx.length; i += 3) {
+      const t = [idx[i], idx[i + 1], idx[i + 2]];
+      const dark = t.reduce((sum, v) => sum + shade(v)[1], 0) / 3 < (idx.length < 90 ? 1 : 0.165); // a scrap goes whole
+      if (dark) marks++;
+      else kept.push(...t);
+    }
+    return kept;
+  };
   const land = [], hay = [], ice = [], count = {};
   // Each loose piece of ice, and the milk jug, knows its own middle, so it can rock about it.
   const mid = new Float32Array(mesh.n * 2);
@@ -286,7 +301,10 @@ const round = (v) => Math.round(v * 1000) / 1000;
       count.water = p.tris;
     }
     tag(p, base, order);
-    const kept = KEEP[kind] ? simplify(mesh, p.idx, KEEP[kind], "COLOR_0", 0.6) : p.idx;
+    // The snow on the barn's roof is one big smooth lump that Blender gave 3,600 triangles.
+    const keep = kind === "barn" && p.tris > 2000 ? KEEP.roofSnow : KEEP[kind];
+    if (kind === "tree") p.idx = noMarks(p.idx);
+    const kept = keep ? simplify(mesh, p.idx, keep, "COLOR_0", 0.6) : p.idx;
     land.push(...kept);
     count[kind] = (count[kind] ?? 0) + kept.length / 3;
   }
@@ -338,6 +356,7 @@ const round = (v) => Math.round(v * 1000) / 1000;
   node.getParentNode()?.addChild(hayNode) ?? farm.getRoot().listScenes()[0].addChild(hayNode);
   write(farm, hayNode, mesh, hay, { _POP: { size: 2, list: pop } });
   write(farm, node, mesh, land, { _POP: { size: 2, list: pop } });
+  console.log("gray marks left out:", marks);
   console.log("triangles:", count, "trees", trees.length, "bushes", bushes.length, "bales", bales.length);
 }
 
@@ -346,7 +365,10 @@ const round = (v) => Math.round(v * 1000) / 1000;
   const node = named(farm, "Farm boards");
   const mesh = read(node, ["TEXCOORD_0"]);
   const pop = new Float32Array(mesh.n * 2);
+  const kept = [];
   for (const p of pieces(mesh)) {
+    // Posts and trim have rounded edges to spare; plain boxes stay as they are.
+    kept.push(...(p.tris > 100 ? simplify(mesh, p.idx, p.tris > 1000 ? KEEP.trim : KEEP.post, "TEXCOORD_0", 2) : p.idx));
     const barn = byBarn(p.at, 3.9);
     const base = barn ? 0 : Math.max(-0.2, p.lo[1] - (p.size[1] < 0.5 ? 0.6 : 0));
     const order = barn ? ORDER.barn : across(ORDER.fence, p.at[0]);
@@ -393,7 +415,8 @@ const round = (v) => Math.round(v * 1000) / 1000;
   // Keep the bake's own bleed where it isn't black.
   const bad = covered.map((c, i) => (!c && rgb[i * 3] + rgb[i * 3 + 1] + rgb[i * 3 + 2] < 60 ? 1 : 0));
   await save(texture, paintOver(rgb, w, h, bad), w, h, 1024);
-  write(farm, node, mesh, [...mesh.idx], { _POP: { size: 2, list: pop } });
+  write(farm, node, mesh, kept, { _POP: { size: 2, list: pop } });
+  console.log("boards:", mesh.idx.length / 3, "->", kept.length / 3);
 }
 
 {
@@ -409,6 +432,15 @@ const round = (v) => Math.round(v * 1000) / 1000;
     if (Math.min(x, y, w - 1 - x, h - 1 - y) < rim) bad[y * w + x] = 1;
   }
   await save(texture, paintOver(rgb, w, h, bad), w, h, 1024);
+}
+// The barn's doors slide, so they stay where they are and only lose triangles.
+for (const node of farm.getRoot().listNodes().filter((n) => /barn door/i.test(n.getName()) && n.getMesh())) {
+  const prim = node.getMesh().listPrimitives()[0];
+  const attr = prim.getAttribute("TEXCOORD_0") ? "TEXCOORD_0" : "COLOR_0";
+  const mesh = read(node, [attr]);
+  const kept = simplify(mesh, mesh.idx, KEEP.door, attr, attr === "TEXCOORD_0" ? 2 : 0.6);
+  prim.setIndices(farm.createAccessor().setType("SCALAR").setArray(Uint16Array.from(kept)).setBuffer(farm.getRoot().listBuffers()[0]));
+  console.log(node.getName(), mesh.idx.length / 3, "->", kept.length / 3);
 }
 // The sky never shows: the card lies on a table.
 named(farm, "Farm sky")?.dispose();

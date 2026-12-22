@@ -26,7 +26,7 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 | Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky and Naji" |
 | Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, About. All squares, icon over word, in one row at the top right with the sound buttons last. On upright phones Replay, Explore and About run along the bottom |
 | Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Down backs him up slowly. He bumps into trees, fences, the trough and the barn, hops the low rail, and knocks the hay over. Back to card or Escape |
-| About | How it was made, then About Naji at the end, with a link to each on top. The farm folds flat, then the board's right half (taped, not glued) turns over onto the left and shows the foil, the battery, the speaker and the chip board. The notes are on the page under it (below the card on upright phones) |
+| About | Twelve short pages that never scroll, from how it was made to About Naji, turned with square Back, Previous and Next buttons or the arrow keys. The farm folds flat, then the board's right half (taped, not glued) turns over onto the left and shows the foil, the battery, the speaker and the chip board. The notes are on the page under it (below the card on upright phones) |
 | Text-message preview | `public/preview.jpg`, 1200 × 630 |
 | Reduced motion | Opens straight on the greeting, no laps (he stands at the water trough), snow stands still, the card swaps sides without turning |
 | No WebGL or a failed download | A picture of the greeting, the words as text, Try again |
@@ -224,6 +224,7 @@ high again. Take it off before the card goes out.
 | Speed | After about a second and a half of straight galloping he goes up to 40% faster | One gallop |
 | The field's low rail | He takes the hop by himself when he is near it and heading for it, lined up between the posts | He goes over it only if he lines himself up |
 | Riding into the barn | Yes | Medium: yes. Slow: no, the doors slide shut for Explore |
+| About, the left side | The battery, foil, speaker and chip board | Medium: the same. Slow: blank |
 | Hills while riding | Feet on the ground front and back | Medium: the same. Slow: he tips in one piece, the old way |
 
 - **In the barn** (`src/BarnSign.tsx`, `src/BarnTv.tsx`): the code and the 45 KB picture are fetched the first
@@ -236,7 +237,8 @@ high again. Take it off before the card goes out.
   through the barn doors, and hops the field's low rail if he hits it hard. Back to card puts it back.
 - **Sound** (`src/sound.ts`): Jingle Bells on a music box, and quiet hoof, hay, bump and ice sounds in
   Explore. All of it is made in code, so there is no sound file. Two buttons at the end of the row,
-  both off to begin with: music, and in Explore a second one for the sounds. Each tune plays once, then the music
+  music, which starts as the card is clicked open and stays off for the visit once someone turns it off, and in
+  Explore a second one for the sounds, off to begin with. Each tune plays once, then the music
   goes off until the next press: a music box on the card (about 46 seconds), a rock 'n' roll chiptune of the same
   tune in Explore (about 63). ("Jingle Bell Rock" itself is from 1957 and still in copyright, whatever plays it.) Closing the card
   turns both off. Fast and medium devices get them. The icons are Lucide's.
@@ -244,8 +246,8 @@ high again. Take it off before the card goes out.
 - Hills: `seat()` in `src/World.tsx` stands his front and back feet on the ground and eases the bumps.
   `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he slows down on steep hills.
 - The riding hint goes away after 30 seconds, or with its x.
-- The story pictures are in `public/made/` (15 webp files, about 700 KB), fetched only when
-  About opens. They come from the photos and renders in `naji-blender`, and from the card.
+- The story pictures are in `public/made/` (15 webp files, about 700 KB). Each is fetched as
+  its page in About comes up, one page ahead. They come from the photos and renders in `naji-blender`, and from the card.
 - He can walk into the barn's empty side, and the camera stays inside the walls with him (`indoors` in
   `src/explore.ts`).
 - **The barn's walls** (`keepOut` in `src/explore.ts`) stop all of him, nose to tail, on every device. `guide`
