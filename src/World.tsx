@@ -32,7 +32,7 @@ import { makeDirector, type Shot } from "./director";
 import { Kicks } from "./Kicks";
 import { Prints, type Press } from "./Prints";
 import { CardModel } from "./CardModel";
-import { aboutView, EDGE, INNER, unfold, Y, type Sheet } from "./card";
+import { aboutView, EDGE, growView, INNER, unfold, Y, type Sheet, type View } from "./card";
 import { backUp, Naji, steer, wheel, type Drive, type Heading, type Riding } from "./Naji";
 import type { BallGame } from "./Ball";
 import type { TreatGame } from "./Treat";
@@ -58,7 +58,7 @@ import { offRoad, upClose } from "./road";
 import { barnUp, pop, popUp } from "./pop";
 import { download, type Urls } from "./downloads";
 import { makeRoad, makeRun, smooth, smoother, type SceneData } from "./scene";
-import { PEEL, peel, show, TIME, written } from "./show";
+import { clear, PEEL, peel, show, TIME, WHITE, written } from "./show";
 
 // The files are built in Blender (./make_card.sh in the Naji folder, web_farm.py --card) and
 // downloaded by downloads.ts, which counts the bytes for the wreath. Here they are blob: URLs.
@@ -160,6 +160,7 @@ export default function World({ calm, made = false, still = false, explore = fal
     >
       <color attach="background" args={[TABLE]} />
       <CardModel
+        made={made}
         open={open}
         name={name}
         from={from}
@@ -248,7 +249,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   const probe = useMemo(() => ({ x: 0, z: 0 }), []);
   const rodeLast = useRef(false);
   const aimedLast = useRef(false);
-  const leaving = useRef({ on: false, at: new Vector3(), look: new Vector3(), fov: 30 }); // where About's camera set off from
+  const flat = useRef<View>({ at: new Vector3(), look: new Vector3(), fov: 34 });
   const turning = useRef(false); // View horse turns by itself, until you do
   const away = useRef({ far: 6.5, aspect: 0, visit: false }); // how far behind him the camera rides, and the screen that was for
   const want = useMemo<Heading>(() => ({ x: 0, z: 0 }), []);
@@ -258,7 +259,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
 
   // One clock for everything: the camera, Naji, the doors, the pen and the snow all read show.t.
   // It keeps going past the greeting (the camera holds there) until he stands at the water trough.
-  useFrame((_, delta) => {
+  useFrame(({ gl: { domElement: canvas } }, delta) => {
     timeFrame(delta);
     if (!calm) breeze.value += Math.min(delta, 0.05);
     if (show.state === "waiting" && unfold.u >= 1) show.state = "playing";
@@ -276,6 +277,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       peel.u = Math.min(1, Math.max(0, peel.u + (peel.on ? dt / PEEL.open : -dt / PEEL.shut)));
       if (peel.u === 1) onPeeled();
     }
+    canvas.style.opacity = String(clear(peel.u)); // the page behind the 3D view is white (.scene)
   }, -3);
 
   // Naji and the pen, from the clock. With reduced motion he just stands at the water trough.
@@ -802,27 +804,21 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       return;
     }
     aimedLast.current = false;
-    if (peel.u > 0) {
-      // About: over the table to the pages beside the card, a little higher on the way. It leaves from where it is
-      // now, and comes back to the greeting.
-      const page = aboutView(size.width, size.height, view.current), from = leaving.current;
-      if (peel.on ? !from.on : peel.u === 1) {
-        const last = director.last(aspect);
-        from.at.copy(peel.on ? cam.position : last.at);
-        from.look.copy(peel.on && controls ? controls.target : last.look);
-        from.fov = peel.on ? cam.fov : last.fov;
-      }
-      from.on = peel.on;
-      const w = smoother(peel.u);
-      cam.position.lerpVectors(from.at, view.current.at, w).y += Math.sin(Math.PI * w) * 10;
-      cam.fov = from.fov + (view.current.fov - from.fov) * w;
+    if (peel.u >= WHITE) {
+      // About: it cuts to the whole card, seen at an angle, while everything is white. As the board turns over, it pans,
+      // tilts and zooms in on the page beside it, so that a phone can show the words big enough.
+      const page = aboutView(size.width, size.height, view.current), whole = growView(aspect, flat.current);
+      const w = smoother((peel.u - 0.38) / 0.62);
+      whole.look.sub(whole.at).multiplyScalar((Y.outer - whole.at.y) / whole.look.y).add(whole.at); // where it looks at the card
+      cam.position.lerpVectors(whole.at, view.current.at, w);
+      cam.fov = whole.fov + (view.current.fov - whole.fov) * w;
       cam.updateProjectionMatrix();
-      cam.lookAt(spare.lerpVectors(from.look, view.current.look, w));
+      cam.lookAt(spare.lerpVectors(whole.look, view.current.look, w));
       if (peel.u === 1) placeAbout(cam, size.width, size.height, spare, page);
       placedFor.current = 0;
       return;
     }
-    leaving.current.on = false;
+    if (peel.on && peel.u > 0) return; // still where it was, going white
     if (show.state === "closed" || show.state === "opening" || show.state === "waiting") return; // the card's own camera
     if (show.state === "done") {
       if (placedFor.current === aspect) return;
@@ -868,7 +864,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     // Naji waits inside the barn, so he comes up with it. The farm's own parts fold in pop.ts.
     pop.value = Math.min(1, show.t / TIME.grow);
     shakeSnow();
-    g.visible = show.state === "playing" || show.state === "done";
+    g.visible = (show.state === "playing" || show.state === "done") && peel.u < WHITE; // About leaves the board bare
     if (land.current) land.current.visible = g.visible;
     if (extra.current) extra.current.visible = g.visible && barnUp() >= 1;
     g.scale.y = Math.max(0.001, barnUp());
@@ -1253,7 +1249,7 @@ function Snow({ calm, count = 1800 }: { calm: boolean; count?: number }) {
   const flakes = useRef<Points>(null);
   useFrame((state, delta) => {
     const cam = camera as PerspectiveCamera;
-    if (flakes.current) flakes.current.visible = show.state === "playing" || show.state === "done";
+    if (flakes.current) flakes.current.visible = (show.state === "playing" || show.state === "done") && peel.u < WHITE;
     material.uniforms.uScale.value = (size.height * state.viewport.dpr) / (2 * Math.tan((cam.fov * Math.PI) / 360));
     if (!calm) material.uniforms.uTime.value += Math.min(delta, 0.1);
   });

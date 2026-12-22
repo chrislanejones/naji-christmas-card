@@ -55,9 +55,16 @@ export const show: Show = { t: 0, state: "closed", manual: false };
 export const unfold = { u: 0, hold: 0 };
 
 /**
- * About: the camera glides over the table to the pages lying beside the card. u goes 0 to 1 while `on`,
- * and back when not.
+ * About: it all dissolves to white and the farm goes, then the board's right half (taped, not glued) turns over onto the
+ * left, with the battery and the chip on its underside. The camera zooms in on the page it leaves bare, where About is.
+ * u goes 0 to 1 while `on`, and back when not.
  */
 export const peel = { on: false, u: 0 };
 /** Seconds to go there, and to come back. */
-export const PEEL = { open: 1.6, shut: 1.4 };
+export const PEEL = { open: 2.4, shut: 1.8 };
+/** All white here: the farm and the bare board change places, unseen. Fractions of u. */
+export const WHITE = 0.2;
+/** The white has cleared by here, and the board turns. */
+export const TURN = { from: 0.32, to: 0.86 };
+/** How much of the view still shows through the white: 1 all of it, 0 none. */
+export const clear = (u: number) => Math.min(1, Math.max(0, Math.abs(u - WHITE) / 0.17 - 0.12) / 0.88);

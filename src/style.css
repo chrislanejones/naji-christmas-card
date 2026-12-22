@@ -38,6 +38,7 @@ button {
   position: fixed;
   inset: 0;
   visibility: hidden;
+  background: #eef2f6; /* About fades the 3D view out to this, and back in (World.tsx) */
 }
 
 .scene[data-shown="true"] {
@@ -655,9 +656,15 @@ button {
   cursor: default;
 }
 
-/* Wide screens: an open card, the words and the buttons on its left page, the pictures filling its right one. */
+/* In the 3D card, one page: clear of the tape down its right edge. */
 .leaf .text {
   display: contents;
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .about.words {
+    padding: clamp(14px, 4%, 36px) clamp(26px, 7%, 60px) clamp(14px, 3%, 28px) clamp(16px, 5%, 44px);
+  }
 }
 
 .leaf .pics {
@@ -668,33 +675,34 @@ button {
   order: 2;
 }
 
+/* No 3D: the picture card's wide back. The words and the buttons at the left, the pictures at the right. */
 @media (min-aspect-ratio: 1/1) {
-  .words {
+  .back.words {
     padding: clamp(14px, 4%, 40px) clamp(18px, 3%, 48px);
   }
 
-  .leaf {
+  .back .leaf {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
-    gap: clamp(36px, 6%, 96px); /* the fold runs down its middle */
+    gap: clamp(36px, 6%, 96px);
   }
 
-  .leaf .text {
+  .back .leaf .text {
     display: flex;
     flex-direction: column;
     gap: 10px;
     padding-bottom: 84px; /* the buttons */
   }
 
-  .leaf .pics {
+  .back .leaf .pics {
     aspect-ratio: auto;
     height: 100%;
     align-items: center;
     justify-content: center;
   }
 
-  .turn {
+  .back .turn {
     position: absolute;
     left: clamp(18px, 3%, 48px);
     bottom: clamp(14px, 4%, 40px);
@@ -702,10 +710,41 @@ button {
   }
 }
 
+/* Upright phones: the page keeps its own shape, and its buttons are on the table under it. */
+@media (max-aspect-ratio: 1/1) {
+  .about.words {
+    padding: 12px 22px 10px 12px;
+  }
+
+  .about .turn {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+  }
+
+}
+
 /* Phones on their side: the page is small, so its buttons go down the screen's right edge instead. */
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .about .leaf {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 16px;
+  }
+
   .about .leaf .text {
-    padding-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .about .leaf .pics {
+    aspect-ratio: auto;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
   }
 
   .about .turn {
@@ -721,7 +760,16 @@ button {
   .about .turn .count {
     order: -1;
     margin: 0;
+  }
+}
+
+/* Off the page, over the green table: its own dark label, so it can be read. */
+@media (max-aspect-ratio: 1/1), (max-height: 520px) {
+  .about .turn .count {
+    padding: 4px 8px;
+    border-radius: 6px;
     color: var(--thread);
+    background: var(--pine-deep);
   }
 }
 
@@ -734,6 +782,19 @@ button {
   .turn .count {
     order: -1;
     flex-basis: 100%;
+  }
+
+  /* About's lie under the page, all in one row. */
+  .about .turn {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .about .turn .count {
+    order: 0;
+    flex-basis: auto;
+    padding: 4px;
+    font-size: 0.75rem;
   }
 }
 

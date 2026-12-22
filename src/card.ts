@@ -48,25 +48,25 @@ export function closedView(aspect: number, share: number, out: View) {
   return out;
 }
 
-/** About lies on the table too: a second open card to the right of this one, out of the show's sight. */
-const ABOUT_X = SPREAD.x + 64;
-/** About's paper, lying flat: its middle and its size. Folded: two pages side by side. */
-export type Sheet = { x: number; z: number; w: number; h: number; folded: boolean };
+/** About's part of the card's right page, lying flat: its middle and its size. */
+export type Sheet = { x: number; z: number; w: number; h: number };
 /**
- * About, straight down, for a screen this big (pixels). Wide screens show it open, words on the left page and
- * pictures on the right one. An upright screen gets one page, as tall as the screen under the sound button.
+ * About, straight down, for a screen this big (pixels): zoomed in on the card's right page, with the turned-over board and its
+ * chip beside it where there is room. An upright phone gets the page as wide as its screen, its buttons on the table under
+ * it. A phone on its side is zoomed in further, on the top part of the page.
  */
 export function aboutView(width: number, height: number, out: View): Sheet {
-  const aspect = width / Math.max(1, height), top = Y.outer, z = SPREAD.z, folded = aspect > 1;
-  const px = PAGE.w / (width - 20), above = 96, below = 12; // upright: meters in a pixel, and the room over and under the page
-  const high = folded ? Math.max(PAGE.h / 0.94, SPREAD.w / (0.95 * aspect)) : height * px;
-  const down = folded ? 0 : (-(above - below) / 2) * px;
+  const tall = width <= height, low = !tall && height <= 520, shape = PAGE.h / PAGE.w;
+  const above = tall ? 88 : low ? 12 : height * 0.03, below = tall ? 88 : above;
+  const room = height - above - below;
+  const w = low ? Math.min(600, width - 200) : Math.min(width - 20, tall ? width : room / shape); // the page's width, in pixels
+  const h = Math.min(room, w * shape), px = PAGE.w / w; // px: meters in a pixel
+  const top = SPREAD.z - PAGE.h / 2, x = SPREAD.x + PAGE.w / 2, z = top + (height / 2 - above) * px;
   out.fov = 34;
-  out.at.set(ABOUT_X, top + high / 2 / Math.tan(rad(out.fov) / 2), z + down + 0.001);
-  out.look.set(ABOUT_X, top, z + down);
-  return { x: ABOUT_X, z, w: folded ? SPREAD.w : PAGE.w, h: folded ? PAGE.h : (height - above - below) * px, folded };
+  out.at.set(x, Y.outer + (height * px) / 2 / Math.tan(rad(out.fov) / 2), z + 0.001);
+  out.look.set(x, Y.outer, z);
+  return { x, z: top + (h * px) / 2, w: PAGE.w, h: h * px };
 }
-
 /** The spread's corners, and the farm board's, for framing. */
 export const spreadCorners = () => {
   const x0 = SPREAD.x - SPREAD.w / 2, x1 = SPREAD.x + SPREAD.w / 2;
