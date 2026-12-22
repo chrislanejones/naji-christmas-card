@@ -32,11 +32,13 @@ import type { BallGame } from "./Ball";
 import type { TreatGame } from "./Treat";
 import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
-import { bumpIce, kickTank, standTank, stepIce, stepLoose, stepTank, stillIce, tank, tipTank } from "./ice";
+import { IceSheet } from "./IceSheet";
+import { bumpIce, open, kickTank, standTank, stepIce, stepLoose, stepTank, stillIce, tank, tipTank } from "./ice";
 import { FlyingBits, makeBits } from "./Bits";
 import { Quiet } from "./Quiet";
 import { sound } from "./sound";
 import { extras, level, strong, timeFrame } from "./strong";
+import { Vapors, type Nose } from "./Vapors";
 import { look, ride } from "./ride";
 import { barnUp, pop, popUp } from "./pop";
 import { download, type Urls } from "./downloads";
@@ -63,8 +65,20 @@ const SUN = new Vector3(0.453, -0.665, -0.593).normalize();
 /** His shadow is drawn at half the size on phones: a little softer, and a quarter of the work. */
 const SHADOW: [number, number] = window.matchMedia("(pointer: coarse)").matches ? [512, 512] : [1024, 1024];
 
-/** Which bales topple in the show, and how many seconds after he reaches them. */
-const TOPPLE: [number, number][] = [[4, 0], [6, 0.28]];
+/**
+ * The show's hay: he clips the top bale of the near stack, which flies at you and (fast devices) bursts, while the
+ * far row goes over one after another. Each: which bale, seconds after he reaches the hay, how hard it is
+ * thrown away from him and up.
+ */
+const TOPPLE = [
+  { bale: 12, late: 0, out: 2.6, up: 3.4 },
+  { bale: 4, late: 0.08, out: 1.5, up: 2.4 },
+  { bale: 6, late: 0.3, out: 1.5, up: 2.6 },
+  { bale: 8, late: 0.52, out: 1.5, up: 2.4 },
+];
+const BURST = { bale: 12, late: 0.5 };
+/** The camera feels it: meters, and seconds. */
+const THUMP = { far: 0.07, long: 0.45 };
 
 /** From his middle to his front feet, and to his back ones. */
 const FEET = 0.75;
@@ -182,6 +196,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   const view = useRef<Shot>({ at: new Vector3(), look: new Vector3(), fov: 40 });
   const ahead = useMemo(() => new Vector3(), []);
   const feet = useMemo<Vector3[]>(() => [], []);
+  const nose = useMemo<Nose>(() => [], []);
   const orbit = useRef<ComponentRef<typeof OrbitControls>>(null);
   const placedFor = useRef(0); // the card shape the settled camera was placed for
   // Explore: how he is going, where he may go, and whether the last frame was riding.
@@ -336,22 +351,27 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     }
   }
 
-  /** In the show: as he thunders past the hay, two bales topple off the stack. */
+  /** In the show: as he thunders through the hay, bales go flying. */
   function hayInShow(t: number, dt: number) {
     const before = lastT.current;
     lastT.current = t;
     if (t < before) hay.reset();
     if (calm || level === 0) return; // on slow devices the stack stays put
-    for (const [bale, late] of TOPPLE) {
-      const when = passesHay + late;
-      if (before >= when || t < when || t - before > 0.5) continue; // Skip jumps past it
+    const passed = (late: number) => before < passesHay + late && t >= passesHay + late && t - before <= 0.5; // Skip jumps past it
+    for (const { bale, late, out, up } of TOPPLE) {
+      if (!passed(late)) continue;
       const { at } = scene.solid.bales[bale];
       road.at(run.at(t).meters, spare);
       const dx = at[0] - spare.x, dz = at[2] - spare.z;
       const far = Math.hypot(dx, dz);
       road.tangent(run.at(t).meters, ahead);
-      const vx = (dx / far) * 1.3 + ahead.x * 1.5, vz = (dz / far) * 1.3 + ahead.z * 1.5;
-      hay.knock(bale, vx, 2.2, vz);
+      const vx = (dx / far) * out + ahead.x * 1.5, vz = (dz / far) * out + ahead.z * 1.5;
+      hay.knock(bale, vx, up, vz);
+      if (extras()) bits.burst("snow", at[0], at[1] + 0.3, at[2], 0.4, 0.4, 16, vx, vz);
+    }
+    if (passed(BURST.late)) {
+      hay.burst(BURST.bale);
+      broke.current = []; // the hidden treat is for Explore
     }
     if (hay.busy() && farmland.current) hay.step(dt, farmland.current);
   }
@@ -541,7 +561,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       } else if (touched === "trough" && extras() && bumpIce(vx, vz)) {
         sound.ice(Math.min(1, 0.4 + pace * 0.15));
         const [tx, , tz] = scene.spots.trough as number[];
-        bits.burst("ice", tx, 0.56, tz, 0.25, 0.5, Math.round(14 + 14 * Math.hypot(vx, vz)), vx, vz);
+        bits.burst("ice", tx, 0.56, tz, 0.2, 0.4, Math.round(8 * open.broken.value), vx * 0.4, vz * 0.4); // a few chips, once there are loose bits
       }
       x = probe.x - wayX * along;
       z = probe.z - wayZ * along;
@@ -669,6 +689,8 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     placedFor.current = 0;
     director.at(show.t, aspect, view.current);
     cam.position.copy(view.current.at);
+    const hit = show.t - passesHay;
+    if (level > 0 && !calm && hit > 0 && hit < THUMP.long) cam.position.y += THUMP.far * Math.sin(hit * 40) * (1 - hit / THUMP.long) ** 2;
     cam.fov = view.current.fov;
     cam.updateProjectionMatrix();
     cam.lookAt(view.current.look);
@@ -680,13 +702,14 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   useEffect(() => {
     gl.compile(world, camera);
     farmland.current ??= makeFarmland(findGround(world), scene); // now, so it never stalls the show
-    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current, cardTreat: () => treat.current, cardTank: tank, cardJump: () => jump.current, cardSprint: () => sprint.current }); // for tests
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current, cardTreat: () => treat.current, cardTank: tank, cardIce: { open, bumpIce, tipTank }, cardJump: () => jump.current, cardSprint: () => sprint.current }); // for tests
     onReady();
   }, [gl, world, camera, onReady, director, road, run, scene, hay, bits, passesHay]);
 
   // The farm grows up out of the card as the clock starts, like a pop-up card opening.
   const grower = useRef<Group>(null);
   const land = useRef<Group>(null);
+  const extra = useRef<Group>(null); // what is fetched late or flies about: away with the farm, and back once the barn stands round it
   useFrame(() => {
     const g = grower.current;
     if (!g) return;
@@ -696,6 +719,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     shakeSnow();
     g.visible = (show.state === "playing" || show.state === "done") && peel.u < WHITE;
     if (land.current) land.current.visible = g.visible;
+    if (extra.current) extra.current.visible = g.visible && barnUp() >= 1;
     g.scale.y = Math.max(0.001, barnUp());
   }, -0.5);
 
@@ -708,24 +732,28 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>
           <Words file={urls.words} shadeFile={urls.shade} write={write} />
-          <Naji drive={drive} file={urls.naji} feet={feet} />
+          <Naji drive={drive} file={urls.naji} feet={feet} nose={nose} />
+          {level > 0 && !calm && <Vapors nose={nose} ground={drive} />}
           <Kicks feet={feet} ground={drive} onStep={explore ? stepSound : undefined} />
         </group>
       </group>
-      {strong && <primitive object={hay.mesh} />}
-      {barn &&
-        [
-          <BarnSign key="sign" scene={scene} />,
-          <BarnTv key="tv" scene={scene} calm={calm} onPlaced={standsIn} />,
-          <Ball key="ball" scene={scene} onGame={getBall} />,
-          <Spill key="spill" land={getLand} />,
-          <Treat key="treat" onGame={getTreat} />,
-        ].map((thing) => (
-          <Quiet key={thing.key}>
-            <Suspense fallback={null}>{thing}</Suspense>
-          </Quiet>
-        ))}
-      <FlyingBits bits={bits} height={() => farmland.current?.height} />
+      <group ref={extra} visible={false}>
+        {strong && <primitive object={hay.mesh} />}
+        {strong && <IceSheet file={urls.farm} />}
+        {barn &&
+          [
+            <BarnSign key="sign" scene={scene} />,
+            <BarnTv key="tv" scene={scene} calm={calm} onPlaced={standsIn} />,
+            <Ball key="ball" scene={scene} onGame={getBall} />,
+            <Spill key="spill" land={getLand} />,
+            <Treat key="treat" onGame={getTreat} />,
+          ].map((thing) => (
+            <Quiet key={thing.key}>
+              <Suspense fallback={null}>{thing}</Suspense>
+            </Quiet>
+          ))}
+        <FlyingBits bits={bits} height={() => farmland.current?.height} />
+      </group>
       <Sun at={drive} />
       <hemisphereLight args={["#e4eefa", "#b9b2a6", 1.5]} />
       <Snow calm={calm} />

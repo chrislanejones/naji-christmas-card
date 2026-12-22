@@ -19,10 +19,10 @@ export const TIME = {
   doorsOpen: 3.4, // and are fully open
   rise: 16.6, // as he hops the field fence the camera starts its slow hover over the words
   over: 21.6, // straight above them
-  write: 15.8, // the pen starts on "Merry Christmas" as he comes round to the jump, with the whole hill in view
-  top: 4.2, // seconds of ink for the top line
-  pause: 0.3,
-  low: 4.6, // and for "from Chris, Becky, Naji and the cats"
+  write: 11.5, // the pen starts on "Merry Christmas" as soon as he has sent the hay flying and the whole hill is in view
+  top: 5.4, // seconds of ink for the top line
+  pause: 0.4,
+  low: 5.6, // and for "from Chris, Becky, Naji and the cats"
   end: 26.0, // settled on the words. The clock keeps going while he runs his last laps.
 };
 

@@ -13,6 +13,7 @@ import {
   type Object3D,
 } from "three";
 
+import type { Nose } from "./Vapors";
 import { sewn } from "./cloth";
 import { level } from "./strong";
 
@@ -90,11 +91,11 @@ export function backUp(me: Riding, side: number, dt: number) {
 }
 
 /** Where his four hooves are in the world, written every frame (for the kicked-up snow). */
-type Feet = { feet?: Vector3[] };
+type Feet = { feet?: Vector3[]; nose?: Nose };
 type Steer = { heading: RefObject<Heading>; at: RefObject<Vector3>; drive?: undefined; file?: string } & Feet;
 type Driven = { drive: RefObject<Drive>; heading?: undefined; at?: undefined; file?: string } & Feet;
 
-export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Driven) {
+export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer | Driven) {
   const place = useRef<Group>(null);
   const lift = useRef<Group>(null);
   const { scene, animations } = useGLTF(file);
@@ -121,6 +122,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
   );
 
   const neck = useMemo(() => scene.getObjectByName("Neck"), [scene]);
+  const head = useMemo(() => scene.getObjectByName("Head"), [scene]);
   const posed = useRef<Quaternion>(null);
 
   useEffect(() => {
@@ -218,6 +220,12 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
     if (!feet || !place.current) return;
     place.current.updateMatrixWorld(true);
     hooves.forEach((hoof, i) => hoof.getWorldPosition(feet[i] ?? (feet[i] = new Vector3())));
+    if (!nose || !head) return;
+    NOSTRILS.forEach(({ at, way }, i) => {
+      const n = (nose[i] ??= { at: new Vector3(), way: new Vector3() });
+      head.localToWorld(n.at.copy(at));
+      n.way.copy(way).transformDirection(head.matrixWorld);
+    });
   }
 
   useFrame((_, delta) => {
@@ -253,6 +261,8 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
   );
 }
 
+/** Seen from his head joint: y runs down his face to his lips, z back to his jaw. */
+const NOSTRILS = [-1, 1].map((side) => ({ at: new Vector3(side * 0.06, 0.56, 0.01), way: new Vector3(side * 0.35, 1, -0.1) }));
 const matrix = new Matrix4();
 const HOOF_JOINT = 0.055; // how high that joint sits when he stands
 const FIELD = 60;

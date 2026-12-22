@@ -5,7 +5,7 @@
 // box, and rocks a little before it stands still. Elsewhere each part just grows up.
 import { Matrix4, type Material } from "three";
 import { Y } from "./card";
-import { slosh, tank } from "./ice";
+import { open, slosh, tank } from "./ice";
 import { strong } from "./strong";
 
 /** 0 folded flat into the board, 1 standing. The one number the whole farm grows by. */
@@ -42,7 +42,7 @@ export function popUp<M extends Material>(material: M, part: Part) {
     if (part === "hay") shader.uniforms.uBales = { value: baleMoves };
     if (part === "ice") shader.uniforms.uSlosh = { value: slosh };
     const tips = strong && (part === "tagged" || part === "ice"); // the water tank can go over
-    if (tips) Object.assign(shader.uniforms, { uTank: { value: tank.tank }, uJug: { value: tank.jug }, uSpilt: tank.spilt });
+    if (tips) Object.assign(shader.uniforms, { uTank: { value: tank.tank }, uJug: { value: tank.jug }, uSpilt: tank.spilt, uBroken: open.broken });
     const tagged = part === "tagged" || part === "hay" || part === "ice";
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -51,7 +51,7 @@ export function popUp<M extends Material>(material: M, part: Part) {
         uniform float uPop;
         ${tagged ? "attribute vec2 _pop;" : ""}
         ${part === "ice" ? "attribute vec2 _mid; uniform vec4 uSlosh;" : ""}
-        ${tips ? "uniform mat4 uTank; uniform mat4 uJug; uniform float uSpilt;" : ""}
+        ${tips ? "uniform mat4 uTank; uniform mat4 uJug; uniform float uSpilt; uniform float uBroken;" : ""}
         ${part === "hay" ? `uniform mat4 uBales[${BALES}];` : ""}
         float popEase(float x) { return smoothstep(0.0, 1.0, x); }`,
       )
@@ -123,10 +123,13 @@ const SHAPE: Record<Part, string> = {
     float jug = piece < 0.5 ? 1.0 : 0.0;
     float own = fract(piece * 0.618);
     float beat = uSlosh.w * (5.0 + 3.0 * own) + piece * 2.4;
-    float rock = uSlosh.y;
+    // Still frozen to the rest (IceSheet.tsx): it stays put. The jug bobs in its hole.
+    float loose = ${strong ? `jug > 0.5 ? 1.0 : smoothstep(0.0, 0.06, uBroken - distance(mid, vec2(-0.95, -2.82)) / ${open.FAR.toFixed(2)})` : "1.0"};
+    float rock = uSlosh.y * loose;
+    ${strong ? "if (jug < 0.5) vColor.rgb = mix(vColor.rgb, vec3(0.3, 0.42, 0.5), 0.5); // as pale as the sheet it broke from" : ""}
     float yaw = rock * 0.5 * sin(beat * 0.6);
     vec2 turned = vec2(off.x * cos(yaw) - off.y * sin(yaw), off.x * sin(yaw) + off.y * cos(yaw));
-    vec2 moved = mid - vec2(${TX}, ${TZ}) + uSlosh.xz * (0.6 + 0.5 * own);
+    vec2 moved = mid - vec2(${TX}, ${TZ}) + uSlosh.xz * (0.6 + 0.5 * own) * loose;
     vec2 room = jug > 0.5 ? vec2(0.24, 0.50) : vec2(0.29, 0.55);
     moved = clamp(moved, -max(room, abs(mid - vec2(${TX}, ${TZ}))), max(room, abs(mid - vec2(${TX}, ${TZ}))));
     vec2 lean = rock * vec2(sin(beat), cos(beat * 1.1)) * (jug > 0.5 ? 0.35 : 0.55);

@@ -17,7 +17,7 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 
 | Piece | State |
 |---|---|
-| Cover | A 5 × 7 upright hard card on a green table, its cover standing a little open (more on hover). One big button: Naji in his hat, the name, "Click the card to open" (phones say Tap) |
+| Cover | A 5 × 7 upright hard card on a green table, its cover standing a little open (more on hover). One big button: Naji in his hat, the name, and along the bottom "Click to open the card, play music and see Naji gallop" (phones say Tap) |
 | Opening | The cover swings over to the left like a store card and the camera backs off to about 38°. The card lies open: a 10 × 7 spread, with the farm on a second hard board glued across both pages |
 | Loading | A wreath with the percent, lying on the board right where the greeting will write itself in, lighting an eighth at a time. The show starts as soon as the farm is ready: the wreath fades and the farm pops up out of the board part by part |
 | The run | **Done**: the first run, then 3 laps with a hop over the fence's bottom rail. The greeting settles at 26 s and he stops at the water trough at about 54 s |
@@ -41,10 +41,10 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 | 2.4 to 4 | The camera pans and tilts in close to the barn as the doors slide apart (2.4 to 3.4) |
 | 3 to 6.2 | Close: Naji comes out of the barn and through the gate |
 | 6.2 | Cut to the back camera: the whole farm with him running |
-| About 9 to 11.7 | Cut to the hay camera: he goes away round the hay bales and comes back past them |
-| 11.7 to 13.2 | Back camera |
+| About 9 to 11.7 | Cut to the hay camera: he goes away round the hay bales and comes back past them. At about 10.4 he clips the top bale of the near stack: it flies at you and bursts (fast devices), three more go over behind him, and the camera feels it |
+| 11.7 to 13.2 | Back camera. The words start writing themselves in on the empty hill at 11.5, top line first, done at about 23 |
 | 13.2 to 15.1 | Close: down the hill toward us |
-| 15.1 to 16.6 | Back camera as he comes round to the fence. At 15.8 the words start writing themselves in on the empty hill, top line first, done at about 25 |
+| 15.1 to 16.6 | Back camera as he comes round to the fence |
 | 16.6 to 21.6 | As he hops the bottom rail, a slow hover up and over the words, ending straight above them |
 | 26 on | It holds on the greeting. He runs round the road at its edges, and hops at 27.3 and 38.1 |
 | About 54 | Naji stops at the water trough |
@@ -85,7 +85,7 @@ cd tools && npm install && node slim.mjs ~/card-raw ../public && node clothes.mj
 
 | File | What | From Blender | Slim |
 |---|---|---|---|
-| `farm.glb` | The farm, with the light painted on | 827 KB | **559 KB** |
+| `farm.glb` | The farm, with the light painted on | 827 KB | **378 KB** |
 | `greeting.glb` | The felt words, and when the pen reaches each part | 1,106 KB | **76 KB** |
 | `card-shade.webp` | The words' shadow on the snow (`.png` from Blender) | 144 KB | 73 KB |
 | `scene.json` | His road and his run, and what he can bump into | 32 KB | 34 KB |
@@ -93,6 +93,9 @@ cd tools && npm install && node slim.mjs ~/card-raw ../public && node clothes.mj
 
 `tools/slim.mjs` also paints over the black rim and black patches in the ground picture, and tags
 every tree, fence, bush and bale. See ADR-004.
+
+`tools/fence.mjs` (run by `slim.mjs`) makes the fence posts plain boxes, drops what is hidden inside them, and
+sets the gate's level boards back so they don't flicker: 2,900 triangles to under 1,000.
 
 `tools/clothes.mjs` dresses Naji: his blanket goes from 6,000 triangles to 1,800, it gets its straps (two
 crossed under his belly, one round each hind leg), and his hat gets a plump cuff and pompom. The quilting,
@@ -128,7 +131,7 @@ http://localhost:5173/play.html
 
 ## Accessibility
 
-- The closed card says "It plays music", and its Music button turns that off before opening.
+- The closed card says opening it plays music, and its Music button turns that off before opening.
 - Everything works with the keyboard. Escape closes About and Explore, and the arrow keys ride Naji.
 - Screen readers hear who the card is for, that the show is playing, and the greeting. The farm has a written description.
 - With reduced motion on, the show is skipped and the greeting is just there.
@@ -226,9 +229,10 @@ flying bits and new ice bumps stop.
 | | Fast | Medium and slow |
 |---|---|---|
 | Pop-up | The barn folds up like a box, trees swing up from flat, snow shakes off | Each part grows up |
-| Hay | He can knock bales about, and the third or fourth good knock breaks one into 6 flakes to kick around. Two topple in the show | Medium: he can knock them about, but they never break. Slow: solid |
+| Hay | He can knock bales about, and the third or fourth good knock breaks one into 6 flakes to kick around. Four go over in the show, and one bursts | Medium: he can knock them about, but they never break. Slow: solid |
 | Barn | Once Explore is pressed: a small framed Naji in his stall, the "Horses > Reindeer" sign, and a 1990s TV (below) | None of it, and nothing downloaded |
-| Water tank | Ice and jug slosh, chips fly. Hit at a gallop (4 m/s) it goes right over, and the water spreads over the snow | Still |
+| Water tank | Frozen over, cracked only by the jug (`src/IceSheet.tsx`). Each bump runs the cracks further and frees the pieces under them, and more vapor rises. A gallop (4 m/s) once it is cracked, or 8 bumps, knocks it right over, and the water spreads over the snow | Still |
+| Vapor | His breath, and off the open water (`src/Vapors.tsx`) | Medium: his breath. Slow: none |
 | Speed | After about a second and a half of straight galloping he goes up to 40% faster | One gallop |
 | The field's low rail | He takes the hop by himself when he is near it and heading for it, lined up between the posts | He goes over it only if he lines himself up |
 | Riding into the barn | Yes | Medium: yes. Slow: no, the doors slide shut for Explore |

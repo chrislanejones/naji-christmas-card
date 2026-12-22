@@ -25,6 +25,7 @@ const SIZES = {
   "toy-first": [520, 520],
   toy: [520, 520],
   stitches: [800, 640],
+  bones: [420, 280], // one of 16 side by side: a stride (style.css)
   gallop: [900, 600],
   farm: [854, 480],
   tank: [520, 578],
@@ -81,8 +82,14 @@ const PAGES: Page[] = [
     under: "Left: Naji. Right: Blender. His head lands within about four pixels of the photos.",
   },
   {
+    title: "The bones inside him",
+    words: ["Blender lets you put a skeleton inside a model. He has 47 bones, even in his tail and his hat. Move a bone and the skin around it follows, like a puppet."],
+    pics: [["bones", "A see-through Naji gallops in his hat and blanket, with 47 orange bones moving inside him: one along his back, and chains down his legs, neck and tail."]],
+    under: "Pose the bones a few times, and Blender fills in the moves between.",
+  },
+  {
     title: "He learned to run",
-    words: ["Inside him are 47 bones. One stride takes 0.8 seconds and covers 3.65 meters, about 12 feet, then it repeats."],
+    words: ["One stride takes 0.8 seconds and covers 3.65 meters, about 12 feet, then it repeats."],
     pics: [["gallop", "The realistic Blender Naji at full gallop across a green field."]],
     under: "No hat, no blanket, no snow. He liked this part.",
   },
@@ -102,7 +109,7 @@ const PAGES: Page[] = [
   },
   {
     title: "He had to fit on a phone",
-    words: ["Millions of hairs won’t load on a phone. So his fur became a painting, his mane and tail became flat ribbons, and he came down to 39,000 triangles. All the 3D files add up to about 1.3 MB."],
+    words: ["Millions of hairs won’t load on a phone. So his fur became a painting, his mane and tail became flat ribbons, and he came down to 35,000 triangles. All the 3D files add up to about 1.2 MB."],
     pics: [
       ["solid", "Naji galloping uphill in the card."],
       ["wire", "The same moment drawn as a net of triangles."],
@@ -144,7 +151,7 @@ function Pictures({ of }: { of: [Name, string][] }) {
         const [width, height] = SIZES[name];
         // As big as the room allows, side by side at one height (style.css).
         const shape = { "--shape": width / height } as CSSProperties;
-        return <img key={name} src={file(name)} alt={alt} width={width} height={height} decoding="sync" style={shape} />;
+        return <img key={name} className={name === "bones" ? "strip" : undefined} src={file(name)} alt={alt} width={width} height={height} decoding="sync" style={shape} />;
       })}
     </div>
   );

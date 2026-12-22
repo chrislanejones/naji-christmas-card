@@ -184,6 +184,10 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
       b.spin = 4;
       b.moving = b.gone = true;
     },
+    /** Breaks one bale where it is, on devices where bales break (for the show). */
+    burst(i: number) {
+      if (breaks && !bales[i].split) split(bales[i], i);
+    },
     /** Slower devices: the bales are solid. Pushes a circle of him out of them. True if it touched. */
     block(spot: { x: number; z: number }, y: number, radius: number) {
       let touched = false;

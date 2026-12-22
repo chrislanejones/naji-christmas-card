@@ -371,11 +371,11 @@ button {
 
 /* The front of the card: one big button, picture and all. */
 .cover {
-  display: grid;
-  place-content: center;
-  justify-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: calc(var(--h) * 0.02);
-  padding: calc(var(--h) * 0.05);
+  padding: calc(16px + var(--h) * 0.03) calc(var(--h) * 0.05); /* clear of the stitches */
   text-align: center;
   color: var(--thread);
   background: var(--pine);
@@ -407,6 +407,8 @@ button {
 }
 
 .art {
+  flex: none;
+  margin-top: auto; /* the picture and the name sit in the middle of what the hint leaves */
   width: calc(var(--h) * 0.27);
   height: auto;
   aspect-ratio: 1;
@@ -439,8 +441,17 @@ button {
   font-size: calc(var(--h) * 0.07);
 }
 
+/* Along the bottom of the card. */
+.cover[data-named="long"] .greeting {
+  font-size: calc(var(--h) * 0.052);
+}
+
 .hint {
+  margin-top: auto;
+  max-width: 24ch;
   font-size: clamp(0.8rem, var(--h) * 0.03, 1.15rem);
+  line-height: 1.35;
+  text-wrap: balance;
 }
 
 .plays {
@@ -646,6 +657,24 @@ button {
   border-radius: 3px;
   background: rgb(23 58 44 / 0.08);
   box-shadow: 0 2px 4px rgb(23 58 44 / 0.25);
+}
+
+/* 16 pictures side by side in one file, shown one at a time: he gallops for five seconds, then stands still. */
+.words .pics .strip {
+  object-position: 0 0;
+  animation: stride 1s steps(16, jump-none) 0.4s 5;
+}
+
+@keyframes stride {
+  to {
+    object-position: 100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .words .pics .strip {
+    animation: none;
+  }
 }
 
 .turn {

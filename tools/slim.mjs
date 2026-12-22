@@ -5,6 +5,7 @@
 //
 // It reads farm.glb, greeting.glb, naji.glb, card-shade.png and scene.json, and writes the slim
 // ones (card-shade becomes a .webp). Then run clothes.mjs on naji.glb. It refuses files it has already slimmed.
+import { tidyFence } from "./fence.mjs";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, meshopt, prune } from "@gltf-transform/functions";
@@ -481,6 +482,7 @@ for (const mesh of farm.getRoot().listMeshes()) {
   const uv = mesh.listPrimitives()[0].getAttribute("TEXCOORD_0");
   if (uv) uv.setArray(Float32Array.from({ length: uv.getCount() * 2 }, (_, i) => Math.min(1, Math.max(0, uv.getElement(i >> 1, [])[i & 1])))).setNormalized(false);
 }
+tidyFence(farm, data.spots.barn);
 await finish(farm, "farm.glb");
 
 // ---------------------------------------------------------------- the words, Naji, the shade

@@ -1,6 +1,7 @@
 // The broken ice in the water trough. Bump the trough and the water sloshes: the pieces and the milk
 // jug slide together, and each one rocks on its own. Fast devices only (strong.ts); elsewhere the ice
-// lies still. The moving is done in the shader (pop.ts) from these four numbers.
+// lies still. The moving is done in the shader (pop.ts) from these four numbers. It starts out frozen over
+// (IceSheet.tsx) and cracks a little more with every bump.
 import { Matrix4, Quaternion, Vector3, Vector4 } from "three";
 import type { Farmland } from "./explore";
 import type { Hay } from "./hay";
@@ -10,7 +11,21 @@ export const slosh = new Vector4(0, 0, 0, 0);
 const speed = { x: 0, z: 0 };
 let rest = 0; // no new shove until this has run out, so leaning on it doesn't shake it
 
+/** Half the tank's width, and where it stands (spots.trough in scene.json, the same as in pop.ts). */
+const HALF = 0.43;
+export const STANDS = new Vector3(-0.85, 0, -3.1);
+export const JUG = new Vector3(-0.95, 0.5, -2.82);
+
+/**
+ * How far from the jug the ice has come apart, and how far the cracks have run, in parts of FAR (meters, to the
+ * furthest corner). `goal` is where the last bump sends them: they run there, they don't jump.
+ */
+export const open = { START: 0.27, FAR: 0.98, broken: { value: 0.27 }, front: { value: 0.42 }, goal: 0.27, bumps: 0 };
+
 export function stillIce() {
+  Object.assign(open, { goal: open.START, bumps: 0 });
+  open.broken.value = open.START;
+  open.front.value = open.START + 0.15;
   slosh.set(0, 0, 0, 0);
   speed.x = speed.z = rest = 0;
 }
@@ -23,12 +38,18 @@ export function bumpIce(vx: number, vz: number) {
   speed.x += vx * 0.42;
   speed.z += vz * 0.42;
   slosh.y = Math.min(1, slosh.y + 0.35 + hard * 0.2);
+  open.bumps++;
+  open.goal = Math.min(1, open.goal + 0.09 + hard * 0.05);
   return true;
 }
 
 /** The water swings back and forth like a weight on a spring, and settles in a few seconds. */
 export function stepIce(dt: number) {
   rest = Math.max(0, rest - dt);
+  // The cracks shoot out first, and the pieces come loose behind them.
+  const ahead = open.goal >= 1 ? 1.3 : open.goal + 0.3 * Math.min(1, 0.5 + open.bumps * 0.25);
+  if (open.bumps) open.front.value += (ahead - open.front.value) * (1 - Math.exp(-dt * 7));
+  if (open.broken.value < open.goal) open.broken.value = Math.min(open.goal, open.broken.value + dt * 0.45);
   if (slosh.y < 0.002) return;
   slosh.w += dt;
   slosh.y *= Math.exp(-dt * 0.55);
@@ -40,15 +61,11 @@ export function stepIce(dt: number) {
 
 // ---------------------------------------------------------------- knocked right over
 
-/** Half the tank's width, and where it stands (spots.trough in scene.json, the same as in pop.ts). */
-const HALF = 0.43;
-const STANDS = new Vector3(-0.85, 0, -3.1);
-const JUG = new Vector3(-0.95, 0.5, -2.82);
-/** He has to be at a good gallop to knock it over, meters a second. */
-export const TIPS = 4;
+/** Knocking it over takes a good gallop (meters a second) once the ice has cracked this far, or a lot of bumps. */
+const TIPS = { fast: 4, cracked: 0.42, bumps: 8, push: 0.8 };
 
 /** How far over the tank is, for the shader: the tank, the milk jug, and 1 once the ice has slid out. */
-export const tank = { over: false, tank: new Matrix4(), jug: new Matrix4(), spilt: { value: 0 }, side: 1, at: STANDS.clone(), yaw: 0, puddle: 0, wet: STANDS.clone() };
+export const tank = { over: false, tank: new Matrix4(), jug: new Matrix4(), spilt: { value: 0 }, side: 1, at: STANDS.clone(), yaw: 0, puddle: 0, steams: 0, wet: STANDS.clone() };
 let angle = 0, fall = 0, time = 0;
 const slide = { x: 0, z: 0 };
 const turn = new Quaternion();
@@ -57,7 +74,7 @@ const pivot = new Vector3();
 const ALONG = new Vector3(0, 0, 1);
 
 export function standTank() {
-  Object.assign(tank, { over: false, puddle: 0, yaw: 0 });
+  Object.assign(tank, { over: false, puddle: 0, steams: 0, yaw: 0 });
   loose.on = false;
   tank.at.copy(STANDS);
   tank.tank.identity();
@@ -66,10 +83,14 @@ export function standTank() {
   angle = fall = time = 0;
 }
 
-/** Hit at a gallop from x: it goes over on its long side, away from him. True if it did. */
+/** Hit hard enough, or often enough, from x: it goes over on its long side, away from him. True if it did. */
 export function tipTank(x: number, vx: number, vz: number) {
-  if (tank.over || Math.hypot(vx, vz) < TIPS) return false;
+  const hard = Math.hypot(vx, vz);
+  if (tank.over || rest > 0) return false;
+  if (!(hard >= TIPS.fast && open.goal >= TIPS.cracked) && !(open.bumps >= TIPS.bumps && hard >= TIPS.push)) return false;
   tank.over = true;
+  tank.steams = 12;
+  open.goal = 1;
   tank.side = Math.abs(vx) > 1 ? Math.sign(vx) : Math.sign(STANDS.x - x) || 1;
   slide.x = Math.max(-0.45, Math.min(0.45, vx * 0.08));
   slide.z = Math.max(-0.35, Math.min(0.35, vz * 0.08));
@@ -82,6 +103,7 @@ export function tipTank(x: number, vx: number, vz: number) {
 
 /** One step of going over. True on the step the water comes out. */
 export function stepTank(dt: number) {
+  if (tank.spilt.value) tank.steams = Math.max(0, tank.steams - dt);
   if (!tank.over || time > 6) return false;
   time += dt;
   fall += 9 * Math.sin(Math.max(0.15, angle)) * dt;

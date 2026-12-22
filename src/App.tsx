@@ -247,14 +247,14 @@ export function App({ name, from }: { name: string; from: string }) {
       {/* The closed card: 5 by 7, standing a little open. The 3D card takes over once opened. */}
       <div className="closed" data-gone={open && (takeover || failed)}>
         <div className="under" aria-hidden="true" />
-        <button ref={cover} className="cover" data-open={open} data-named={Boolean(name)} inert={open} onClick={openCard}>
+        <button ref={cover} className="cover" data-open={open} data-named={name.length > 22 ? "long" : Boolean(name)} inert={open} onClick={openCard}>
           <img className="art" src={`${BASE}naji-hat.jpg`} alt="" width={400} height={400} />
           <span className="greeting">Merry Christmas{name && `, ${name}`}</span>
           {from && <span className="from">from {from}</span>}
           <span className="hint">
-            <span className="click">Click the card to open</span>
-            <span className="tap">Tap the card to open</span>
-            {canPlay && <span className="plays">{quiet ? "Music is off" : "It plays music"}</span>}
+            <span className="click">Click</span>
+            <span className="tap">Tap</span> to open the card{canPlay && !quiet && ", play music"} and see Naji gallop
+            {canPlay && quiet && <span className="plays">Music is off</span>}
           </span>
         </button>
       </div>
