@@ -43,6 +43,7 @@ import { breeze } from "./strands";
 import { extras, level, strong, timeFrame } from "./strong";
 import { Vapors, type Nose } from "./Vapors";
 import { look, ride } from "./ride";
+import { upClose } from "./road";
 import { barnUp, pop, popUp } from "./pop";
 import { download, type Urls } from "./downloads";
 import { makeRoad, makeRun, smooth, type SceneData } from "./scene";
@@ -744,7 +745,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   return (
     <>
       <group ref={land} visible={false}>
-        <Land file={urls.farm} doors={scene.doors} explore={explore} at={drive} />
+        <Land file={urls.farm} doors={scene.doors} road={scene.road.points} explore={explore} at={drive} />
       </group>
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>
@@ -847,7 +848,7 @@ function nearGround(ground: Mesh) {
   };
 }
 
-function Land({ file, doors, explore, at }: { file: string; doors: SceneData["doors"]; explore: boolean; at: { current: Drive } }) {
+function Land({ file, doors, road, explore, at }: { file: string; doors: SceneData["doors"]; road: number[][]; explore: boolean; at: { current: Drive } }) {
   const shade = useRef<ReturnType<typeof nearGround> | null>(null);
   const { scene } = useGLTF(file);
   const catcher = useMemo(() => popUp(new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -16, clippingPlanes: EDGES }), "ground"), []);
@@ -886,6 +887,7 @@ function Land({ file, doors, explore, at }: { file: string; doors: SceneData["do
         fog: false,
         clippingPlanes: EDGES,
       }), kind);
+      if (kind === "ground" || kind === "field") upClose(mesh.material, kind, road);
       // The card lies on a table: the snow stops at the board's edge.
       if (kind === "field") evenOut(mesh);
       // The shader moves the points, so the box three.js worked out from the file is no use.
@@ -906,7 +908,7 @@ function Land({ file, doors, explore, at }: { file: string; doors: SceneData["do
       ground.userData.near = shade.current;
       ground.parent?.add(copy);
     }
-  }, [scene, catcher]);
+  }, [scene, catcher, road]);
   return <primitive object={scene} />;
 }
 

@@ -85,7 +85,7 @@ cd tools && npm install && node slim.mjs ~/card-raw ../public && node clothes.mj
 
 | File | What | From Blender | Slim |
 |---|---|---|---|
-| `farm.glb` | The farm, with the light painted on | 827 KB | **410 KB** |
+| `farm.glb` | The farm, with the light painted on | 827 KB | **397 KB** |
 | `greeting.glb` | The felt words, and when the pen reaches each part | 1,106 KB | **76 KB** |
 | `card-shade.webp` | The words' shadow on the snow (`.png` from Blender) | 144 KB | 73 KB |
 | `scene.json` | His road and his run, and what he can bump into | 32 KB | 34 KB |
@@ -101,6 +101,8 @@ sets the gate's level boards back so they don't flicker: 2,900 triangles to unde
 `card_hens.py`, `card_hay.py` and then `yard_bake.py` on `naji-card.blend`, then `node yard.mjs <that folder>/.review/web-card`.
 It works on the finished `public/farm.glb`. Not tried yet: `slim.mjs` on a farm baked after `card_hay.py`. It knows a
 bale by having over 300 triangles, and the new ones have about 170.
+
+`tools/snow.mjs` (last of all) slims the snow on the trees and the barn, and the plain field round the farm.
 
 His mane and tail are drawn in `src/strands.ts`: whole tips from afar, uneven roots, shine along the strands and a
 breeze, at no extra triangles. The 3D view is opaque (`alpha: false`), or the page shows through the hair as pale specks.
@@ -241,6 +243,7 @@ flying bits and new ice bumps stop.
 | Barn | Once Explore is pressed: a small framed Naji in his stall, the "Horses > Reindeer" sign, and a 1990s TV (below) | None of it, and nothing downloaded |
 | Water tank | Frozen over, cracked only by the jug (`src/IceSheet.tsx`). Each bump runs the cracks further and frees the pieces under them, and more vapor rises. A gallop (4 m/s) once it is cracked, or 8 bumps, knocks it right over, and the water spreads over the snow | Still |
 | Hens | Five, in their yard by the barn (`src/Hens.tsx`, `src/flock.ts`). They peck and stroll, run from him, and in Explore slip out of the open gate | None. The yard and the lit hen house are there for everyone |
+| Road and snow up close | Grit, stones, worn tracks, crisp edges and glints, all in the ground's shader (`src/road.ts`): no triangles, no download. It finds the dirt by its color in `farm-ground` | The same on medium. Slow: the plain picture |
 | Hoofprints | One where each hoof lands, in the show and in Explore, none in the barn (`src/Prints.tsx`). The last 640 stay, and a replay starts with fresh snow | Medium: the last 240. Slow: none |
 | Vapor | His breath, and off the open water (`src/Vapors.tsx`) | Medium: his breath. Slow: none |
 | Speed | After about a second and a half of straight galloping he goes up to 40% faster | One gallop |
