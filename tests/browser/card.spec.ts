@@ -8,11 +8,8 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(() => expect(errors).toEqual([]));
 
-/** When the 3D view fails: the failure itself, and drei's <Html> tidying up twice as it goes, which harms nothing. */
-const allow = (failure: RegExp) => {
-  const known = [failure, /removeChild/];
-  errors.splice(0, errors.length, ...errors.filter((e) => !known.some((k) => k.test(e))));
-};
+/** When the 3D view fails, the failure itself is let through, and nothing else. */
+const allow = (failure: RegExp) => void errors.splice(0, errors.length, ...errors.filter((e) => !failure.test(e)));
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.textContent?.trim());

@@ -164,6 +164,7 @@ export function App({ name, from }: { name: string; from: string }) {
     step({ type: "looked" });
   }, []);
 
+  const board = useRef<HTMLDivElement>(null); // the 3D view lays it on the card (CardModel.tsx)
   const loader = open && !now.wreathGone && !failed && (
     <div className="card-loader" data-leaving={now.started} onAnimationEnd={(e) => e.target === e.currentTarget && step({ type: "wreath gone" })}>
       <Wreath ready={now.ready} onFull={onStarted} />
@@ -189,7 +190,7 @@ export function App({ name, from }: { name: string; from: string }) {
                 visit={meeting}
                 looking={now.looking}
                 barn={barn}
-                loader={loader || undefined}
+                loader={board}
                 onLooked={onLooked}
                 onShown={onShown}
                 onReady={onReady}
@@ -199,6 +200,11 @@ export function App({ name, from }: { name: string; from: string }) {
               />
             </Suspense>
           </Boundary>
+          <div ref={board} className="on-board">
+            <div>
+              <div>{loader}</div>
+            </div>
+          </div>
         </div>
       )}
 

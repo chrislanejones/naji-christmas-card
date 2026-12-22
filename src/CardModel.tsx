@@ -2,12 +2,12 @@
 // own closed card (which shows while three.js loads), seen from straight above. Opening, the
 // cover swings over to the left on its fold and the camera moves back and down to the back
 // camera, past the card's bottom edge. The farm then grows up out of the glued-in board (World).
-import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from "three";
 import { closedView, coverAngle, EDGE, growView, INNER, PAGE, SPREAD, UNFOLD, unfold, Y, type View } from "./card";
 import { CIRCUIT, circuitUrl } from "./circuit";
+import { layFlat } from "./layFlat";
 import { smoother } from "./scene";
 import { peel, show, TURN, WHITE } from "./show";
 import { level } from "./quality";
@@ -18,6 +18,10 @@ const CREAM = "#ece7da";
 const SNOW = "#eef2f6";
 const BOARD_SIDE = "#d9d4c6";
 
+/** Right where "Merry Christmas from Chris, Becky, Naji and the cats" writes itself in (the greeting's middle in
+ *  scene.json), and about as big as the words. */
+const WREATH = { x: 5.98, y: Y.inner + 0.05, z: -2, pixel: 13 / 400 };
+
 type Props = {
   /** About is open: draw the card's insides. */
   made: boolean;
@@ -26,8 +30,8 @@ type Props = {
   name: string;
   from: string;
   calm: boolean;
-  /** Shown on the board while the farm downloads: the wreath. */
-  loader?: ReactNode;
+  /** The page's own box with the wreath in it, laid on the board here while the farm downloads. */
+  loader: RefObject<HTMLDivElement | null>;
   /** Opened, with the cover's picture drawn and a frame on screen: the page's own card can go. */
   onShown: () => void;
 };
@@ -43,7 +47,6 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
   const { camera, size } = useThree();
   const cover = useRef<Group>(null);
   const leftShadow = useRef<MeshBasicMaterial>(null);
-  const loaderBox = useRef<HTMLDivElement>(null);
   const views = useMemo(() => ({ shut: view(), open: view() }), []);
   const shown = useRef(false);
   const telling = useRef(0);
@@ -68,7 +71,6 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
     const u = unfold.u;
     if (cover.current) cover.current.rotation.z = coverAngle(u);
     if (leftShadow.current) leftShadow.current.opacity = 0.42 * u;
-    if (loaderBox.current) loaderBox.current.style.opacity = String(Math.min(1, Math.max(0, (u - 0.8) / 0.2)));
 
     // The board's right half: taped down, or turned over onto the left.
     // Unseen, its picture never reaches the graphics chip.
@@ -90,6 +92,14 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
     cam.updateProjectionMatrix();
     cam.lookAt(views.shut.look.lerp(views.open.look, w));
   }, -0.5);
+
+  // The wreath, after the camera has moved. Empty, there is nothing to lay.
+  useFrame(() => {
+    const box = loader.current;
+    if (!box?.querySelector(".card-loader")) return;
+    box.style.opacity = String(Math.min(1, Math.max(0, (unfold.u - 0.8) / 0.2)));
+    layFlat(box, camera as PerspectiveCamera, size, WREATH);
+  });
 
   // Once opened with the cover's picture on, the 3D card stands in for the page's closed card.
   useEffect(() => {
@@ -158,15 +168,6 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
           </mesh>
         </group>
       </group>
-
-      {/* Right where "Merry Christmas from Chris, Becky, Naji and the cats" writes itself in (the greeting's
-          middle in scene.json), and about as big as the words. It stays here, empty, once the wreath
-          has gone: taking Html away makes it clean up twice, which threw an error on Close. */}
-      <Html transform rotation-x={-Math.PI / 2} position={[5.98, Y.inner + 0.05, -2]} distanceFactor={13} pointerEvents="none" zIndexRange={[5, 0]}>
-        <div ref={loaderBox} style={{ opacity: 0 }}>
-          {loader}
-        </div>
-      </Html>
     </group>
   );
 }

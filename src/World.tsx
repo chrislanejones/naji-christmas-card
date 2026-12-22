@@ -1,7 +1,7 @@
 // Everything three.js, in one lazy file: the canvas, the card in 3D (CardModel.tsx), and the farm that grows out of it
 // (world/Farm.tsx). App.tsx says what is going on, by props; what happens inside comes back through the `on...` ones.
 import { Canvas } from "@react-three/fiber";
-import { Suspense, useState, type ReactNode } from "react";
+import { Suspense, useState, type RefObject } from "react";
 import { CardModel } from "./CardModel";
 import { sharpest, startSharp } from "./quality";
 import { Depth } from "./world/Depth";
@@ -20,7 +20,7 @@ type Props = Omit<FarmProps, "table"> & {
   still: boolean;
   name: string;
   from: string;
-  loader?: ReactNode;
+  loader: RefObject<HTMLDivElement | null>;
   onShown: () => void;
 };
 

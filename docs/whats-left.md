@@ -8,9 +8,6 @@
 
 ## Known
 
-- When the 3D view fails and the picture card takes over, the console shows a `removeChild` error. It comes from drei's
-  `<Html>`, which cleans up twice as it goes. Nothing on the page is hurt by it, and "Try again" works.
-- React warns about unmounting a root while rendering, from the same place.
 - `tools/slim.mjs` has not been tried on a farm baked after `card_hay.py`: it knows a bale by having over 300 triangles, and the newer
   ones have about 170.
 - `naji.glb` carries his straps and the hat's fur from `tools/clothes.mjs`, which the Blender file doesn't have.
