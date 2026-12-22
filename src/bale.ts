@@ -3,6 +3,7 @@
 // The straw itself is a picture drawn here as it loads (no download). The farm's bales (world/Land.tsx), the two on the
 // trailer (Trailer.tsx) and the slices a broken one leaves (hay.ts) all use it.
 import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Matrix4, SRGBColorSpace, Vector3, type Mesh } from "three";
+import { SUN } from "./air";
 import type { Bale } from "./scene";
 import { joined, rough, V } from "./shapes";
 
@@ -209,7 +210,7 @@ export function restack(mesh: Mesh, bales: Bale[]) {
       shape.applyMatrix4(stands);
       const n = shape.getAttribute("normal"), color = shape.getAttribute("color"), y = shape.getAttribute("position");
       for (let k = 0; k < n.count; k++) {
-        const sun = Math.max(0, n.getX(k) * -0.453 + n.getY(k) * 0.665 + n.getZ(k) * 0.593);
+        const sun = Math.max(0, n.getX(k) * SUN.x + n.getY(k) * SUN.y + n.getZ(k) * SUN.z);
         const deep = covered && !cap ? 1 - 0.25 * Math.min(1, Math.max(0, (y.getY(k) - b.at[1]) / half.y)) : 1; // shaded by the one on it
         const lit = (cap ? 0.42 + 0.1 * n.getY(k) + 0.32 * sun : 0.5 + 0.12 * n.getY(k) + 0.62 * sun) * deep;
         // The shade is blue from the sky, the sun warm.

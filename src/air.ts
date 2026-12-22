@@ -11,11 +11,13 @@ export const SUN = new Vector3(-0.453, 0.665, 0.593).normalize();
 export const SEEN = new Vector3(-0.453, 0.746 * 0.21, 0.593).normalize();
 
 const three = (v: Vector3) => `vec3(${v.x.toFixed(4)}, ${v.y.toFixed(4)}, ${v.z.toFixed(4)})`;
+/** The same, for shaders. The one place the sun is set for the page: tools/barnlight.mjs and tools/trailer.mjs have it too. */
+export const SUN_WAY = three(SUN);
 const hex = (color: string) => `vec3(${[1, 3, 5].map((i) => (parseInt(color.slice(i, i + 2), 16) / 255).toFixed(4)).join(", ")})`;
 
 /** The colors here are as they look on the screen. Shaders that work in light square them, near enough. */
 export const AIR = /* glsl */ `
-  const vec3 SUN = ${three(SUN)};
+  const vec3 SUN = ${SUN_WAY};
   const vec3 SEEN = ${three(SEEN)};
   const vec3 UPPER = ${hex("#91b4d2")};
   const vec3 MIDDLE = ${hex("#c4d9e8")};

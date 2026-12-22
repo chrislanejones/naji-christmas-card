@@ -22,6 +22,7 @@ type Parts = { scene: SceneData; bits: Bits; ground: Ground; him: Drive; onFound
 export function makeYard({ scene, bits, ground, him, onFound }: Parts) {
   let broke: { at: Vector3; x: number; z: number } | null = null; // where a bale has just broken, and which way it was going
   let ball: BallGame | null = null, treat: TreatGame | null = null; // they come later, once Explore is pressed
+  let thanks = 0; // seconds until he nickers for his treat. Counted here, so it goes when you do
   const hay = makeHay(
     scene,
     strong,
@@ -40,7 +41,7 @@ export function makeYard({ scene, bits, ground, him, onFound }: Parts) {
     broke = null;
     if (!treat?.take(him.at.x, him.at.z)) return;
     sound.treat();
-    setTimeout(() => sound.nicker(), 900);
+    thanks = 0.9;
     onFound("You found the hidden treat!");
   }
 
@@ -76,6 +77,7 @@ export function makeYard({ scene, bits, ground, him, onFound }: Parts) {
       ball?.reset();
       treat?.reset();
       broke = null;
+      thanks = 0;
       stillIce();
       standTank();
       shutOuthouse();
@@ -91,6 +93,7 @@ export function makeYard({ scene, bits, ground, him, onFound }: Parts) {
         if (thump > 0.15) sound.thud(thump);
         lookForTreat(land);
       }
+      if (thanks > 0 && (thanks -= dt) <= 0) sound.nicker();
       ball?.step(dt, land, hay);
       stepIce(dt);
       spillTank(dt, land);

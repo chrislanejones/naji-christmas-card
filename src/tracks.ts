@@ -1,6 +1,7 @@
 // The tiny tracks the hens leave: three toes in front and one behind, left and right in turn. Far apart where one ran
 // for it, close together where it strolled. One draw of 2 triangles each; the oldest melts away as the newest is made.
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, Vector3 } from "three";
+import { SUN_WAY } from "./air";
 import type { Farmland } from "./explore";
 
 const MOST = 520;
@@ -19,7 +20,7 @@ export function makeTracks() {
       varying float vLeft;
       void main() {
         vAt = uv * 2.0 - 1.0;
-        vec3 sun = vec3(-0.453, 0.665, 0.593); // SUN in air.ts, turned round
+        vec3 sun = ${SUN_WAY};
         vSun = normalize(vec2(dot(sun, instanceMatrix[0].xyz), -dot(sun, instanceMatrix[2].xyz)));
         vLeft = order < 0.0 ? 0.0 : 1.0 - smoothstep(${(MOST * 0.6).toFixed(1)}, ${(MOST - 1).toFixed(1)}, uMade - order);
         gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);

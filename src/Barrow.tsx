@@ -7,6 +7,7 @@ import {
 } from "three";
 import { V, joined, maker, painted, pipe, rod, rough } from "./shapes";
 import { LUMPS, type MuckBarrow } from "./muck";
+import { SUN_WAY } from "./air";
 import type { Farmland } from "./explore";
 import { barnUp, pop } from "./pop";
 import { level } from "./quality";
@@ -228,7 +229,7 @@ function makeLumps() {
         vec3 color = mix(vec3(0.20, 0.125, 0.065), vec3(0.42, 0.29, 0.155), 0.65 * grain + 0.35 * fine);
         color = mix(color, vec3(0.66, 0.54, 0.31), 0.7 * smoothstep(0.70, 0.80, stalk));
         n = normalize(n + (vec3(fine, grain, stalk) - 0.5) * 0.45);
-        float sun = max(0.0, dot(n, vec3(-0.453, 0.665, 0.593)));
+        float sun = max(0.0, dot(n, ${SUN_WAY}));
         // A powder of snow, on what was its top while it lay in the barrow.
         float snow = smoothstep(0.80, 1.08, at.y + 0.42 * at.z + 0.55 * (grain - 0.5) + 0.75 * (fine - 0.5));
         color = mix(color, vec3(0.93, 0.95, 0.98), snow * 0.92);

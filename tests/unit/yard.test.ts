@@ -8,6 +8,7 @@ import { makeRoad, makeRun } from "../../src/scene";
 import { makeSeat } from "../../src/world/seat";
 import { makeShowRun } from "../../src/world/showRun";
 import { makeYard } from "../../src/world/yard";
+import { sound } from "../../src/sound";
 import { field, scene } from "./farm";
 
 function farm() {
@@ -35,6 +36,25 @@ describe("putting the farm back", () => {
     expect(open.broken.value).toBe(open.START);
     expect(ball.reset).toHaveBeenCalledOnce();
     expect(treat.reset).toHaveBeenCalledOnce();
+  });
+
+  it("nickers for the treat a moment later, unless you have left", () => {
+    const { land, yard } = farm(), nicker = vi.spyOn(sound, "nicker").mockImplementation(() => {});
+    const found = { reset: vi.fn(), take: () => true, show: vi.fn() };
+    const seconds = (n: number) => {
+      for (let i = 0; i < n * 60; i++) yard.step(1 / 60, land, false);
+    };
+    yard.setTreat(found as never);
+    yard.step(1 / 60, land, false);
+    found.take = () => false;
+    seconds(2);
+    expect(nicker).toHaveBeenCalledOnce();
+    found.take = () => true;
+    yard.step(1 / 60, land, false);
+    found.take = () => false;
+    yard.reset();
+    seconds(2);
+    expect(nicker).toHaveBeenCalledOnce();
   });
 
   it("stacks the hay again", () => {

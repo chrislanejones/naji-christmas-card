@@ -46,6 +46,7 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
   const loaderBox = useRef<HTMLDivElement>(null);
   const views = useMemo(() => ({ shut: view(), open: view() }), []);
   const shown = useRef(false);
+  const telling = useRef(0);
   const flap = useRef<Group>(null);
   const under = useRef<Mesh>(null);
   const tapes = useRef<Group>(null);
@@ -93,11 +94,12 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
   // Once opened with the cover's picture on, the 3D card stands in for the page's closed card.
   useEffect(() => {
     if (!open) shown.current = false;
+    return () => cancelAnimationFrame(telling.current); // closed in that very moment: there is nothing to stand in for
   }, [open]);
   useFrame(() => {
     if (shown.current || !front.ready || show.state === "closed") return;
     shown.current = true;
-    requestAnimationFrame(onShown);
+    telling.current = requestAnimationFrame(onShown);
   });
 
   const right = SPREAD.x + PAGE.w / 2;

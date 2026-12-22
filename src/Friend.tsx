@@ -94,7 +94,7 @@ export function Friend({ drive, riding, calm, onFound }: Props) {
     mesh.visible = false;
     return mesh;
   }, []);
-  const it = useRef({ horse, rode: 0, since: -1, calls: 0, answers: 0, down: 0, up: 0, told: 0 });
+  const it = useRef({ horse, rode: 0, since: -1, calls: 0, answers: 0, down: 0, up: 0, told: 0, nickered: false });
   useEffect(() => {
     if (import.meta.env.DEV) Object.assign(window, { cardFriend: it.current });
     return () => {
@@ -138,7 +138,10 @@ export function Friend({ drive, riding, calm, onFound }: Props) {
       sound.whinny(f.calls ? 0.8 : 1);
       hear("horse", x, z, 3);
       if (f.calls++ === 0) onFound("Another horse has seen you!");
-      if (f.calls === CALLS.length) setTimeout(() => sound.nicker(), 2300); // Naji answers
+    }
+    if (!f.nickered && f.since > long + CALLS[CALLS.length - 1] + 2.3) {
+      f.nickered = true;
+      sound.nicker(); // Naji answers
     }
     if (f.answers < ANSWERS.length && f.since > long + ANSWERS[f.answers]) {
       f.answers++;

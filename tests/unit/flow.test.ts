@@ -22,6 +22,7 @@ describe("where you are in the card", () => {
     const back = after([...greeting, { type: "go", place: "about" }, { type: "back" }]);
     expect(flow(back, { type: "arrived" })).toBe(back); // the camera got to About as you left it
     expect(flow(back, { type: "look" })).toBe(back); // the barn, after going back to the card
+    expect(flow(shut(true), { type: "taken" }).taken).toBe(false); // the 3D card, after closing
   });
 
   it("replays, and settles again", () => {

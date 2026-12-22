@@ -51,7 +51,7 @@ export function flow(now: Flow, step: Step): Flow {
     case "wreath gone":
       return { ...now, wreathGone: true };
     case "taken":
-      return { ...now, taken: true };
+      return now.open ? { ...now, taken: true } : now;
     case "settled":
       return { ...now, settled: true };
     case "failed":

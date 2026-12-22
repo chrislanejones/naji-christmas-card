@@ -4,6 +4,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { DynamicDrawUsage, InstancedBufferAttribute, InstancedMesh, Matrix4, PlaneGeometry, ShaderMaterial, Vector3 } from "three";
+import { SUN_WAY } from "./air";
 import type { Farmland } from "./explore";
 import { offRoad } from "./road";
 import { show } from "./show";
@@ -36,7 +37,7 @@ function makePrints(land: () => Farmland | null) {
         vAt = uv * 2.0 - 1.0;
         vGrass = grass;
         // Which way the sun is, seen from the print: that side of the hole is in shade.
-        vec3 sun = vec3(-0.453, 0.665, 0.593); // SUN in air.ts, turned round
+        vec3 sun = ${SUN_WAY};
         vSun = normalize(vec2(dot(sun, instanceMatrix[0].xyz), -dot(sun, instanceMatrix[2].xyz)));
         float age = uMade - order;
         vLeft = order < 0.0 ? 0.0 : 1.0 - smoothstep(${(MOST * 0.7).toFixed(1)}, ${(MOST - 1).toFixed(1)}, age);
