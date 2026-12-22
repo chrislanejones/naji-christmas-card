@@ -1,6 +1,7 @@
 // The card's sound, all made up on the spot with Web Audio: there is no sound file to download.
-// Jingle Bells (James Lord Pierpont, 1857, long out of copyright) on a soft music box, and in Explore
-// quiet sounds for his hooves, the hay, the ice and whatever he bumps into.
+// Jingle Bells (James Lord Pierpont, 1857, long out of copyright) on a soft music box. In Explore it turns
+// into a rock 'n' roll chiptune of the same old tune (not "Jingle Bell Rock", which is still in copyright),
+// with quiet sounds for his hooves, the hay, the ice and whatever he bumps into.
 // Nothing plays until someone turns the sound on: `sound.on()` runs from that button's click, which is
 // also the only time a browser lets a page start one.
 
@@ -33,13 +34,24 @@ const PARTS = [
 ];
 const BEAT = 60 / 168;
 const LINE = 16 * BEAT; // four bars. Both parts have four lines
+// The rock version: chorus, verse, chorus, a little faster and swung.
+const ROCK = [1, 0, 1];
+const ROCK_BEAT = 60 / 184;
+/** Swung: the second half of each beat comes late. */
+const swing = (beat: number) => (Math.floor(beat) + (beat % 1) * (4 / 3)) * ROCK_BEAT;
+const WALK: Record<string, number[]> = { G: [0, 4, 7, 9], C: [0, 4, 7, 9], D: [0, 4, 7, 10], a: [0, 3, 7, 10] };
+/** The two songs: how many lines of four bars, and how long each line is. */
+const SONGS = [
+  { lines: 8, long: LINE },
+  { lines: ROCK.length * 4, long: 16 * ROCK_BEAT },
+];
 const RING = 1.8; // seconds for the last notes to die away
 
 const pitch = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
 /** Everything that makes a noise, in one audio context. Tests hand in an offline one. */
 export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
-  const music = new GainNode(ctx, { gain: 0.5 });
+  let music = new GainNode(ctx, { gain: 0.5 });
   const effects = new GainNode(ctx, { gain: 1.1 });
   // A small snowy room round it all.
   const size = Math.floor(ctx.sampleRate * 1.1);
@@ -86,6 +98,19 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
     tone(music, at, hz / 2, loud * 0.35, 0.9, "triangle");
   };
 
+  // A game console's thin square wave: on for a quarter of the time.
+  const waves = Array.from({ length: 24 }, (_, n) => (n ? (2 / (n * Math.PI)) * Math.sin(n * Math.PI * 0.25) : 0));
+  const pulse = ctx.createPeriodicWave(new Float32Array(waves), new Float32Array(waves.length));
+  /** One console note: straight on, held, and off. */
+  const chip = (at: number, midi: number, loud: number, long: number, square = false) => {
+    const o = new OscillatorNode(ctx, square ? { type: "square", frequency: pitch(midi) } : { periodicWave: pulse, frequency: pitch(midi) });
+    const g = new GainNode(ctx, { gain: 0 });
+    g.gain.setValueAtTime(0, at).linearRampToValueAtTime(loud, at + 0.004).linearRampToValueAtTime(loud * 0.6, at + long * 0.8).linearRampToValueAtTime(0, at + long);
+    o.connect(g).connect(music);
+    o.start(at);
+    o.stop(at + long + 0.01);
+  };
+
   const some = (a: number, b: number) => a + Math.random() * (b - a);
   return {
     /** Lines up four bars to start at this time. Lines 0 to 3 are the verse, 4 to 7 the chorus. */
@@ -105,6 +130,54 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
         for (const b of [1, 3]) for (const m of [mid, high]) tone(music, at + b * BEAT, pitch(m), 0.055, 0.5, "triangle");
         if (bells) for (let b = 0; b < 4; b++) puff(music, at + b * BEAT, "bandpass", 7600, 3, b % 2 ? 0.035 : 0.06, 0.11, 0.008);
       });
+    },
+    /** Four bars of the rock version. */
+    rock(which: number, start: number) {
+      const { notes, bars } = PARTS[ROCK[which >> 2]];
+      const last = which >> 2 === ROCK.length - 1;
+      const first = (which % 4) * 4;
+      let beat = -first * 4;
+      for (const [midi, beats] of notes) {
+        const at = (b: number) => start + swing(beat + b);
+        if (beat >= 0 && beat < 16) {
+          const long = Math.min(beats, 2) * ROCK_BEAT;
+          chip(at(0), midi, 0.15, long * (beats === 2 ? 0.45 : 0.8));
+          if (last) chip(at(0), midi + 12, 0.05, long * 0.5); // the last time round, an octave on top
+          if (beats === 2) chip(at(1.5), midi, 0.12, ROCK_BEAT * 0.3); // long notes bounce
+          // The longest ones leave room for a run up.
+          if (beats === 4) [D5, E5, D5, B4].forEach((m, i) => chip(at(2 + i / 2), m + (last ? 12 : 0), 0.07, ROCK_BEAT * 0.35));
+        }
+        beat += beats;
+      }
+      [...bars.slice(first, first + 4)].forEach((name, bar) => {
+        const [low, mid, high] = CHORDS[name];
+        for (let b = 0; b < 4; b++) {
+          const at = start + swing(bar * 4 + b);
+          const off = start + swing(bar * 4 + b + 0.5);
+          // The bass walks up the chord; short chords and a snare answer on two and four.
+          tone(music, at, pitch(low + WALK[name][b]), 0.34, 0.34, "triangle");
+          tone(music, off, pitch(low + WALK[name][b]), 0.16, 0.14, "triangle");
+          if (b % 2) {
+            chip(at, mid, 0.04, 0.09, true);
+            chip(at, high, 0.04, 0.09, true);
+            puff(music, at, "bandpass", 1900, 0.6, 0.22, 0.11);
+          } else tone(music, at, 140, 0.42, 0.13, "sine", 45);
+          puff(music, at, "highpass", 8000, 0.7, 0.05, 0.03);
+          puff(music, off, "highpass", 8000, 0.7, 0.035, 0.03);
+        }
+        // A drum roll into the next part.
+        if (first === 12 && bar === 3) for (const b of [2.5, 3, 3.5]) puff(music, start + swing(12 + b), "bandpass", 1500, 0.6, 0.2, 0.08);
+      });
+    },
+    /** Fades out what is playing, and what is lined up, to start another tune. */
+    fresh() {
+      const old = music;
+      const now = ctx.currentTime;
+      old.gain.setTargetAtTime(0, now, 0.06);
+      setTimeout(() => old.disconnect(), 600);
+      music = new GainNode(ctx, { gain: 0.5 });
+      music.connect(out);
+      music.connect(room);
     },
     /** A hoof in the snow, or on the barn's floor. */
     step(at: number, hard: number, indoors: boolean) {
@@ -148,14 +221,15 @@ let master: GainNode | undefined;
 let playing = false;
 let next = 0; // when the next line starts
 let which = 0;
+let song = 0; // 0 the music box, 1 the rock version
 let timer = 0;
 let hush = 0;
 let over: (() => void) | undefined; // told when the tune has played through
 
-/** Lines up the next line a little before the last one ends. After the eighth, the sound goes off. */
+/** Lines up the next line a little before the last one ends. After the last, the sound goes off. */
 function ahead() {
   if (!ctx || !band || !playing) return;
-  if (which === 8) {
+  if (which === SONGS[song].lines) {
     if (ctx.currentTime < next + RING) return;
     sound.off();
     over?.();
@@ -163,8 +237,9 @@ function ahead() {
   }
   if (ctx.currentTime < next - 1) return;
   const start = Math.max(next, ctx.currentTime + 0.08);
-  band.line(which, start);
-  next = start + LINE;
+  if (song) band.rock(which, start);
+  else band.line(which, start);
+  next = start + SONGS[song].long;
   which++;
 }
 
@@ -180,7 +255,7 @@ export const sound = {
     if (!canPlay || playing) return;
     playing = true;
     over = ended;
-    if (which === 8) which = next = 0; // from the top
+    if (which === SONGS[song].lines) which = next = 0; // from the top
     clearTimeout(hush);
     if (!ctx) {
       ctx = new AudioContext({ latencyHint: "interactive" });
@@ -204,6 +279,14 @@ export const sound = {
     master!.gain.cancelScheduledValues(ctx.currentTime);
     master!.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
     hush = window.setTimeout(() => void ctx?.suspend(), 500);
+  },
+  /** Explore has its own tune: changes over, from the top. */
+  ride(on: boolean) {
+    if (song === Number(on)) return;
+    song = Number(on);
+    which = next = 0;
+    band?.fresh();
+    ahead();
   },
   step: (hard: number, indoors: boolean) => play("step", (b, t) => b.step(t, hard, indoors), 0.05),
   hay: (hard: number) => play("hay", (b, t) => b.hay(t, hard), 0.12),

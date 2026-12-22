@@ -229,8 +229,9 @@ high again. Take it off before the card goes out.
   turned off. Its cabinet stays shut. With reduced motion the screen holds still.
 - **Sound** (`src/sound.ts`): Jingle Bells on a music box, and quiet hoof, hay, bump and ice sounds in
   Explore. All of it is made in code, so there is no sound file. It is always off until the button in the
-  top right corner is pressed. The tune plays once, about 46 seconds, then everything mutes until the next
-  press. Closing the card mutes it too. Fast and medium devices get it.
+  top right corner is pressed. The tune plays once, then everything mutes until the next
+  press: the music box for about 46 seconds, or in Explore a rock 'n' roll chiptune of the same tune for about
+  63. ("Jingle Bell Rock" itself is from 1957 and still in copyright, whatever plays it.) Closing the card mutes it too. Fast and medium devices get it.
 - Replay goes back to the closed card, which opens again by itself.
 - Hills: `seat()` in `src/World.tsx` stands his front and back feet on the ground and eases the bumps.
   `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he slows down on steep hills.
