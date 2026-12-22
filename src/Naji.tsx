@@ -15,6 +15,7 @@ import {
 
 import type { Nose } from "./Vapors";
 import { sewn } from "./cloth";
+import { makeGait, makeStepper, TROT, WALK } from "./gaits";
 import { glowing } from "./glow";
 import { brushed } from "./strands";
 import { makeLegs } from "./legs";
@@ -69,6 +70,8 @@ export type Riding = {
   lean: number;
   /** How fast he is wheeling round on his hindquarters, radians a second (left is above zero). */
   spin: number;
+  /** How fast he is speeding up or slowing down: it builds up too. */
+  gain?: number;
   /** How fast he is turning as he goes: it builds up and eases off, so nothing jerks. */
   rate: number;
 };
@@ -90,7 +93,11 @@ export function steer(me: Riding, want: Heading, dt: number, slope = 0) {
   me.facing += me.rate * dt;
   const hill = slope > 0 ? Math.max(0.85, 1 - 0.3 * slope) : 1;
   const effort = going ? Math.max(0.3, (1 - Math.abs(off) / 2.2) * hill) : 0;
-  me.effort += Math.sign(effort - me.effort) * Math.min(Math.abs(effort - me.effort), dt * (going ? 1.1 : 0.8));
+  // Like a real one he leans into it: no jump from nothing to full, and he eases onto the speed he wants.
+  const gain = Math.max(-0.85, Math.min(0.95, (effort - me.effort) * 5));
+  me.gain = (me.gain ?? 0) + (gain - (me.gain ?? 0)) * Math.min(1, dt * 9);
+  me.effort = Math.max(going ? Math.min(me.effort, 0) : 0, Math.min(1, me.effort + me.gain * dt));
+  if (!going && me.effort < 0.02) me.effort = me.gain = 0;
   me.lean += (-Math.sign(off) * Math.min(Math.abs(off), 0.14) * me.effort - me.lean) * Math.min(1, dt * 5);
   // Shorter, slower steps as he stops, so his hooves match the ground. Same rule as the Blender run.
   const strides = (dt / STRIDE_SECONDS) * (1 - 0.42 * (1 - me.effort));
@@ -103,6 +110,7 @@ export function steer(me: Riding, want: Heading, dt: number, slope = 0) {
  * strides, so his legs walk backward too.
  */
 export function backUp(me: Riding, side: number, dt: number) {
+  me.gain = 0;
   me.effort = Math.max(-0.35, me.effort - dt * (me.effort > 0 ? 1.6 : 0.8));
   if (me.effort < 0) me.facing += side * 0.8 * dt;
   me.lean += -me.lean * Math.min(1, dt * 5);
@@ -119,6 +127,7 @@ export function wheel(me: Riding, fast: number, dt: number, left = Infinity) {
   me.spin += Math.sign(goal - me.spin) * Math.min(Math.abs(goal - me.spin), 16 * dt);
   const turn = Math.sign(me.spin) * Math.min(Math.abs(me.spin) * dt, Math.abs(left));
   me.facing += turn;
+  me.gain = 0;
   const effort = 0.32;
   me.effort += Math.sign(effort - me.effort) * Math.min(Math.abs(effort - me.effort), dt * 2.4);
   me.lean += (-Math.sign(fast) * 0.13 - me.lean) * Math.min(1, dt * 6);
@@ -134,7 +143,12 @@ type Driven = { drive: RefObject<Drive>; heading?: undefined; at?: undefined; fi
 export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer | Driven) {
   const place = useRef<Group>(null);
   const lift = useRef<Group>(null);
-  const { scene, animations } = useGLTF(file);
+  const { scene, animations: made } = useGLTF(file);
+  const animations = useMemo(() => {
+    const stand = made.find((clip) => clip.name === "stand");
+    return stand ? [...made, makeGait("walk", stand, WALK), makeGait("trot", stand, TROT)] : made;
+  }, [made]);
+  const stepper = useMemo(() => makeStepper(), []);
   const { actions, mixer } = useAnimations(animations, scene);
   const now = useRef<Riding>({ effort: 0, facing: Math.PI / 2, lean: 0, spin: 0, rate: 0 });
 
@@ -171,8 +185,8 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     });
   }, [animations, tail]);
   useEffect(() => {
-    if (import.meta.env.DEV && drive) Object.assign(window, { cardTwitch: twitch, cardTail: TAIL });
-  }, [twitch, drive]);
+    if (import.meta.env.DEV && drive) Object.assign(window, { cardTwitch: twitch, cardTail: TAIL, cardGait: stepper, cardClips: animations });
+  }, [twitch, drive, stepper, animations]);
 
   useEffect(() => {
     scene.traverse((part) => {
@@ -220,13 +234,21 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     // The card's clock owns him: place him and his legs from it, and nothing else moves him.
     if (!drive || !place.current || !lift.current) return;
     const d = drive.current;
+    stepper.step(Math.min(delta, 0.05), d.at, d.yaw, d.strides, d.full);
+    const { share, reach, phase } = stepper;
     const run = actions.run;
     if (run) {
       const long = run.getClip().duration;
-      run.time = (((d.strides * STRIDE_SECONDS) % long) + long) % long; // backing up, strides count down
+      run.time = (((phase * STRIDE_SECONDS) % long) + long) % long;
     }
-    blend(run, d.full);
-    blend(actions.stand, 1 - d.full);
+    for (const slow of [actions.walk, actions.trot]) if (slow) slow.time = ((phase % 1) + 1) % 1;
+    // A gallop that is slowing is a smaller one. What is left over he stands.
+    const gallop = share.gallop * Math.max(0.62, Math.min(1, Math.abs(d.full)));
+    const walk = share.walk * reach.walk, trot = share.trot * reach.trot;
+    blend(run, gallop);
+    blend(actions.walk, walk);
+    blend(actions.trot, trot);
+    blend(actions.stand, Math.max(0, 1 - gallop - walk - trot));
     // His neck: undo what the hill did last frame, let the gallop pose it, then lower it to climb or
     // lift it to go down.
     if (neck && posed.current) neck.quaternion.copy(posed.current);
@@ -243,7 +265,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
       twitch.step(Math.min(delta, 0.05), Math.abs(d.full) < 0.02, neck, head, d.yaw, front);
     }
     tailWas.current ??= tail.map(() => new Quaternion());
-    const fast = Math.min(1, Math.abs(d.full));
+    const fast = gallop;
     tail.forEach((joint, i) => {
       tailWas.current![i].copy(joint.quaternion);
       const rest = tailRest[i];
@@ -259,10 +281,10 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     body.matrix.makeRotationFromEuler(turned.set(d.pitch, d.yaw, 0, "YXZ")).setPosition(d.at);
     lift.current.rotation.z = d.lean;
     lift.current.position.y = 0;
-    if (d.full < 1 && hooves.length) {
+    if (gallop < 0.999 && hooves.length) {
       body.updateMatrixWorld(true);
       const lowest = Math.min(...hooves.map((hoof) => hoof.getWorldPosition(spot).y)) - d.at.y;
-      lift.current.position.y = (HOOF_JOINT - lowest) * Math.min(1, (1 - d.full) * 4);
+      lift.current.position.y = (HOOF_JOINT - lowest) * Math.min(1, (1 - gallop) * 4);
     }
     body.updateMatrixWorld(true);
     legs.look();
@@ -292,6 +314,8 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     const me = now.current;
     const { strides, meters: speed } = steer(me, heading.current, dt);
     blend(actions.run, me.effort);
+    blend(actions.walk, 0);
+    blend(actions.trot, 0);
     blend(actions.stand, 1 - me.effort);
     mixer.update(strides * STRIDE_SECONDS * (me.effort > 0 ? 1 : 0));
 

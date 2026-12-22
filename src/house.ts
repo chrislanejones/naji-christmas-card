@@ -30,7 +30,7 @@ export const LANE = /* glsl */ `
 const SNOW = "#eef3f8", WALL = "#fffaf0", ROOF = "#59606b", TRIM = "#ffffff", GLOW = "#ffc766";
 
 /** Way behind that, nearly lost in the haze. */
-const OTHER = { x: 292, z: 8, turn: -1.95, size: 1.6 }, BARN = { x: -128, z: -262, turn: 0.75, size: 1.75 }, TOWER = { x: 282, z: -176 };
+const OTHER = { x: 292, z: 8, turn: -1.95, size: 1.6 }, BARN = { x: -128, z: -262, turn: 0.75, size: 1.75 }, TOWER = { x: 325, z: -190, size: 0.62 }; // smaller too, so it looks further off than the camera can see (400 m)
 
 /** Everything here, with the sun already in its colors. */
 function shape(floor: number) {
@@ -135,7 +135,7 @@ function shape(floor: number) {
   stand(BARN);
 
   if (strong) {
-    // The shed: upright boards, two big sliding doors on their rail, one of them a little open, windows, and a lean-to with firewood.
+    // The shed: upright boards, two big sliding doors on their rail, one of them a little open, no windows, and a lean-to with firewood.
     [wall, roof, blinds] = ["#8b6a4d", "#4e5359", "#5d4431"];
     wing(-5, 5, -3.4, 3.4, 3.3, 1.9, true);
     for (let k = 0; k <= 25; k++) for (const s of [-1, 1]) box(-5 + k * 0.4 - 0.03, -5 + k * 0.4 + 0.03, 0, 3.2, s > 0 ? 3.4 : -3.44, s > 0 ? 3.44 : -3.4, "#6f5239");
@@ -150,7 +150,6 @@ function shape(floor: number) {
       for (const side of [0, 1.94]) box(x + side, x + side + 0.14, 0.1, 2.85, 3.56, 3.6, TRIM);
     }
     box(-4.7, 4.7, 2.95, 3.05, 3.44, 3.62, "#33363b");
-    windows(3.44, [-3.85, 3.7], 1.75, 0.4, 0.5);
     // The lean-to at its west end.
     m.quad([V(-7.6, 2.2, -3), V(-7.6, 2.2, 2.6), V(-5, 2.95, 2.6), V(-5, 2.95, -3)], roof);
     m.quad([V(-7.55, 2.42, -2.95), V(-7.55, 2.42, 2.55), V(-5, 3.17, 2.55), V(-5, 3.17, -2.95)], SNOW);
@@ -165,7 +164,7 @@ function shape(floor: number) {
   }
 
   // The water tower: a wide tank with a round top and bottom on six legs, with its pipe down the middle.
-  const { x: tx, z: tz } = TOWER, PALE = "#c9d6dc", LEG = "#97a7b0", TOP = 27;
+  const { x: tx, z: tz, size: small } = TOWER, before = parts.length, PALE = "#c9d6dc", LEG = "#97a7b0", TOP = 27;
   parts.push(painted(new CylinderGeometry(6.4, 6.4, 5, 20, 1, true).translate(tx, TOP + 2.5, tz), PALE));
   parts.push(painted(new SphereGeometry(6.4, 20, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1).translate(tx, TOP + 5, tz), (p) => new Color(p.y > TOP + 6 ? SNOW : PALE)));
   parts.push(painted(new SphereGeometry(6.4, 20, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.6, 1).translate(tx, TOP, tz), PALE));
@@ -179,6 +178,7 @@ function shape(floor: number) {
     parts.push(rod(leg(i, -1), leg(i, TOP + 0.4), 0.38, LEG, 5));
     for (const [y, up] of [[1, 9], [9, 17], [17, 25.5]]) parts.push(rod(leg(i, y), leg(i + 1, up), 0.13, LEG, 4), rod(leg(i, up), leg(i + 1, up), 0.17, LEG, 4));
   }
+  for (const part of parts.slice(before)) part.translate(-tx, 0, -tz).scale(small, small, small).translate(tx, 0, tz);
   // In the middle of the turning circle, one small fir.
   fir(RING.x, RING.z, 3.1);
   const tree = joined(parts.map((p) => (p.deleteAttribute("uv"), p))).translate(0, floor, 0);
