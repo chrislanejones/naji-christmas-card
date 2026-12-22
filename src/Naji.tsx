@@ -88,7 +88,7 @@ export type Riding = {
  * a real horse, lean into the turn. `slope` is the hill ahead: up a steep one he goes a little slower.
  * Returns the strides he takes and the meters he covers.
  */
-export function steer(me: Riding, want: Heading, dt: number, slope = 0) {
+export function steer(me: Riding, want: Heading, dt: number, slope = 0, pace = 1) {
   const going = want.x !== 0 || want.z !== 0;
   let off = 0, rate = 0;
   if (going) {
@@ -99,7 +99,7 @@ export function steer(me: Riding, want: Heading, dt: number, slope = 0) {
   me.rate += Math.sign(rate - me.rate) * Math.min(Math.abs(rate - me.rate), 16 * dt);
   me.facing += me.rate * dt;
   const hill = slope > 0 ? Math.max(0.85, 1 - 0.3 * slope) : 1;
-  const effort = going ? Math.max(0.3, (1 - Math.abs(off) / 2.2) * hill) : 0;
+  const effort = going ? Math.max(0.3, (1 - Math.abs(off) / 2.2) * hill * pace) : 0;
   // Like a real one he leans into it: no jump from nothing to full, and he eases onto the speed he wants.
   const gain = Math.max(-0.85, Math.min(0.95, (effort - me.effort) * 5));
   me.gain = (me.gain ?? 0) + (gain - (me.gain ?? 0)) * Math.min(1, dt * 9);

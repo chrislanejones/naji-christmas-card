@@ -316,7 +316,7 @@ export function App({ name, from }: { name: string; from: string }) {
                 }}
               >
                 <span className="click">Arrow keys to ride, down to back up, down and a side to turn round.{things}</span>
-                <span className="tap">Left pad rides, pull it back to turn round. Right pad looks around.{things}</span>
+                <span className="tap">Left pad rides, and the view follows. Hold the right pad to look around.{things}</span>
                 {barn && (
                   <button className="go" onClick={visitBarn}>
                     Visit the barn

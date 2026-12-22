@@ -1,5 +1,5 @@
 // The thumb pads for a touch screen: the left one rides him, push the knob the way you want him to go. The
-// right one looks around. They write straight into `ride` or `look` (x right, z toward you), no React updates.
+// right one looks around while it is held, and lets the view go back to following him. They write straight into `ride` or `look` (x right, z toward you), no React updates.
 import { useRef, type PointerEvent } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, LocateFixed } from "lucide-react";
 import { look, ride } from "./ride";
@@ -8,7 +8,7 @@ const DEAD = 0.25; // a little slack in the middle, so a resting thumb doesn't m
 const STRAIGHT = 0.26; // and this far off straight up, down or across (about 15 degrees) still counts as straight
 const straighten = (v: number) => (Math.sign(v) * Math.max(0, Math.abs(v) - STRAIGHT)) / (1 - STRAIGHT);
 
-const send = (view: boolean, x: number, z: number) => void Object.assign(view ? look : ride, view ? { x, z } : { x, z, thumb: x !== 0 || z !== 0 });
+const send = (view: boolean, x: number, z: number, pace = 1) => void Object.assign(view ? look : ride, view ? { x, z } : { x, z, pace, thumb: x !== 0 || z !== 0 });
 
 export function Pad({ view = false }: { view?: boolean }) {
   const knob = useRef<HTMLSpanElement>(null);
@@ -27,13 +27,14 @@ export function Pad({ view = false }: { view?: boolean }) {
     }
     if (knob.current) knob.current.style.translate = `${x * r * 0.6}px ${z * r * 0.6}px`;
     const on = far > DEAD;
-    // Riding is all or nothing. Looking is very slow near the middle and quicker at the rim.
-    const push = !on ? 0 : view ? ((Math.min(1, far) - DEAD) / (1 - DEAD)) ** 1.6 : 1;
+    // A small push rides him slowly, two thirds of the way out is a full gallop. Looking is finer near the middle.
+    const out = (Math.min(1, far) - DEAD) / (1 - DEAD);
+    const push = !on ? 0 : view ? out ** 1.3 : 1;
     const thumbs = Math.max(Math.hypot(x, z), 1e-6);
     x = straighten(x / thumbs);
     z = straighten(z / thumbs);
     const long = Math.max(Math.hypot(x, z), 1e-6);
-    send(view, (x / long) * push, (z / long) * push);
+    send(view, (x / long) * push, (z / long) * push, Math.min(1, 0.4 + out));
   };
   const end = (e: PointerEvent<HTMLDivElement>) => {
     if (thumb.current !== e.pointerId) return;

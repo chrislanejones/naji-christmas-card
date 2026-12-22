@@ -3,8 +3,8 @@
 import { useEffect } from "react";
 import type { Heading } from "./Naji";
 
-export const ride: Heading & { thumb: boolean } = { x: 0, z: 0, thumb: false }; // `thumb`: from the pad, where back means turn round
-/** The second pad, on touch screens: turns the view round him (x right) and up over him (z down is negative). */
+export const ride: Heading & { thumb: boolean; pace: number } = { x: 0, z: 0, thumb: false, pace: 1 }; // `thumb`: from the pad, where back means turn round. `pace`: a small push is slower
+/** The second pad, on touch screens: looks around for as long as it is held (x right, z down). The further it is pushed, the further round. */
 export const look: Heading & { reset: boolean } = { x: 0, z: 0, reset: false }; // `reset`: swing back to right behind him
 
 const KEYS: Record<string, [number, number]> = {
@@ -32,6 +32,7 @@ export function useRideKeys(on: boolean) {
       }
       ride.x = Math.sign(x);
       ride.z = Math.sign(z);
+      ride.pace = 1;
     };
     const name = (e: KeyboardEvent) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
     const press = (e: KeyboardEvent) => {

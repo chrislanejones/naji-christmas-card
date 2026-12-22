@@ -1135,6 +1135,18 @@ button {
   color: var(--pine-deep);
 }
 
+/* Easier to hit than it looks: out to the screen's edges, and a little inward. */
+.pad::after {
+  content: "";
+  position: absolute;
+  inset: -20px -4px -24px -24px;
+  border-radius: 40px;
+}
+
+.pad-view::after {
+  inset: -20px -24px -24px -4px;
+}
+
 .pad .pad-arrow {
   position: absolute;
   width: 28px;

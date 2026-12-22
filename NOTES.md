@@ -303,7 +303,9 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
   have their own button there.
   Fast and medium devices get sound. The icons are Lucide's.
 - **Touch screens** have two pads in Explore (`src/Pad.tsx`): left (with the arrows) rides, right (the eye)
-  turns the view, slowly near its middle. On an upright phone the camera rides 9.7 m behind him, not 6.5 (`away` in
+  looks around while it is held, further round the further it is pushed, and lets go to follow him again. The camera keeps itself
+  close behind him (`glance` and `lookAway` in `src/World.tsx` are how far you look away from there), and looking never steers him.
+  A small push of the left pad is slower. To a side he goes round in a curve, straight back turns him round. On an upright phone the camera rides 9.7 m behind him, not 6.5 (`away` in
   `src/World.tsx`), and goes back there after the barn or a tree has pushed it in.
 - **The water tank**, once tipped and empty, slides, spins and tumbles when he hits it (`kickTank` in `src/ice.ts`).
 - Replay goes back to the closed card, which opens again by itself.
