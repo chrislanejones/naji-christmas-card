@@ -152,12 +152,18 @@ dialog button {
   top: 16px;
 }
 
-/* The volume button sits in the corner whatever else is open, and Close the card moves over for it. */
+/* The music button, and in Explore the sounds button, sit in the corner whatever else is open, and Close the card
+   moves over for them. */
 .sound {
   position: fixed;
   right: 16px;
   top: 16px;
   z-index: 2;
+  display: flex;
+  gap: 8px;
+}
+
+.sound button {
   padding: 10px; /* as tall as Close the card beside it, and square */
   border-radius: 6px;
   color: var(--pine-deep);
@@ -171,7 +177,7 @@ dialog button {
   height: 1lh;
 }
 
-.sound[aria-pressed="true"] {
+.sound button[aria-pressed="true"] {
   color: var(--thread);
   background: var(--cranberry);
 }

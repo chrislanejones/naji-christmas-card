@@ -2,8 +2,8 @@
 // Jingle Bells (James Lord Pierpont, 1857, long out of copyright) on a soft music box. In Explore it turns
 // into a rock 'n' roll chiptune of the same old tune (not "Jingle Bell Rock", which is still in copyright),
 // with quiet sounds for his hooves, the hay, the ice and whatever he bumps into.
-// Nothing plays until someone turns the sound on: `sound.on()` runs from that button's click, which is
-// also the only time a browser lets a page start one.
+// Music and sounds have a button each, and both start off: a browser only lets a page make a noise from a
+// click anyway.
 
 import { level } from "./strong";
 
@@ -217,8 +217,8 @@ type Band = ReturnType<typeof makeBand>;
 
 let ctx: AudioContext | undefined;
 let band: Band | undefined;
-let master: GainNode | undefined;
-let playing = false;
+let playing = false; // the music is on
+let hearing = false; // his hooves, the hay and the rest are on
 let next = 0; // when the next line starts
 let which = 0;
 let song = 0; // 0 the music box, 1 the rock version
@@ -226,13 +226,14 @@ let timer = 0;
 let hush = 0;
 let over: (() => void) | undefined; // told when the tune has played through
 
-/** Lines up the next line a little before the last one ends. After the last, the sound goes off. */
+/** Lines up the next line a little before the last one ends. After the last, the music goes off. */
 function ahead() {
   if (!ctx || !band || !playing) return;
   if (which === SONGS[song].lines) {
     if (ctx.currentTime < next + RING) return;
-    sound.off();
-    over?.();
+    const ended = over;
+    sound.music(false);
+    ended?.();
     return;
   }
   if (ctx.currentTime < next - 1) return;
@@ -244,41 +245,48 @@ function ahead() {
 }
 
 const awake = () => {
-  if (!ctx || !playing) return;
+  if (!ctx || !(playing || hearing)) return;
   if (document.hidden) void ctx.suspend(); // another tab, or the phone was put away
   else void ctx.resume();
 };
 
+/** Starts the audio, only ever from a click, or puts it to sleep once both are off. */
+function wake() {
+  clearTimeout(hush);
+  if (!playing && !hearing) {
+    hush = window.setTimeout(() => void ctx?.suspend(), 2000); // once the last echo has gone
+    return;
+  }
+  if (!ctx) {
+    ctx = new AudioContext({ latencyHint: "interactive" });
+    const master = new GainNode(ctx, { gain: 0.8 });
+    // Several sounds at once never clip.
+    master.connect(new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 5 })).connect(ctx.destination);
+    band = makeBand(ctx, master);
+    document.addEventListener("visibilitychange", awake);
+  }
+  void ctx.resume();
+}
+
 export const sound = {
-  /** Turns it on. Only ever from a click. The tune plays once, then the sound goes off and `ended` runs. */
-  on(ended?: () => void) {
-    if (!canPlay || playing) return;
-    playing = true;
+  /** The music, always from the top. It plays once, then goes off by itself and `ended` runs. */
+  music(on: boolean, ended?: () => void) {
+    if (!canPlay || playing === on) return;
+    playing = on;
     over = ended;
-    if (which === SONGS[song].lines) which = next = 0; // from the top
-    clearTimeout(hush);
-    if (!ctx) {
-      ctx = new AudioContext({ latencyHint: "interactive" });
-      master = new GainNode(ctx, { gain: 0 });
-      // Several sounds at once never clip.
-      master.connect(new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 5 })).connect(ctx.destination);
-      band = makeBand(ctx, master);
-      document.addEventListener("visibilitychange", awake);
-    }
-    void ctx.resume();
-    master!.gain.cancelScheduledValues(ctx.currentTime);
-    master!.gain.setTargetAtTime(0.8, ctx.currentTime, 0.12);
-    ahead();
-    timer = window.setInterval(ahead, 300);
-  },
-  /** Fades it out, then puts the audio to sleep. Turned on again, the tune carries on from there. */
-  off() {
-    if (!ctx || !playing) return;
-    playing = false;
     clearInterval(timer);
-    master!.gain.cancelScheduledValues(ctx.currentTime);
-    master!.gain.setTargetAtTime(0, ctx.currentTime, 0.08);
-    hush = window.setTimeout(() => void ctx?.suspend(), 500);
+    which = next = 0;
+    wake();
+    if (on) {
+      ahead();
+      timer = window.setInterval(ahead, 300);
+    } else band?.fresh();
+  },
+  /** The sounds of riding him about. */
+  effects(on: boolean) {
+    if (!canPlay || hearing === on) return;
+    hearing = on;
+    wake();
   },
   /** Explore has its own tune: changes over, from the top. */
   ride(on: boolean) {
@@ -295,9 +303,9 @@ export const sound = {
 };
 
 const lastly = new Map<string, number>();
-/** Plays an effect now, unless the sound is off or the same kind has only just played. */
+/** Plays an effect now, unless the sounds are off or the same kind has only just played. */
 function play(kind: string, make: (band: Band, at: number) => void, gap: number) {
-  if (!playing || !ctx || !band || ctx.state !== "running") return;
+  if (!hearing || !ctx || !band || ctx.state !== "running") return;
   const now = ctx.currentTime;
   if (now - (lastly.get(kind) ?? -9) < gap) return;
   lastly.set(kind, now);
