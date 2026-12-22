@@ -223,6 +223,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   const press = useRef<Press | null>(null);
   const nose = useMemo<Nose>(() => [], []);
   const orbit = useRef<ComponentRef<typeof OrbitControls>>(null);
+  const resetFor = useRef(0); // seconds left of swinging the view back behind him
   const placedFor = useRef(0); // the card shape the settled camera was placed for
   // Explore: how he is going, where he may go, and whether the last frame was riding.
   const riding = useRef<Riding>({ effort: 0, facing: 0, lean: 0, spin: 0, rate: 0 });
@@ -738,6 +739,22 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       const now = cam.position.distanceTo(controls.target);
       if (now > 0.1) cam.position.sub(controls.target).multiplyScalar(1 + (wanted / now - 1) * (1 - Math.exp(-dt * 1.6))).add(controls.target);
     }
+    const goal = Math.atan2(1.1 + wanted * 0.25 - (spare.y - d.at.y), wanted * 0.97); // how high up behind him it starts
+    // The button between the pads: back round behind him, at the height and distance it started from.
+    if (look.reset) {
+      look.reset = false;
+      away.current.aspect = 0; // forget the pinch
+      resetFor.current = calm ? 0.001 : 0.9;
+      draggedAt.current = 0;
+    }
+    if (look.x !== 0 || look.z !== 0 || dragging.current) resetFor.current = 0;
+    if (resetFor.current > 0) {
+      resetFor.current -= dt;
+      const { far, round, up } = lookFrom(cam.position.sub(controls.target)), k = calm ? 1 : 1 - Math.exp(-dt * 7);
+      const off = d.yaw + Math.PI - round;
+      const r = round + Math.atan2(Math.sin(off), Math.cos(off)) * k, u = up + (goal - up) * k, f = far + (wanted - far) * k;
+      cam.position.set(Math.sin(r) * Math.cos(u), Math.sin(u), Math.cos(r) * Math.cos(u)).multiplyScalar(f).add(controls.target);
+    }
     // The second thumb pad: round him, and up over his back or down beside him.
     if (look.x !== 0 || look.z !== 0) {
       draggedAt.current = performance.now() - 900; // once let go, it swings back behind him sooner than after a drag
@@ -755,9 +772,16 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     // Swing round behind him while he goes forward, unless you are looking around yourself.
     const effort = visit ? 0 : riding.current.effort;
     if (effort > 0.05 && !dragging.current && performance.now() - draggedAt.current > 1500) {
+      // On touch screens the view rights itself: quicker round while he is sent straight on, and back to its height.
+      const straight = THUMBS && ride.z < -0.7 ? 2.4 : 1.1;
+      if (THUMBS && !calm) {
+        const { far, up } = lookFrom(spareEye.subVectors(cam.position, controls.target));
+        const u = up + (goal - up) * (1 - Math.exp(-dt * 1.4 * effort)), shrink = Math.cos(u) / Math.cos(up);
+        cam.position.set(controls.target.x + spareEye.x * shrink, controls.target.y + Math.sin(u) * far, controls.target.z + spareEye.z * shrink);
+      }
       const dx = cam.position.x - controls.target.x, dz = cam.position.z - controls.target.z;
       const off = Math.atan2(-Math.sin(d.yaw), -Math.cos(d.yaw)) - Math.atan2(dx, dz);
-      const a = Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-dt * (1.1 * effort + 0.7 * Math.abs(riding.current.spin))));
+      const a = Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-dt * (straight * effort + 0.7 * Math.abs(riding.current.spin))));
       cam.position.x = controls.target.x + dx * Math.cos(a) + dz * Math.sin(a);
       cam.position.z = controls.target.z - dx * Math.sin(a) + dz * Math.cos(a);
     }
@@ -1224,6 +1248,12 @@ function Light({ at, inside, bits }: { at: { current: Drive }; bits: Bits; insid
     </>
   );
 }
+
+/** Where the camera is from him: how far, which way round, and how high up, in radians. */
+const lookFrom = (from: Vector3) => {
+  const far = from.length();
+  return { far, round: Math.atan2(from.x, from.z), up: Math.asin(from.y / far) };
+};
 
 /** When a device can't keep up, it draws a little less sharp, step by step, before anything looks jerky. It never goes back up: that would flicker. */
 function Ease({ sharp, onEase }: { sharp: number; onEase: (sharp: number) => void }) {

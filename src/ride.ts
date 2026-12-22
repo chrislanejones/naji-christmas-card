@@ -5,7 +5,7 @@ import type { Heading } from "./Naji";
 
 export const ride: Heading & { thumb: boolean } = { x: 0, z: 0, thumb: false }; // `thumb`: from the pad, where back means turn round
 /** The second pad, on touch screens: turns the view round him (x right) and up over him (z down is negative). */
-export const look: Heading = { x: 0, z: 0 };
+export const look: Heading & { reset: boolean } = { x: 0, z: 0, reset: false }; // `reset`: swing back to right behind him
 
 const KEYS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -47,6 +47,7 @@ export function useRideKeys(on: boolean) {
     const drop = () => {
       down.clear();
       look.x = look.z = 0;
+      look.reset = false;
       update();
     };
     window.addEventListener("keydown", press);

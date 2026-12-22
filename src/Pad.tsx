@@ -1,7 +1,7 @@
 // The thumb pads for a touch screen: the left one rides him, push the knob the way you want him to go. The
 // right one looks around. They write straight into `ride` or `look` (x right, z toward you), no React updates.
 import { useRef, type PointerEvent } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye, LocateFixed } from "lucide-react";
 import { look, ride } from "./ride";
 
 const DEAD = 0.25; // a little slack in the middle, so a resting thumb doesn't move him
@@ -64,5 +64,15 @@ export function Pad({ view = false }: { view?: boolean }) {
       {!view && [ChevronUp, ChevronRight, ChevronDown, ChevronLeft].map((Arrow, i) => <Arrow key={i} className="pad-arrow" />)}
       <span ref={knob}>{view && <Eye />}</span>
     </div>
+  );
+}
+
+/** Between the two pads: the view goes back to right behind him, as far off as it first was. */
+export function ResetView() {
+  return (
+    <button className="reset-view" onClick={() => void (look.reset = true)}>
+      <LocateFixed aria-hidden="true" />
+      <span>Reset view</span>
+    </button>
   );
 }

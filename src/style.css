@@ -977,6 +977,55 @@ button {
   right: 22px;
 }
 
+/* A square like the others, between the pads. */
+.reset-view {
+  position: absolute;
+  left: 50%;
+  bottom: 50px;
+  translate: -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 72px;
+  height: 72px;
+  padding: 4px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.1;
+  background: var(--thread);
+  box-shadow: 0 2px 8px rgb(23 58 44 / 0.18);
+}
+
+.reset-view svg {
+  width: 24px;
+  height: 24px;
+}
+
+/* Upright, the left pad is 6px nearer its edge than the right one. Small phones get smaller pads, to make room. */
+@media (orientation: portrait) and (max-width: 700px) {
+  .reset-view {
+    left: calc(50% - 3px);
+    bottom: 44px;
+  }
+}
+
+@media (orientation: portrait) and (max-width: 370px) {
+  .pad {
+    left: 10px;
+    width: 104px;
+  }
+  .pad-view {
+    left: auto;
+    right: 10px;
+  }
+  .reset-view {
+    left: 50%;
+    bottom: 32px;
+  }
+}
+
 .pad svg {
   width: 24px;
   height: 24px;
@@ -1018,7 +1067,8 @@ button {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .pad {
+  .pad,
+  .reset-view {
     display: none;
   }
 }

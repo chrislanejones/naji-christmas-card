@@ -32,6 +32,7 @@ const SIZES = {
   wire: [520, 446],
   pop: [900, 475],
   hay: [800, 600],
+  link: [900, 600],
 } as const;
 type Name = keyof typeof SIZES;
 
@@ -119,6 +120,12 @@ const PAGES: Page[] = [
     words: ["The farm folds the way a pop-up book does, and the red words follow a pen path, one stroke at a time. It all runs in your browser with React Three Fiber."],
     pics: [["pop", "Four steps of the farm popping up: flat, the barn half folded, the trees swinging up, and all standing."]],
     under: "On a fast computer, the barn unfolds like a box.",
+  },
+  {
+    title: "It knows your name",
+    words: ["Everyone’s link ends in its own code, eight characters long. It’s a hex number: hex counts 0 to 9, then goes on with a to f. Your name isn’t in the link. The card looks the code up in a private list and puts your name on the front."],
+    pics: [["link", "A web address ending in the code c0ffee25, with an arrow to a card that says Merry Christmas, Santa."]],
+    under: "Eight hex digits make about 4.3 billion codes, so guessing one won’t get you far.",
   },
   {
     title: "Tricks to try",

@@ -6,7 +6,7 @@ import { canPlay, sound } from "./sound";
 import { TriangleButton } from "./TriangleButton";
 import { level, treats } from "./strong";
 import { HorseHead } from "./Icons";
-import { Pad } from "./Pad";
+import { Pad, ResetView } from "./Pad";
 import { useRideKeys } from "./ride";
 import { peel, show, TIME, unfold } from "./show";
 import { Wreath } from "./Wreath";
@@ -299,6 +299,7 @@ export function App({ name, from }: { name: string; from: string }) {
               </Hint>
             )}
             <Pad />
+            <ResetView />
             <Pad view />
           </div>
         )}
