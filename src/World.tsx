@@ -29,9 +29,9 @@ import { CardModel, print } from "./CardModel";
 import { INNER, madeView, PAGE, SPREAD, unfold, Y } from "./card";
 import { backUp, Naji, steer, type Drive, type Heading, type Riding } from "./Naji";
 import type { BallGame } from "./Ball";
-import { makeFarmland, type Farmland } from "./explore";
+import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
-import { bumpIce, stepIce, stillIce } from "./ice";
+import { bumpIce, standTank, stepIce, stepTank, stillIce, tank, tipTank } from "./ice";
 import { FlyingBits, makeBits } from "./Bits";
 import { Quiet } from "./Quiet";
 import { sound } from "./sound";
@@ -102,6 +102,7 @@ type Props = {
 const BarnSign = lazy(() => import("./BarnSign"));
 const BarnTv = lazy(() => import("./BarnTv"));
 const Ball = lazy(() => import("./Ball"));
+const Spill = lazy(() => import("./Spill"));
 
 type WorldProps = Props & {
   /** The card is open (or opening): shut, the 3D card stands still behind the page's own. */
@@ -177,6 +178,10 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   const lastPop = useRef(0);
   const ball = useRef<BallGame | null>(null);
   const leaning = useRef(false); // touching something solid
+  // Fast devices: his sprint (0 to 1, after a second of straight galloping), and the hop he is in.
+  const sprint = useRef(0);
+  const jump = useRef<{ t: number; long: number; from: Vector3; to: Vector3; yaw: number; goal: number } | null>(null);
+  const stance = useMemo<{ from: Stance; to: Stance }>(() => ({ from: { x: 0, z: 0, yaw: 0 }, to: { x: 0, z: 0, yaw: 0 } }), []);
   const seated = useRef({ x: 1e9, z: 0, base: 0, slope: 0, side: 0, air: 0, tip: 0 });
   const dragging = useRef(false);
   const draggedAt = useRef(-Infinity); // when you last let go of the view, so it doesn't swing back at once
@@ -220,7 +225,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     if (rodeLast.current) {
       hay.reset(); // back to the card: the hay is stacked again
       ball.current?.reset();
-      stillIce();
+      setTankUp();
     }
     hayInShow(t, Math.min(delta, 0.05));
     rodeLast.current = false;
@@ -247,7 +252,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
    * neither floats over a crest nor sinks into a dip, and the bumps are eased out. `y` is where the
    * road (or the ground, riding) has him: anything above the ground is the hop, which tips him.
    */
-  function seat(y: number, dt: number) {
+  function seat(y: number, dt: number, plain = false) {
     const d = drive.current;
     const land = farmland.current;
     const s = seated.current;
@@ -257,6 +262,14 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     const front = h(FEET, 0), back = h(-FEET, 0), left = h(0, 0.3), right = h(0, -0.3), here = h(0, 0);
     const ok = !Number.isNaN(front + back + left + right + here);
     const slope = ok ? (front - back) / (2 * FEET) : 0;
+    if (plain) {
+      // Slow devices, riding: he just tips with the hill, all in one piece.
+      s.slope += (slope - s.slope) * (1 - Math.exp(-dt * 14));
+      Object.assign(d.at, { y });
+      Object.assign(d, { slope: 0, side: 0, pitch: -Math.atan(s.slope) });
+      Object.assign(s, { x, z, base: y, air: 0 });
+      return;
+    }
     const side = ok ? (left - right) / 0.6 : 0;
     const air = ok ? y - here : 0;
     const base = ok ? (front + back) / 2 : y;
@@ -314,12 +327,74 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     [world, scene],
   );
 
+  const getLand = useCallback(() => farmland.current, []);
   const getBall = useCallback((game: BallGame | null) => void (ball.current = game), []);
 
   /** Explore: the sound of a hoof, duller in the snow than on the barn's floor. */
   function stepSound(hard: number) {
     const { x, z } = drive.current.at;
     sound.step(hard, farmland.current?.inBarn(x, z) ?? false);
+  }
+
+  function setTankUp() {
+    stillIce();
+    standTank();
+    farmland.current?.moveTrough();
+  }
+
+  /** The tank going over: the boom, then the water and the ice as it lets go of them. */
+  function spillTank(dt: number) {
+    if (!stepTank(dt) || !extras()) return;
+    const x = tank.at.x + tank.side * 0.35, { z } = tank.at;
+    bits.burst("water", x, 0.4, z, 0.2, 0.6, 130, tank.side * 4.5, 0);
+    bits.burst("ice", x, 0.35, z, 0.2, 0.6, 60, tank.side * 3.5, 0);
+  }
+
+  /**
+   * Fast devices: near the field's low rail and heading for it, he takes the hop by himself. It lines him up
+   * with the gap, so he never catches the posts, and carries him well clear on the other side.
+   */
+  function startJump(land: Farmland) {
+    const me = riding.current;
+    const { at } = drive.current;
+    const [g1, g2] = scene.spots.gapPosts as number[][];
+    const over = at.z < g1[2] ? 1 : -1; // which way across the rail
+    const near = Math.abs(at.z - g1[2]);
+    if (me.effort < 0.12 || near < 0.4 || near > 2 || Math.cos(me.facing) * over < 0.55) return false;
+    // Where he would cross, going straight on.
+    const cross = at.x + Math.tan(me.facing) * (g1[2] - at.z);
+    if (cross < g1[0] - 0.35 || cross > g2[0] + 0.35 || at.x < g1[0] - 1 || at.x > g2[0] + 1) return false;
+    const middle = (g1[0] + g2[0]) / 2;
+    const x = middle + Math.max(-0.3, Math.min(0.3, cross - middle));
+    const to = new Vector3(x + Math.max(-0.4, Math.min(0.4, (x - at.x) * 0.3)), 0, g1[2] + over * 1.9);
+    to.y = land.height(to.x, to.z);
+    const from = at.clone();
+    const goal = me.facing + Math.atan2(Math.sin(Math.atan2(to.x - from.x, to.z - from.z) - me.facing), Math.cos(Math.atan2(to.x - from.x, to.z - from.z) - me.facing));
+    jump.current = { t: 0, long: Math.max(0.55, from.distanceTo(to) / Math.max(3.6, me.effort * 4.6)), from, to, yaw: me.facing, goal };
+    return true;
+  }
+
+  /** One step of the hop. */
+  function flyOn(land: Farmland, dt: number) {
+    const j = jump.current!;
+    const me = riding.current;
+    const d = drive.current;
+    j.t = Math.min(1, j.t + dt / j.long);
+    d.at.lerpVectors(j.from, j.to, j.t);
+    // Up in a curve that is highest right over the rail, wherever he took off.
+    const rail = (scene.spots.gapPosts as number[][])[0][2];
+    const top = Math.min(0.75, Math.max(0.25, (rail - j.from.z) / (j.to.z - j.from.z)));
+    const k = j.t < top ? j.t / top : (1 - j.t) / (1 - top);
+    me.facing = d.yaw = j.yaw + (j.goal - j.yaw) * smooth(Math.min(1, j.t * 2.5));
+    me.effort = Math.max(me.effort, 0.75);
+    me.lean *= 1 - Math.min(1, dt * 6);
+    seat((land.height(d.at.x, d.at.z) || 0) + 0.78 * k * (2 - k), dt);
+    d.lean = me.lean;
+    d.strides += (dt / j.long) * 0.75;
+    d.full = 1;
+    if (j.t < 1) return;
+    jump.current = null;
+    sound.thud(0.5);
   }
 
   /** Explore: steer him with the keys or the pad, on the farm's ground, around the barn walls. */
@@ -331,8 +406,20 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     if (!rodeLast.current) {
       hay.reset();
       Object.assign(me, { effort: 0, facing: d.yaw, lean: 0 });
+      sprint.current = 0;
+      jump.current = null;
+      setTankUp();
       rodeLast.current = true;
     }
+    if (strong && (jump.current || startJump(land))) {
+      flyOn(land, dt);
+      hay.step(dt, land);
+      ball.current?.step(dt, land, hay);
+      stepIce(dt);
+      spillTank(dt);
+      return;
+    }
+    const facedLast = me.facing;
     // Up, left and right mean the way you see them, and the view swings round behind him as he goes.
     // Down backs him up slowly, still facing the same way, instead of spinning him round.
     let moved;
@@ -342,9 +429,22 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       want.x = ride.x * Math.cos(turn) + ride.z * Math.sin(turn);
       want.z = -ride.x * Math.sin(turn) + ride.z * Math.cos(turn);
       if (ride.x === 0 && ride.z === 0) want.x = want.z = 0;
+      else {
+        const push = Math.hypot(want.x, want.z);
+        const goal = land.guide(Object.assign(stance.from, { x: d.at.x, z: d.at.z, yaw: me.facing }), Math.atan2(want.x, want.z));
+        want.x = Math.sin(goal) * push;
+        want.z = Math.cos(goal) * push;
+      }
       moved = steer(me, want, dt, d.slope);
     }
-    const { strides, meters } = moved;
+    let { strides, meters } = moved;
+    if (strong) {
+      // Galloping straight on, he finds another gear.
+      const flat = me.effort > 0.9 && (want.x !== 0 || want.z !== 0) && Math.abs(me.facing - facedLast) < dt * 1.2;
+      sprint.current = Math.min(1, Math.max(0, sprint.current + (flat ? dt / 1.4 : -dt * 1.8)));
+      meters *= 1 + 0.4 * sprint.current;
+      strides *= 1 + 0.15 * sprint.current;
+    }
     const wayX = Math.sin(me.facing), wayZ = Math.cos(me.facing);
     let x = d.at.x + wayX * meters;
     let z = d.at.z + wayZ * meters;
@@ -367,7 +467,13 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       const touched = land.pushOut(probe, 0.34) || (stack && "solid");
       if (!touched) continue;
       solid = true;
-      if (touched === "trough" && extras() && bumpIce(vx, vz)) {
+      if (touched === "trough" && strong && tipTank(d.at.x, vx, vz)) {
+        sound.spill(1);
+        land.moveTrough(tank.at);
+        me.effort *= 0.45;
+        sprint.current = 0;
+        leaning.current = true; // the tank makes its own noise
+      } else if (touched === "trough" && !tank.over && extras() && bumpIce(vx, vz)) {
         sound.ice(Math.min(1, 0.4 + pace * 0.15));
         const [tx, , tz] = scene.spots.trough as number[];
         bits.burst("ice", tx, 0.56, tz, 0.25, 0.5, Math.round(14 + 14 * Math.hypot(vx, vz)), vx, vz);
@@ -382,12 +488,15 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     hay.step(dt, land);
     ball.current?.step(dt, land, hay);
     stepIce(dt);
+    spillTank(dt);
     // Slide along the barn or the farm's edge; head-on, he pulls up.
     const fromX = d.at.x, fromZ = d.at.z;
-    if (land.allowed(x, z)) d.at.set(x, y, z);
-    else if (land.allowed(x, d.at.z)) d.at.x = x;
-    else if (land.allowed(d.at.x, z)) d.at.z = z;
-    else bumped = true;
+    // The whole of him stays out of the walls, and turning on the spot counts too.
+    Object.assign(stance.from, { x: fromX, z: fromZ, yaw: facedLast });
+    Object.assign(stance.to, { x, z, yaw: me.facing });
+    if (land.keepOut(stance.from, stance.to)) bumped = true;
+    d.at.set(stance.to.x, y, stance.to.z);
+    me.facing = stance.to.yaw;
     if (bumped && Math.abs(meters) > 1e-6) {
       // How much of the step he got: none against a tree, nearly all of it along a rail.
       const got = Math.max(0, ((d.at.x - fromX) * wayX + (d.at.z - fromZ) * wayZ) / meters);
@@ -395,7 +504,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     }
     const here = land.height(d.at.x, d.at.z);
     d.yaw = me.facing;
-    seat(Number.isNaN(here) ? d.at.y : here + land.hop(d.at.x, d.at.z), dt);
+    seat(Number.isNaN(here) ? d.at.y : here + land.hop(d.at.x, d.at.z), dt, level === 0);
     d.lean = me.lean;
     d.strides += strides;
     d.full = Math.min(1, Math.abs(me.effort));
@@ -507,7 +616,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   useEffect(() => {
     gl.compile(world, camera);
     farmland.current ??= makeFarmland(findGround(world), scene); // now, so it never stalls the show
-    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current }); // for tests
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current, cardTank: tank, cardJump: () => jump.current, cardSprint: () => sprint.current }); // for tests
     onReady();
   }, [gl, world, camera, onReady, director, road, run, scene, hay, bits, passesHay]);
 
@@ -545,6 +654,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
           <BarnSign key="sign" scene={scene} />,
           <BarnTv key="tv" scene={scene} calm={calm} onPlaced={standsIn} />,
           <Ball key="ball" scene={scene} onGame={getBall} />,
+          <Spill key="spill" land={getLand} />,
         ].map((thing) => (
           <Quiet key={thing.key}>
             <Suspense fallback={null}>{thing}</Suspense>
@@ -590,10 +700,13 @@ function Land({ file, doors, explore }: { file: string; doors: SceneData["doors"
     }
     return found;
   }, [scene, doors]);
-  useFrame(() => {
+  const shut = useRef(0);
+  useFrame((_, delta) => {
     // Up high his long shadow would run across the words as he passes: keep only a trace of it.
     catcher.opacity = explore ? 0.3 : 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.over - TIME.rise));
-    const open = smooth((show.t - TIME.doors) / (TIME.doorsOpen - TIME.doors));
+    // Slow devices can't go in, so there they slide shut again for riding.
+    shut.current = Math.min(1, Math.max(0, shut.current + (explore && level === 0 ? delta : -delta) / 0.9));
+    const open = smooth((show.t - TIME.doors) / (TIME.doorsOpen - TIME.doors)) * (1 - smooth(shut.current));
     for (const door of sliding) door.node.position.copy(door.open).addScaledVector(door.shut, 1 - open);
   });
   useLayoutEffect(() => {
@@ -620,7 +733,7 @@ function Land({ file, doors, explore }: { file: string; doors: SceneData["doors"
         print.ground.needsUpdate = true;
       }
       // The shader moves the points, so the box three.js worked out from the file is no use.
-      if (kind === "hay") mesh.frustumCulled = false;
+      if (kind === "hay" || kind === "ice") mesh.frustumCulled = false;
       mesh.userData.painted = true;
       if (/ground/i.test(mesh.name)) ground = mesh;
     });

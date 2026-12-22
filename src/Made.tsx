@@ -1,4 +1,4 @@
-// "How this was made". In the 3D card the board's right half turns over and shows the card's insides
+// About: how the card was made, then Naji himself. In the 3D card the board's right half turns over and shows the card's insides
 // (CardModel), and these words lie on the bare page it leaves. Where there is no 3D, the picture card
 // turns over instead: the insides on one half of its back, the words on the other.
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -49,6 +49,7 @@ function Pictures({ show, of, children }: { show: boolean; of: [Name, string][];
 
 export function Made({ back, shown, onBack }: Props) {
   const title = useRef<HTMLHeadingElement>(null);
+  const about = useRef<HTMLHeadingElement>(null);
   const [seen, setSeen] = useState(shown);
   if (shown && !seen) setSeen(true);
 
@@ -63,10 +64,24 @@ export function Made({ back, shown, onBack }: Props) {
     return () => window.removeEventListener("keydown", press);
   }, [shown, onBack]);
 
+  /** Scrolls the page to a heading and moves the focus there. */
+  const goTo = (to: HTMLHeadingElement | null) => {
+    const page = to?.closest(".words");
+    if (!to || !page) return;
+    const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const top = to === title.current ? 0 : page.scrollTop + to.getBoundingClientRect().top - page.getBoundingClientRect().top - 56;
+    page.scrollTo({ top, behavior: calm ? "auto" : "smooth" });
+    to.focus({ preventScroll: true });
+  };
+
   const words = (
     <>
+      <nav className="parts" aria-label="On this page">
+        <button onClick={() => goTo(title.current)}>How it was made</button>
+        <button onClick={() => goTo(about.current)}>About Naji</button>
+      </nav>
       <h2 id="made-title" ref={title} tabIndex={-1}>
-        How this was made
+        How it was made
       </h2>
       <Pictures show={seen} of={[["naji", "A chestnut horse with a white star looks into the camera under a wooden shelter, with a stem of hay in his mouth."]]}>
         This is the real Naji. The hay is always there.
@@ -156,8 +171,17 @@ export function Made({ back, shown, onBack }: Props) {
       <Pictures show={seen} of={[["hay", "A hay bale bursts into flakes, straw and snow."]]}>
         Fast computers also get hay that breaks apart and ice that sloshes. Go to Explore and run into things.
       </Pictures>
+
+      <h2 ref={about} tabIndex={-1}>
+        About Naji
+      </h2>
+      <p>
+        Naji is a chestnut Arabian gelding. His name means “survivor.” He lives in Florida, so this is the most snow he’s
+        ever going to see.
+      </p>
+      <p>The Santa hat and the red blanket are new. He’s putting up with them.</p>
       <p className="joke">The foil runs under the snow to Naji. Please don’t unplug him.</p>
-      <button onClick={onBack}>{back ? "Flip back" : "Tape it back down"}</button>
+      <button className="flip-back" onClick={onBack}>{back ? "Flip back" : "Tape it back down"}</button>
     </>
   );
   if (!back) {

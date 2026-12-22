@@ -3,12 +3,18 @@
 // Everything he bumps into is a circle or a thick line on the ground plan, never the real shapes.
 import { Vector3, type Mesh } from "three";
 import type { SceneData } from "./scene";
+import { level } from "./strong";
 
 /** The barn from naji_route.py: length along the aisle, width, the aisle's half-width (meters). */
 const BARN_SIZE = [5.6, 6.6, 1.1];
 const BODY = 0.45; // about half his width, plus a little
 const EDGE = 1.2; // keep this far in from the edge of the farm's ground
 const CELL = 0.25;
+
+/** Where he stands and which way he faces. */
+export type Stance = { x: number; z: number; yaw: number };
+/** Nose, chest, hindquarters and tail: how far ahead of his middle, and how big a circle. */
+const WHOLE = [[1.2, 0.22], [0.7, 0.34], [-0.6, 0.34], [-1.1, 0.2]];
 
 export type Farmland = {
   /** The ground's height here, or NaN off the farm. */
@@ -19,6 +25,18 @@ export type Farmland = {
   inBarn: (x: number, z: number, margin?: number) => boolean;
   /** Something new that stands on the farm (the barn's TV): a circle he can't walk through. */
   putDown: (x: number, z: number, radius: number) => void;
+  /** The trough's middle is here now (knocked over), or back where it was built. */
+  moveTrough: (at?: { x: number; z: number }) => void;
+  /**
+   * Which way he should really go, for a wanted heading: lined up with the barn's doorway as he goes in
+   * or out, and along a wall he has just run into. The same heading back when nothing is in his way.
+   */
+  guide: (at: Stance, goal: number) => number;
+  /**
+   * Keeps the whole of him, nose to tail, out of the barn's walls. Changes `to` so he slides
+   * along them. If there is no room at all he stays as he was, at `from`. True if a wall touched him.
+   */
+  keepOut: (from: Stance, to: Stance) => boolean;
   /** Brings the camera inside the barn walls (or its open doorway), for when he is in there. */
   indoors: (eye: { x: number; y: number; z: number }) => void;
   /** In among a tree's branches (for the camera too). */
@@ -92,11 +110,16 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     const { u, v } = local(x, z);
     return Math.abs(u) < length / 2 + margin && Math.abs(v) < width / 2 + margin;
   };
-  const allowed = (x: number, z: number) => {
+  const onFarm = (x: number, z: number) => {
     for (const [dx, dz] of [[0, 0], [EDGE, 0], [-EDGE, 0], [0, EDGE], [0, -EDGE]]) {
       if (Number.isNaN(height(x + dx, z + dz))) return false;
     }
+    return true;
+  };
+  const allowed = (x: number, z: number) => {
+    if (!onFarm(x, z)) return false;
     if (!inBarn(x, z, BODY)) return true;
+    if (level === 0) return false; // slow devices: the barn stays shut
     // In through the big doors at its front. Inside, the aisle and the empty side (no stalls there).
     const { u, v } = local(x, z);
     const right = u < length / 2 - 0.9 ? width / 2 - 0.9 : aisle - BODY;
@@ -116,6 +139,124 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   // Rails and the trough are thick lines: [x1, z1, x2, z2, half their thickness].
   const [tx, , tz] = data.spots.trough as number[];
   const lines = [...data.solid.rails.map((r) => [...r, 0.05]), [tx, tz - 0.32, tx, tz + 0.32, 0.42]];
+  const trough = lines[lines.length - 1];
+  const moveTrough = (at = { x: tx, z: tz }) => {
+    trough[0] = trough[2] = at.x;
+    trough[1] = at.z - 0.32;
+    trough[3] = at.z + 0.32;
+  };
+
+  // The barn's walls as lines along (u) and across (v) it, each half a wall inside the outline. The big
+  // doors leave a gap in the front one, and the stalls' fronts are a wall too: he stays in the aisle.
+  const L = length / 2 - 0.08, W = width / 2 - 0.08;
+  const walls = [[-L, -W, L, -W], [-L, W, L, W], [-L, -W, -L, W], [L, -W, L, -aisle], [L, aisle, L, W], [-L, -aisle, L, -aisle]];
+  if (level === 0) walls.push([L, -aisle, L, aisle]); // slow devices: the doors are shut
+  /** Pushes him out of the walls, by changing him. Says how deep he still is. */
+  const clear = (him: Stance) => {
+    let deep = 0, touched = false;
+    for (let round = 0; round < 4; round++) {
+      deep = 0;
+      for (const [along, r] of WHOLE) {
+        const { u, v } = local(him.x + Math.sin(him.yaw) * along, him.z + Math.cos(him.yaw) * along);
+        for (const [u1, v1, u2, v2] of walls) {
+          const eu = u2 - u1, ev = v2 - v1;
+          const k = Math.min(1, Math.max(0, ((u - u1) * eu + (v - v1) * ev) / (eu * eu + ev * ev)));
+          const du = u - u1 - eu * k, dv = v - v1 - ev * k;
+          const far = Math.hypot(du, dv) || 1e-6;
+          const into = r + 0.08 - far;
+          if (into <= 0) continue;
+          touched = true;
+          deep = Math.max(deep, into);
+          const pu = (du / far) * into, pv = (dv / far) * into;
+          him.x += pu * cos - pv * sin;
+          him.z -= pu * sin + pv * cos;
+          break; // the next circle sees where he is now
+        }
+      }
+      if (deep === 0) break;
+    }
+    return { deep, touched };
+  };
+  /** Any part of him went from one side of a wall to the other between these two. */
+  const crossed = (a: Stance, b: Stance) =>
+    WHOLE.some(([along]) => {
+      const p = local(a.x + Math.sin(a.yaw) * along, a.z + Math.cos(a.yaw) * along);
+      const q = local(b.x + Math.sin(b.yaw) * along, b.z + Math.cos(b.yaw) * along);
+      return walls.some(([u1, v1, u2, v2]) => {
+        const side = (u: number, v: number) => (u2 - u1) * (v - v1) - (v2 - v1) * (u - u1);
+        const across = (u: number, v: number) => (q.u - p.u) * (v - p.v) - (q.v - p.v) * (u - p.u);
+        return side(p.u, p.v) * side(q.u, q.v) < 0 && across(u1, v1) * across(u2, v2) < 0;
+      });
+    });
+  const him: Stance = { x: 0, z: 0, yaw: 0 };
+  const was: Stance = { x: 0, z: 0, yaw: 0 };
+  const probe: Stance = { x: 0, z: 0, yaw: 0 };
+  let touching = false;
+  /** Tries one small step from `was`, pushed out of the walls. False, and no step, if there is no room. */
+  const tryStep = (dx: number, dz: number, turn: number, deep: number) => {
+    Object.assign(him, { x: was.x + dx, z: was.z + dz, yaw: was.yaw + turn });
+    const now = clear(him);
+    touching ||= now.touched;
+    if (now.deep <= Math.max(0.03, deep) && onFarm(him.x, him.z) && !crossed(was, him)) return true;
+    Object.assign(him, was);
+    return false;
+  };
+  // The wall he last leaned on: the way it pushed him, and how many frames ago.
+  const wall = { x: 0, z: 0, ago: 99 };
+  const guide = (at: Stance, goal: number) => {
+    const { u, v } = local(at.x, at.z);
+    wall.ago++;
+    // His heading in the barn's own directions: 1 is straight out of the doors, -1 straight in.
+    const out = Math.sin(goal) * cos - Math.cos(goal) * sin;
+    const fromDoor = u - length / 2;
+    if (level > 0 && Math.abs(out) > 0.55 && Math.abs(v) < 1.7 && (out < 0 ? fromDoor > -1.3 && fromDoor < 2.6 : fromDoor > -2.6 && fromDoor < 1.3)) {
+      // Aim for the middle of the doorway, a little way ahead of him.
+      const du = Math.sign(out) * 1.5, dv = -v;
+      return Math.atan2(du * cos - dv * sin, -(du * sin + dv * cos));
+    }
+    if (wall.ago > 20) return goal;
+    const into = Math.sin(goal) * wall.x + Math.cos(goal) * wall.z;
+    if (into >= -0.05) return goal;
+    // Along the wall, whichever way is nearer to where he was going (or already faces, if square on).
+    let ax = Math.sin(goal) - into * wall.x, az = Math.cos(goal) - into * wall.z;
+    if (Math.hypot(ax, az) < 0.2) {
+      const side = Math.sin(at.yaw) * wall.z - Math.cos(at.yaw) * wall.x < 0 ? -1 : 1;
+      ax = side * wall.z;
+      az = -side * wall.x;
+    }
+    return Math.atan2(ax + wall.x * 0.12, az + wall.z * 0.12);
+  };
+  const keepOut = (from: Stance, to: Stance) => {
+    const turned = Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw));
+    const mx = to.x - from.x, mz = to.z - from.z;
+    // Small steps, so that at a gallop his nose can't be through a wall before it is noticed.
+    const steps = Math.max(1, Math.ceil((Math.hypot(mx, mz) + Math.abs(turned) * 1.4) / 0.1));
+    let touched = false;
+    Object.assign(him, from);
+    if (inBarn(to.x, to.z, 1.7) || inBarn(from.x, from.z, 1.7)) {
+      touching = false;
+      for (let i = 0; i < steps; i++) {
+        Object.assign(was, him);
+        const deep = clear(Object.assign(probe, him)).deep;
+        const x = mx / steps, z = mz / steps, turn = turned / steps;
+        // Tight against something: just the move, a slide along the farm's edge, or just the turn may still fit.
+        const tries = [[x, z, turn], [x, z, 0], [0, z, turn], [x, 0, turn], [0, z, 0], [x, 0, 0], [0, 0, turn]];
+        if (!tries.some(([dx, dz, dy]) => tryStep(dx, dz, dy, deep))) break;
+      }
+      touched = touching;
+      const px = him.x - to.x, pz = him.z - to.z, far = Math.hypot(px, pz);
+      if (touched && far > 1e-4) Object.assign(wall, { x: px / far, z: pz / far, ago: 0 });
+    } else if (onFarm(to.x, to.z)) Object.assign(him, to);
+    else {
+      touched = true;
+      him.yaw = to.yaw;
+      if (onFarm(to.x, from.z)) him.x = to.x;
+      else if (onFarm(from.x, to.z)) him.z = to.z;
+    }
+    Object.assign(to, him);
+    return touched;
+  };
+
   const added: [number, number, number][] = [];
   const putDown = (x: number, z: number, radius: number) => {
     if (!added.some((a) => a[0] === x && a[1] === z)) added.push([x, z, radius]);
@@ -148,5 +289,5 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     return 0.62 * near * near * (3 - 2 * near);
   };
   const inTree = (x: number, z: number) => data.solid.trees.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r + 0.15);
-  return { height, allowed, inBarn, inTree, indoors, putDown, pushOut, hop };
+  return { height, allowed, inBarn, inTree, indoors, putDown, moveTrough, guide, keepOut, pushOut, hop };
 }

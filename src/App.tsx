@@ -1,9 +1,10 @@
-import { Music, Volume2, VolumeOff } from "lucide-react";
+import { ArrowLeft, Info, Music, RotateCcw, SkipForward, Volume2, VolumeOff, X } from "lucide-react";
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
 import { canPlay, sound } from "./sound";
 import { level, treats } from "./strong";
+import { HorseHead } from "./Icons";
 import { TriangleButton } from "./TriangleButton";
 import { Pad } from "./Pad";
 import { useRideKeys } from "./ride";
@@ -52,7 +53,7 @@ export function App() {
   const [gone, setGone] = useState(false); // the wreath has faded out
   const [settled, setSettled] = useState(false);
   const [failed, setFailed] = useState(!has3D);
-  const [flipped, setFlipped] = useState(false); // "How this was made" is open
+  const [flipped, setFlipped] = useState(false); // About is open
   const [still, setStill] = useState(false); // the board has turned over and lies still
   const [exploring, setExploring] = useState(false); // riding Naji around the farm
   const [music, setMusic] = useState(false); // on: only ever by its button
@@ -65,7 +66,6 @@ export function App() {
   const cover = useRef<HTMLButtonElement>(null);
   const skip = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
-  const naji = useRef<HTMLDialogElement>(null);
   const backToCard = useRef<HTMLButtonElement>(null);
 
   const playMusic = (on: boolean) => {
@@ -163,13 +163,8 @@ export function App() {
     if (open && !settled && lost) (skip.current ?? close.current)?.focus();
   }, [open, settled, full]);
 
-  const meetNaji = (from: HTMLButtonElement) => {
-    opener.current = from;
-    naji.current?.showModal();
-  };
-  const panelClosed = () => opener.current?.focus();
 
-  // "How this was made" turns over the board's right half. With no 3D, the picture card turns over
+  // About turns over the board's right half. With no 3D, the picture card turns over
   // instead. With reduced motion either one just swaps sides.
   const turnOver = (from: HTMLButtonElement) => {
     opener.current = from;
@@ -265,11 +260,8 @@ export function App() {
         <p className="sr-only" role="status">
           {settled ? GREETING : ""}
         </p>
-        {exploring ? (
+        {exploring && (
           <div className="riding">
-            <button ref={backToCard} onClick={() => setExploring(false)}>
-              Back to card
-            </button>
             {hint && (
               <RideHint
                 barn={barn}
@@ -281,50 +273,77 @@ export function App() {
             )}
             <Pad />
           </div>
-        ) : (
-          open && (
-            <button ref={close} className="close" onClick={closeCard}>
-              Close the card
-            </button>
-          )
-        )}
-        {open && full && !settled && !failed && (
-          <button
-            ref={skip}
-            className="skip"
-            onClick={() => {
-              show.t = TIME.end;
-              close.current?.focus(); // Skip goes away once the words settle
-            }}
-          >
-            Skip to greeting
-          </button>
-        )}
-        {done && (
-          <nav className="links" aria-label="More" inert={flipped || exploring} data-hidden={flipped || exploring}>
-            {!failed && <button onClick={replay}>Replay</button>}
-            {!failed && <button onClick={(e) => explore(e.currentTarget)}>Explore</button>}
-            <button onClick={(e) => meetNaji(e.currentTarget)}>Meet Naji</button>
-            <button onClick={(e) => turnOver(e.currentTarget)}>How this was made</button>
-          </nav>
         )}
       </div>
 
-      {!flipped && <TriangleButton />}
-
-      {open && canPlay && (
-        <div className="sound">
-          {exploring && (
-            <button aria-pressed={sounds} aria-label="Sounds" title={sounds ? "Turn the sounds off" : "Turn the sounds on"} onClick={() => playSounds(!sounds)}>
-              {sounds ? <Volume2 /> : <VolumeOff />}
-            </button>
+      {/* Every button in one row, the sound ones last. On phones they are squares, icon over word (style.css). */}
+      {open && (
+        <div className="bar">
+          <div className="row" data-hidden={flipped} inert={flipped}>
+            {exploring ? (
+              <button ref={backToCard} className="back-to-card" onClick={() => setExploring(false)}>
+                <ArrowLeft />
+                <span>Back to card</span>
+              </button>
+            ) : (
+              <button ref={close} className="close" onClick={closeCard}>
+                <X />
+                <span>Close the card</span>
+              </button>
+            )}
+            {full && !settled && !failed && (
+              <button
+                ref={skip}
+                className="skip"
+                onClick={() => {
+                  show.t = TIME.end;
+                  close.current?.focus(); // Skip goes away once the words settle
+                }}
+              >
+                <SkipForward />
+                <span>Skip to greeting</span>
+              </button>
+            )}
+            {done && (
+              <nav className="links" aria-label="More" hidden={exploring}>
+                {!failed && (
+                  <button onClick={replay}>
+                    <RotateCcw />
+                    <span>Replay</span>
+                  </button>
+                )}
+                {!failed && (
+                  <button onClick={(e) => explore(e.currentTarget)}>
+                    <HorseHead />
+                    <span>Explore</span>
+                  </button>
+                )}
+                <button onClick={(e) => turnOver(e.currentTarget)}>
+                  <Info />
+                  <span>About</span>
+                </button>
+              </nav>
+            )}
+          </div>
+          {canPlay && (
+            <div className="sound">
+              {exploring && (
+                <button aria-pressed={sounds} aria-label="Sounds" title={sounds ? "Turn the sounds off" : "Turn the sounds on"} onClick={() => playSounds(!sounds)}>
+                  {sounds ? <Volume2 /> : <VolumeOff />}
+                  <span>Sounds</span>
+                </button>
+              )}
+              <button aria-pressed={music} aria-label="Music" title={music ? "Turn the music off" : "Turn the music on"} onClick={() => playMusic(!music)}>
+                {/* Lucide has no crossed-out note, so this is theirs with their slash. */}
+                <Music>{!music && <path d="m2 2 20 20" />}</Music>
+                <span>Music</span>
+              </button>
+            </div>
           )}
-          <button aria-pressed={music} aria-label="Music" title={music ? "Turn the music off" : "Turn the music on"} onClick={() => playMusic(!music)}>
-            {/* Lucide has no crossed-out note, so this is theirs with their slash. */}
-            <Music>{!music && <path d="m2 2 20 20" />}</Music>
-          </button>
         </div>
       )}
+
+      {!flipped && <TriangleButton />}
 
       {/* The words on the page under the farm, once its board has turned over. */}
       {done && !failed && <Made back={false} shown={flipped && still} onBack={turnBack} />}
@@ -343,18 +362,6 @@ export function App() {
           {done && failed && <Made back shown={flipped} onBack={turnBack} />}
         </div>
       </div>
-
-      <dialog ref={naji} onClose={panelClosed} aria-labelledby="naji-title">
-        <h2 id="naji-title">Meet Naji</h2>
-        <p>
-          Naji is a chestnut Arabian gelding. His name means “survivor.” He lives in Florida, so this is the
-          most snow he’s ever going to see.
-        </p>
-        <p>The Santa hat and the red blanket are new. He’s putting up with them.</p>
-        <form method="dialog">
-          <button>Close</button>
-        </form>
-      </dialog>
     </main>
   );
 }

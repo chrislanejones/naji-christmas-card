@@ -8,8 +8,8 @@ const POOL = 420;
 const LIES = 5; // seconds a bit stays before it has shrunk away
 
 type Bit = { at: Vector3; speed: Vector3; turn: Vector3; angle: number; spin: number; size: Vector3; age: number };
-type Kind = "ice" | "straw" | "snow";
-const COLORS: Record<Kind, string[]> = { ice: ["#dcebf2", "#b9d3df", "#ffffff"], straw: ["#e3bd62", "#c9983d", "#f0d488"], snow: ["#ffffff", "#eef3f8", "#dfe8f0"] };
+type Kind = "ice" | "straw" | "snow" | "water";
+const COLORS: Record<Kind, string[]> = { ice: ["#dcebf2", "#b9d3df", "#ffffff"], straw: ["#e3bd62", "#c9983d", "#f0d488"], snow: ["#ffffff", "#eef3f8", "#dfe8f0"], water: ["#7fa6bd", "#a9c8d8", "#5d8aa5"] };
 
 /** The bits, for whoever throws them (World). */
 export function makeBits() {
@@ -40,7 +40,7 @@ export function makeBits() {
         b.angle = some(0, 6);
         b.spin = some(-12, 12);
         if (kind === "ice") b.size.set(some(0.02, 0.07), some(0.012, 0.025), some(0.02, 0.06));
-        else if (kind === "snow") b.size.setScalar(some(0.03, 0.09));
+        else if (kind === "snow" || kind === "water") b.size.setScalar(some(0.03, kind === "snow" ? 0.09 : 0.07));
         else b.size.set(some(0.08, 0.2), 0.012, 0.014);
         b.age = 0;
         mesh.setColorAt(i, color.set(COLORS[kind][k % 3]));

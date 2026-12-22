@@ -32,6 +32,7 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | Barn sign and sound, 12-22-2026 | The framed Naji and "Horses > Reindeer" (fast devices), Jingle Bells behind a volume button, and quiet Explore sounds |
 | Two sound buttons, 12-22-2026 | Music everywhere, and hoof and hay sounds in Explore. The music ending leaves the sounds on |
 | Naji's ball, 12-22-2026 | A red, cream and green ball by the barn that he can bump around. Fast devices only, fetched when Explore is pressed |
+| Tank, barn, rail and buttons, 12-22-2026 | A hard hit knocks the water tank over, he hops the low rail by himself, and he gallops faster (fast devices). Walls stop his whole body and he no longer gets stuck at the barn door. Slow devices stay out of the barn. One row of buttons with icons, squares on phones, and About in place of Meet Naji and How this was made |
 | 1990s TV, 12-22-2026 | A TV in the barn stuck on Donkeys & Horses, Naji's portrait moved into his stall. Fast devices only, fetched when Explore is pressed |
 
 ## Before and after
@@ -43,7 +44,7 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | Triangles (Naji counted once) | about 206,000 | **about 157,000** |
 | Naji's shadow map on phones | 1024 | 512 |
 
-- "How this was made" adds about 8 MB of graphics memory the first time it opens.
+- About adds about 8 MB of graphics memory the first time it opens.
 - The cover picture is about 7 MB more, before and after. It wasn't counted last time.
 
 ## Ideas for later

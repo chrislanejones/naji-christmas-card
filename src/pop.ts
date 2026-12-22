@@ -5,7 +5,7 @@
 // box, and rocks a little before it stands still. Elsewhere each part just grows up.
 import { Matrix4, type Material } from "three";
 import { Y } from "./card";
-import { slosh } from "./ice";
+import { slosh, tank } from "./ice";
 import { strong } from "./strong";
 
 /** 0 folded flat into the board, 1 standing. The one number the whole farm grows by. */
@@ -41,6 +41,8 @@ export function popUp<M extends Material>(material: M, part: Part) {
     shader.uniforms.uPop = pop;
     if (part === "hay") shader.uniforms.uBales = { value: baleMoves };
     if (part === "ice") shader.uniforms.uSlosh = { value: slosh };
+    const tips = strong && (part === "tagged" || part === "ice"); // the water tank can go over
+    if (tips) Object.assign(shader.uniforms, { uTank: { value: tank.tank }, uJug: { value: tank.jug }, uSpilt: tank.spilt });
     const tagged = part === "tagged" || part === "hay" || part === "ice";
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -49,6 +51,7 @@ export function popUp<M extends Material>(material: M, part: Part) {
         uniform float uPop;
         ${tagged ? "attribute vec2 _pop;" : ""}
         ${part === "ice" ? "attribute vec2 _mid; uniform vec4 uSlosh;" : ""}
+        ${tips ? "uniform mat4 uTank; uniform mat4 uJug; uniform float uSpilt;" : ""}
         ${part === "hay" ? `uniform mat4 uBales[${BALES}];` : ""}
         float popEase(float x) { return smoothstep(0.0, 1.0, x); }`,
       )
@@ -60,6 +63,7 @@ export function popUp<M extends Material>(material: M, part: Part) {
           vec3 spot = (modelMatrix * vec4(transformed, 1.0)).xyz;
           float up = popEase(uPop / ${GROUND.toFixed(2)});
           float hinge = ${Y.inner.toFixed(3)};
+          ${tips && part === "tagged" ? TANK : ""}
           ${SHAPE[part]}
           transformed = (spot - modelMatrix[3].xyz) / size;
         }`,
@@ -68,6 +72,11 @@ export function popUp<M extends Material>(material: M, part: Part) {
   material.customProgramCacheKey = () => `pop-${part}-${strong}`;
   return material;
 }
+
+/** The tank's own points: the ones by where it stands that come up with it (ORDER.trough in slim.mjs). */
+const TANK = /* glsl */ `
+          if (abs(_pop.y - 0.698) < 0.003 && abs(spot.x - ${TX}) < 0.5 && abs(spot.z - ${TZ}) < 0.75 && spot.y < 0.8)
+            spot = (uTank * vec4(spot, 1.0)).xyz;`;
 
 // The files' parts are only moved and sized, never turned, so "world to part" is a plain division.
 const stand = (base: string, order: string, over: string) => (strong ? fold(base, order, over) : grow(base, order));
@@ -123,6 +132,10 @@ const SHAPE: Record<Part, string> = {
     vec2 lean = rock * vec2(sin(beat), cos(beat * 1.1)) * (jug > 0.5 ? 0.35 : 0.55);
     spot.xz = vec2(${TX}, ${TZ}) + moved + turned + (jug > 0.5 ? lean * (spot.y - 0.53) : vec2(0.0));
     spot.y += dot(turned, lean) + rock * 0.035 * (0.5 + 0.5 * sin(beat * 1.3));
+    ${strong ? `
+    // Knocked over: the jug rolls away, and the water and the ice go with the tank until they are out.
+    if (jug > 0.5) spot = (uJug * vec4(spot, 1.0)).xyz;
+    else spot = uSpilt > 0.5 ? vec3(${TX}, -3.0, ${TZ}) : (uTank * vec4(spot, 1.0)).xyz;` : ""}
     ${stand("0.0", "0.7", "vec2(0.2, 0.9)")}`,
   hay: /* glsl */ `
     float bale = floor(_pop.y * 255.0 + 0.5);

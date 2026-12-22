@@ -24,13 +24,13 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 | Naji | The real one, with his Santa hat and red blanket, lit live |
 | Farm | Baked in Blender, the U road, snow falling over the board (none over the table), cut off at the board's edges |
 | Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky and Naji" |
-| Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, Meet Naji, How this was made (top left; along the bottom on upright phones) |
+| Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, About. One row from the top left with the sound buttons last, each with an icon. On phones they are squares, icon over word, along the bottom |
 | Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Down backs him up slowly. He bumps into trees, fences, the trough and the barn, hops the low rail, and knocks the hay over. Back to card or Escape |
-| How this was made | The farm folds flat, then the board's right half (taped, not glued) turns over onto the left and shows the foil, the battery, the speaker and the chip board. The notes are on the page under it (below the card on upright phones) |
+| About | How it was made, then About Naji at the end, with a link to each on top. The farm folds flat, then the board's right half (taped, not glued) turns over onto the left and shows the foil, the battery, the speaker and the chip board. The notes are on the page under it (below the card on upright phones) |
 | Text-message preview | `public/preview.jpg`, 1200 × 630 |
 | Reduced motion | Opens straight on the greeting, no laps (he stands at the water trough), snow stands still, the card swaps sides without turning |
 | No WebGL or a failed download | A picture of the greeting, the words as text, Try again |
-| Other pages | The two small panels. The measuring page is not started |
+| Other pages | None. The measuring page is not started |
 
 ## Scene 3: what happens
 
@@ -220,7 +220,11 @@ high again. Take it off before the card goes out.
 | Pop-up | The barn folds up like a box, trees swing up from flat, snow shakes off | Each part grows up |
 | Hay | He can knock bales about, and the third or fourth good knock breaks one into 6 flakes to kick around. Two topple in the show | Medium: he can knock them about, but they never break. Slow: solid |
 | Barn | Once Explore is pressed: a small framed Naji in his stall, the "Horses > Reindeer" sign, and a 1990s TV (below) | None of it, and nothing downloaded |
-| Water tank | Ice and jug slosh, chips fly | Still |
+| Water tank | Ice and jug slosh, chips fly. Hit at a gallop (4 m/s) it goes right over, and the water spreads over the snow | Still |
+| Speed | After about a second and a half of straight galloping he goes up to 40% faster | One gallop |
+| The field's low rail | He takes the hop by himself when he is near it and heading for it, lined up between the posts | He goes over it only if he lines himself up |
+| Riding into the barn | Yes | Medium: yes. Slow: no, the doors slide shut for Explore |
+| Hills while riding | Feet on the ground front and back | Medium: the same. Slow: he tips in one piece, the old way |
 
 - **In the barn** (`src/BarnSign.tsx`, `src/BarnTv.tsx`): the code and the 45 KB picture are fetched the first
   time Explore is pressed, and only if `treats()` in `src/strong.ts` says so: a fast device, smooth frames, and
@@ -231,7 +235,7 @@ high again. Take it off before the card goes out.
   fetched the same way as the TV. He bumps it. It rolls down hills, bounces off whatever is solid, can go
   through the barn doors, and hops the field's low rail if he hits it hard. Back to card puts it back.
 - **Sound** (`src/sound.ts`): Jingle Bells on a music box, and quiet hoof, hay, bump and ice sounds in
-  Explore. All of it is made in code, so there is no sound file. Two buttons in the top right corner,
+  Explore. All of it is made in code, so there is no sound file. Two buttons at the end of the row,
   both off to begin with: music, and in Explore a second one for the sounds. Each tune plays once, then the music
   goes off until the next press: a music box on the card (about 46 seconds), a rock 'n' roll chiptune of the same
   tune in Explore (about 63). ("Jingle Bell Rock" itself is from 1957 and still in copyright, whatever plays it.) Closing the card
@@ -241,9 +245,14 @@ high again. Take it off before the card goes out.
   `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he slows down on steep hills.
 - The riding hint goes away after 30 seconds, or with its x.
 - The story pictures are in `public/made/` (15 webp files, about 700 KB), fetched only when
-  "How this was made" opens. They come from the photos and renders in `naji-blender`, and from the card.
+  About opens. They come from the photos and renders in `naji-blender`, and from the card.
 - He can walk into the barn's empty side, and the camera stays inside the walls with him (`indoors` in
   `src/explore.ts`).
+- **The barn's walls** (`keepOut` in `src/explore.ts`) stop all of him, nose to tail, on every device. `guide`
+  lines him up with the doorway going in or out, and turns him along a wall he runs into, so he doesn't get stuck.
+- **The tank going over** is in `src/ice.ts` (the fall), `src/pop.ts` (moves its points) and `src/Spill.tsx`
+  (the puddle). Back to card stands it up again.
+- The horse head on Explore is ours (`src/Icons.tsx`): Lucide has no horse.
 - `slim.mjs` turns the tank's water the right way up. Blender exports it facing down.
 
 Checked again after the pop-up, bumping, peel-back and slimming, the same day and the same way (no real
