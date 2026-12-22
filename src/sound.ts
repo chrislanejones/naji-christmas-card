@@ -1,7 +1,7 @@
-// The card's sound, all made up on the spot with Web Audio: there is no sound file to download.
-// Jingle Bells (James Lord Pierpont, 1857, long out of copyright) on a soft music box. In Explore it turns
-// into a rock 'n' roll chiptune of the same old tune (not "Jingle Bell Rock", which is still in copyright),
-// with the sounds of the place: the wind, his hooves (snow, road or barn floor), his breath and his snorts, buckles,
+// The card's sound. The two songs are recordings (FILES, below). Everything else is made up on the spot with Web Audio,
+// and so are plain versions of the tunes, in case a recording won't come: Jingle Bells (James Lord Pierpont, 1857, long
+// out of copyright) on a music box, and for Explore as rock 'n' roll (not "Jingle Bell Rock", which is still in copyright).
+// Explore adds the sounds of the place: the wind, his hooves (snow, road or barn floor), his breath and his snorts, buckles,
 // hens, hay, bushes, ice and whatever he bumps into. In the barn they ring and the wind drops.
 // Music and sounds have a button each, and both start on, with the click that opens the card.
 
@@ -484,7 +484,7 @@ type Band = ReturnType<typeof makeBand>;
 let ctx: AudioContext | undefined;
 let band: Band | undefined;
 let out: GainNode | undefined;
-const LOUD = [0.85, 0.6]; // each recording, so they sound about as loud
+const LOUD = [0.55, 0.65]; // each recording, so they sound about as loud
 let playing = false; // the music is on
 let hearing = false; // his hooves, the hay and the rest are on
 let next = 0; // when the next line starts
@@ -494,9 +494,9 @@ let timer = 0;
 let hush = 0;
 let over: (() => void) | undefined; // told when the tune has played through
 
-// The songs are recordings made by tools/music.py: a soft Jingle Bells for the card, and Joy to the World as
-// rock 'n' roll for Explore. Each is fetched the first time it is wanted. If one won't come, the tune is made
-// here instead.
+// The songs are recordings made by tools/music.py with a small orchestra: Jingle Bells as a sleigh ride for the card,
+// and a galloping Joy to the World for Explore. Each is fetched the first time it is wanted. If one won't come, the
+// tune is made here instead.
 const FILES = ["jingle-bells.mp3", "joy-to-the-world.mp3"];
 const records: (AudioBuffer | "coming" | "missing" | undefined)[] = [];
 let spin: { from: AudioBufferSourceNode; gain: GainNode } | undefined;

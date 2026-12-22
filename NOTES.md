@@ -285,9 +285,9 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
 - **The ball** (`src/Ball.tsx`): waits by the barn corner that faces the water tank, for the same devices and
   fetched the same way as the TV. He bumps it. It rolls down hills, bounces off whatever is solid, can go
   through the barn doors, and hops the field's low rail if he hits it hard. Back to card puts it back.
-- **Sound** (`src/sound.ts`): the songs are two recordings with real sampled instruments, made by `tools/music.py`:
-  a soft Jingle Bells (`public/jingle-bells.mp3`, 650 KB) as the card is clicked open, and Joy to the World as rock
-  'n' roll (`public/joy-to-the-world.mp3`, 800 KB) in Explore. Each is fetched when first wanted. If one won't come,
+- **Sound** (`src/sound.ts`): the songs are two recordings of a small sampled orchestra, arranged and made by `tools/music.py`:
+  Jingle Bells as a sleigh ride (`public/jingle-bells.mp3`, 550 KB) as the card is clicked open, and a galloping Joy to the
+  World (`public/joy-to-the-world.mp3`, 580 KB) in Explore. Each is fetched when first wanted. If one won't come,
   the old chiptune plays instead. A song plays once, then the button says Play again. Turning it off sticks for the
   visit. All other sounds are made in code: wind, hooves on snow, road and barn floor, breath, snorts
   (with a puff of breath to match), a nicker for the treat, buckles, hens near and startled, hay, bushes, ice, and
