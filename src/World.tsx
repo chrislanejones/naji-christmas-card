@@ -142,6 +142,7 @@ type Props = {
 // Their code is fetched along with them, after Explore is pressed.
 const BarnSign = lazy(() => import("./BarnSign"));
 const BarnTv = lazy(() => import("./BarnTv"));
+const Nativity = lazy(() => import("./Nativity"));
 const Ball = lazy(() => import("./Ball"));
 const Spill = lazy(() => import("./Spill"));
 const Treat = lazy(() => import("./Treat"));
@@ -973,6 +974,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
           [
             <BarnSign key="sign" scene={scene} />,
             <BarnTv key="tv" scene={scene} calm={calm} onPlaced={standsIn} />,
+            <Nativity key="nativity" scene={scene} onPlaced={standsIn} />,
             <Ball key="ball" scene={scene} onGame={getBall} />,
             <Spill key="spill" land={getLand} />,
             <Treat key="treat" onGame={getTreat} />,

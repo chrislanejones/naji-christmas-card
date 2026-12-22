@@ -346,6 +346,9 @@ Not checked yet:
   side of the farm. He looks back.
 - **In the barn**: hens, birds and the other horse come through the wall at less than half as loud and dull (`yard` and `wall`
   in `sound.ts`), as the wind already did. The lamps make his breath golden, fading out within 2 meters of the walls.
+- **The nativity** (`src/Nativity.tsx`, `public/nativity.glb`): the lit plastic one from Grandma's yard, in the stall without
+  Naji's portrait. `tools/nativity.mjs` took it from 9,800 triangles to 3,466 and from four draws to one. It is fetched (135 KB)
+  only once Explore is pressed. Naji can put his head in over the manger, but not walk through it.
 - Reduced motion: no tree snow, and no bird takes off as he goes by.
 
 ### Naji feels alive, the stalls are open, and the trailer gives (12-22-2026, earlier)
