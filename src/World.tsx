@@ -7,6 +7,7 @@ import {
   BufferGeometry,
   Color,
   DirectionalLight,
+  type HemisphereLight,
   FileLoader,
   MeshBasicMaterial,
   MultiplyBlending,
@@ -23,12 +24,16 @@ import {
   type Mesh,
   type Texture,
 } from "three";
+import { air, SUN } from "./air";
+import { glow } from "./glow";
+import { HoofShades } from "./HoofShades";
+import { Sky } from "./Sky";
 import { makeDirector, type Shot } from "./director";
 import { Kicks } from "./Kicks";
 import { Prints, type Press } from "./Prints";
 import { CardModel } from "./CardModel";
 import { aboutView, EDGE, INNER, unfold, Y, type Sheet } from "./card";
-import { backUp, Naji, steer, type Drive, type Heading, type Riding } from "./Naji";
+import { backUp, Naji, steer, wheel, type Drive, type Heading, type Riding } from "./Naji";
 import type { BallGame } from "./Ball";
 import type { TreatGame } from "./Treat";
 import { makeFarmland, type Farmland, type Stance } from "./explore";
@@ -67,9 +72,7 @@ export function forgetDownloads() {
   seen = null;
 }
 
-// Where the sun is in Blender, so Naji's live light matches the farm's painted light.
 const THUMBS = window.matchMedia("(pointer: coarse)").matches; // a touch screen: looking around is calmer
-const SUN = new Vector3(0.453, -0.665, -0.593).normalize();
 
 /** His shadow is drawn at half the size on phones: a little softer, and a quarter of the work. */
 const SHADOW: [number, number] = window.matchMedia("(pointer: coarse)").matches ? [512, 512] : [1024, 1024];
@@ -210,7 +213,9 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   const orbit = useRef<ComponentRef<typeof OrbitControls>>(null);
   const placedFor = useRef(0); // the card shape the settled camera was placed for
   // Explore: how he is going, where he may go, and whether the last frame was riding.
-  const riding = useRef<Riding>({ effort: 0, facing: 0, lean: 0 });
+  const riding = useRef<Riding>({ effort: 0, facing: 0, lean: 0, spin: 0 });
+  /** An about face under way: which way round, and the heading it ends at. */
+  const about = useRef<{ way: number; goal: number; done: boolean; stuck: number } | null>(null);
   const farmland = useRef<Farmland | null>(null);
   const bits = useMemo(() => makeBits(), []);
   const treat = useRef<TreatGame | null>(null);
@@ -396,6 +401,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     [world, scene],
   );
 
+  const farm = useGLTF(urls.farm).scene;
   const getLand = useCallback(() => farmland.current, []);
   const underRoof = useCallback((x: number, z: number) => farmland.current?.inBarn(x, z) ?? false, []);
   const getTreat = useCallback((game: TreatGame | null) => void (treat.current = game), []);
@@ -498,7 +504,8 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       hay.reset();
       barrow.reset();
       bushes.reset();
-      Object.assign(me, { effort: 0, facing: d.yaw, lean: 0 });
+      Object.assign(me, { effort: 0, facing: d.yaw, lean: 0, spin: 0 });
+      about.current = null;
       sprint.current = 0;
       jump.current = null;
       setTankUp();
@@ -517,15 +524,30 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     const facedLast = me.facing;
     // Up, left and right mean the way you see them, and the view swings round behind him as he goes.
     // Down backs him up slowly, still facing the same way, instead of spinning him round.
+    // Down and to a side is an about face: he wheels round that way, then goes on where he came from while it is held.
+    // Left or right alone turns him tightly for as long as it is held. Neither minds a fence: it only pushes him off a little.
     let moved;
-    if (ride.z > 0.2 && ride.z > 0.6 * Math.abs(ride.x)) moved = backUp(me, ride.x, dt);
+    const push = Math.hypot(ride.x, ride.z), low = ride.z > 0.3 * push;
+    if (about.current && ride.z <= 0.1 * push) about.current = null;
+    if (!about.current && push > 0.3 && low && Math.abs(ride.x) > 0.5 * ride.z) about.current = { way: -Math.sign(ride.x), goal: me.facing - Math.sign(ride.x) * Math.PI, done: false, stuck: 0 };
+    const left = about.current ? about.current.goal - me.facing : 0;
+    if (about.current && left * about.current.way < 0.05) about.current.done = true;
+    const wheeling = about.current ? !about.current.done : push > 0.3 && !low && Math.abs(ride.x) > 0.8 * push;
+    if (!wheeling) me.spin -= me.spin * Math.min(1, dt * 9);
+    if (wheeling) {
+      want.x = want.z = 0;
+      moved = about.current ? wheel(me, about.current.way * 4.4, dt, left) : wheel(me, -ride.x * 2.9, dt);
+    } else if (!about.current && ride.z > 0.2 && low) moved = backUp(me, ride.x, dt);
     else {
       const turn = Math.atan2(eye.x - d.at.x, eye.z - d.at.z);
       want.x = ride.x * Math.cos(turn) + ride.z * Math.sin(turn);
       want.z = -ride.x * Math.sin(turn) + ride.z * Math.cos(turn);
+      if (about.current) {
+        want.x = Math.sin(about.current.goal) * push;
+        want.z = Math.cos(about.current.goal) * push;
+      }
       if (ride.x === 0 && ride.z === 0) want.x = want.z = 0;
       else {
-        const push = Math.hypot(want.x, want.z);
         const goal = land.guide(Object.assign(stance.from, { x: d.at.x, z: d.at.z, yaw: me.facing }), Math.atan2(want.x, want.z));
         want.x = Math.sin(goal) * push;
         want.z = Math.cos(goal) * push;
@@ -543,6 +565,13 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     const wayX = Math.sin(me.facing), wayZ = Math.cos(me.facing);
     let x = d.at.x + wayX * meters;
     let z = d.at.z + wayZ * meters;
+    // The barn's aisle is narrower than he is long: he steps over to its open side as he turns.
+    const room = wheeling ? land.roomy(d.at.x, d.at.z) : null;
+    if (room) {
+      const far = Math.hypot(room.x, room.z), step = Math.min(far, 1.5 * dt) / (far || 1);
+      x = d.at.x + room.x * step;
+      z = d.at.z + room.z * step;
+    }
     const y = d.at.y;
     // He is two circles, chest and hindquarters. Anything solid pushes them out, so he slides along
     // a fence and stops at a tree. Hay goes flying and slows him down.
@@ -613,6 +642,12 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     if (land.keepOut(stance.from, stance.to)) bumped = true;
     d.at.set(stance.to.x, y, stance.to.z);
     me.facing = stance.to.yaw;
+    if (about.current && wheeling) {
+      // Up against a wall that way: round the other way instead.
+      const turn = about.current;
+      turn.stuck = Math.abs(me.facing - facedLast) < Math.abs(me.spin) * dt * 0.3 ? turn.stuck + dt : 0;
+      if (turn.stuck > 0.25) Object.assign(turn, { way: -turn.way, goal: turn.goal - turn.way * 2 * Math.PI, stuck: -0.4 });
+    }
     if (bumped && Math.abs(meters) > 1e-6) {
       // How much of the step he got: none against a tree, nearly all of it along a rail.
       const got = Math.max(0, ((d.at.x - fromX) * wayX + (d.at.z - fromZ) * wayZ) / meters);
@@ -689,7 +724,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     if (effort > 0.05 && !dragging.current && performance.now() - draggedAt.current > 1500) {
       const dx = cam.position.x - controls.target.x, dz = cam.position.z - controls.target.z;
       const off = Math.atan2(-Math.sin(d.yaw), -Math.cos(d.yaw)) - Math.atan2(dx, dz);
-      const a = Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-dt * 1.1 * effort));
+      const a = Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-dt * (1.1 * effort + 0.7 * Math.abs(riding.current.spin))));
       cam.position.x = controls.target.x + dx * Math.cos(a) + dz * Math.sin(a);
       cam.position.z = controls.target.z - dx * Math.sin(a) + dz * Math.cos(a);
     }
@@ -824,6 +859,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
         {strong && <IceSheet file={urls.farm} />}
         {scene.icicles && <Icicles list={scene.icicles} land={getLand} bits={bits} drive={drive} nose={nose} free={explore} />}
         {level > 0 && <Prints land={getLand} pressRef={press} />}
+        {strong && <HoofShades feet={feet} land={getLand} />}
         {strong && <Hens land={getLand} drive={drive} calm={calm} free={explore || visit} />}
         {barn &&
           [
@@ -839,8 +875,8 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
           ))}
         <FlyingBits bits={bits} height={() => farmland.current?.height} />
       </group>
-      <Sun at={drive} />
-      <hemisphereLight args={["#e4eefa", "#b9b2a6", 1.5]} />
+      <Sky table={TABLE} farm={farm} out={explore || visit} land={getLand} him={drive} />
+      <Light at={drive} inside={underRoof} />
       <Snow calm={calm} />
       <OrbitControls
         ref={orbit}
@@ -1083,22 +1119,40 @@ function shadeMaterial(map: Texture, write: { value: number }) {
   });
 }
 
+/** The light on Naji: with the card on its table, and out on the farm in the afternoon. */
+const NOON = { sun: new Color("#fff3e2"), sky: new Color("#e4eefa"), snow: new Color("#b9b2a6") };
+const LATE = { sun: new Color("#ffe2b5"), sky: new Color("#cfe0f0"), snow: new Color("#c6ccd6") };
+
 /** Sunlight for Naji alone, from where Blender's sun is, with a tight shadow that follows him. */
-function Sun({ at }: { at: { current: Drive } }) {
-  const sun = useRef<DirectionalLight>(null);
+function Light({ at, inside }: { at: { current: Drive }; inside: (x: number, z: number) => boolean }) {
+  const sun = useRef<DirectionalLight>(null), sky = useRef<HemisphereLight>(null);
   const aim = useMemo(() => new Object3D(), []);
-  useFrame(() => {
+  useFrame((_, delta) => {
     const light = sun.current;
-    if (!light) return;
+    if (!light || !sky.current) return;
+    // Out on the farm it is late afternoon: warmer sun, bluer sky, and more light back up off the snow.
+    light.color.copy(NOON.sun).lerp(LATE.sun, air.value);
+    light.intensity = 2.6 + 0.3 * air.value;
+    sky.current.intensity = 1.5 + 0.35 * air.value;
+    sky.current.color.copy(NOON.sky).lerp(LATE.sky, air.value);
+    sky.current.groundColor.copy(NOON.snow).lerp(LATE.snow, air.value);
+    const { x, z } = at.current.at;
+    glow.uOut.value += ((inside(x, z) ? 0 : 1) - glow.uOut.value) * Math.min(1, delta * 5);
+    glow.uTime.value += Math.min(0.1, delta);
+    glow.uIce.value = strong && open.broken.value < 1 && tank.spilt.value < 0.5 ? air.value * smooth((3.4 - Math.hypot(x - tank.at.x, z - tank.at.z)) / 1.4) : 0;
+    glow.uTank.value.copy(tank.at).y += 0.57;
     aim.position.copy(at.current.at);
     aim.updateMatrixWorld();
     light.target = aim;
-    light.position.copy(at.current.at).addScaledVector(SUN, -12);
+    light.position.copy(at.current.at).addScaledVector(SUN, 12);
   });
   return (
-    <directionalLight ref={sun} intensity={2.6} color="#fff3e2" castShadow shadow-mapSize={SHADOW} shadow-normalBias={0.03}>
-      <orthographicCamera attach="shadow-camera" args={[-2.6, 2.6, 2.6, -2.6, 2, 26]} />
-    </directionalLight>
+    <>
+      <directionalLight ref={sun} castShadow shadow-mapSize={SHADOW} shadow-normalBias={0.03}>
+        <orthographicCamera attach="shadow-camera" args={[-2.6, 2.6, 2.6, -2.6, 2, 26]} />
+      </directionalLight>
+      <hemisphereLight ref={sky} />
+    </>
   );
 }
 

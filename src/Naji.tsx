@@ -15,6 +15,7 @@ import {
 
 import type { Nose } from "./Vapors";
 import { sewn } from "./cloth";
+import { glowing } from "./glow";
 import { brushed } from "./strands";
 import { makeLegs } from "./legs";
 import { level } from "./strong";
@@ -34,8 +35,10 @@ const MIDDLE = 1.1; // how high the middle of his body is: he tips about it, so 
 const turned = new Euler();
 const ACROSS = new Vector3(1, 0, 0);
 
-/** How much further each joint of his tail tips up than in Blender, in degrees, standing and at a gallop, when it streams out. */
-const TAIL = [[-4, 0], [0, 8], [0, 16], [0, 12], [0, 2], [0, -8]].map((pair) => pair.map((a) => (a * Math.PI) / 180));
+/** How much of the gallop's own swing his tail keeps: all of it would throw the end of it out flat, then curl it under. */
+const SWING = 0.35;
+/** How much further each joint of his tail tips up than in Blender, in degrees, standing and at a gallop: up, over, and down. */
+const TAIL = [[-4, 6], [0, 4], [0, -6], [0, -15], [0, -8], [0, 3]].map((pair) => pair.map((a) => (a * Math.PI) / 180));
 
 /** Which way he should go, flat on the ground. All zeros means stand still. */
 export type Heading = { x: number; z: number };
@@ -60,7 +63,13 @@ export type Drive = {
 };
 
 /** How he is going while you ride him: which way he faces, how hard he runs, how far he leans. */
-export type Riding = { effort: number; facing: number; lean: number };
+export type Riding = {
+  effort: number;
+  facing: number;
+  lean: number;
+  /** How fast he is wheeling round on his hindquarters, radians a second (left is above zero). */
+  spin: number;
+};
 
 /**
  * One step of riding him: turn toward the heading the short way round, slow for sharp turns like
@@ -97,6 +106,22 @@ export function backUp(me: Riding, side: number, dt: number) {
   return me.effort < 0 ? { strides: -strides, meters: STRIDE * strides * me.effort } : { strides, meters: STRIDE * strides * me.effort };
 }
 
+/**
+ * One step of wheeling round: he gathers himself, slows right down and turns nearly on the spot. `fast` is how fast to
+ * turn, radians a second (left is above zero), `left` how much further there is to go, if it ends somewhere.
+ */
+export function wheel(me: Riding, fast: number, dt: number, left = Infinity) {
+  const goal = Math.sign(fast) * Math.min(Math.abs(fast), 0.6 + Math.abs(left) * 6); // eases out at the end
+  me.spin += Math.sign(goal - me.spin) * Math.min(Math.abs(goal - me.spin), 16 * dt);
+  const turn = Math.sign(me.spin) * Math.min(Math.abs(me.spin) * dt, Math.abs(left));
+  me.facing += turn;
+  const effort = 0.32;
+  me.effort += Math.sign(effort - me.effort) * Math.min(Math.abs(effort - me.effort), dt * 2.4);
+  me.lean += (-Math.sign(fast) * 0.13 - me.lean) * Math.min(1, dt * 6);
+  // His feet are quicker than he goes: he is stepping round.
+  return { strides: (dt / STRIDE_SECONDS) * 0.85, meters: STRIDE * (dt / STRIDE_SECONDS) * 0.6 * me.effort };
+}
+
 /** Where his four hooves are in the world, written every frame (for the kicked-up snow). */
 type Feet = { feet?: Vector3[]; nose?: Nose };
 type Steer = { heading: RefObject<Heading>; at: RefObject<Vector3>; drive?: undefined; file?: string } & Feet;
@@ -107,7 +132,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
   const lift = useRef<Group>(null);
   const { scene, animations } = useGLTF(file);
   const { actions, mixer } = useAnimations(animations, scene);
-  const now = useRef<Riding>({ effort: 0, facing: Math.PI / 2, lean: 0 });
+  const now = useRef<Riding>({ effort: 0, facing: Math.PI / 2, lean: 0, spin: 0 });
 
   const hooves = useMemo(() => {
     const found: Object3D[] = [];
@@ -127,8 +152,22 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
   const twitch = useMemo(() => makeTwitch(), []);
   const tail = useMemo(() => TAIL.flatMap((_, i) => scene.getObjectByName(`Tail${i}`) ?? []), [scene]);
   const tailWas = useRef<Quaternion[]>(null);
+  /** Where each joint of it is on average as he gallops. */
+  const tailRest = useMemo(() => {
+    const run = animations.find((clip) => clip.name === "run");
+    return tail.map((joint) => {
+      const turns = run?.tracks.find((track) => track.name === `${joint.name}.quaternion`)?.values;
+      if (!turns) return null;
+      const sum = [0, 0, 0, 0];
+      for (let i = 0; i < turns.length; i += 4) {
+        const same = turns[i] * turns[0] + turns[i + 1] * turns[1] + turns[i + 2] * turns[2] + turns[i + 3] * turns[3] < 0 ? -1 : 1;
+        for (let k = 0; k < 4; k++) sum[k] += turns[i + k] * same;
+      }
+      return new Quaternion(sum[0], sum[1], sum[2], sum[3]).normalize();
+    });
+  }, [animations, tail]);
   useEffect(() => {
-    if (import.meta.env.DEV && drive) Object.assign(window, { cardTwitch: twitch });
+    if (import.meta.env.DEV && drive) Object.assign(window, { cardTwitch: twitch, cardTail: TAIL });
   }, [twitch, drive]);
 
   useEffect(() => {
@@ -153,6 +192,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
         look.roughness = 0.9;
         brushed(look);
       }
+      if (level > 0) glowing(look);
       look.needsUpdate = true;
     });
     for (const action of Object.values(actions)) action?.play();
@@ -202,6 +242,8 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     const fast = Math.min(1, Math.abs(d.full));
     tail.forEach((joint, i) => {
       tailWas.current![i].copy(joint.quaternion);
+      const rest = tailRest[i];
+      if (rest) joint.quaternion.slerp(rest, (1 - SWING) * fast);
       joint.quaternion.multiply(nod.setFromAxisAngle(ACROSS, TAIL[i][0] * (1 - fast) + TAIL[i][1] * fast));
     });
     // First as if the ground were level, to see where each foot belongs. Then his body, stiff as it is, goes

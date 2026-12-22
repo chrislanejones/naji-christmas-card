@@ -4,6 +4,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Euler, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3 } from "three";
+import { AIR, air } from "./air";
 import type { Bits } from "./Bits";
 import type { Farmland } from "./explore";
 import type { Drive } from "./Naji";
@@ -30,6 +31,7 @@ function strip() {
 
 function makeIcicles(list: Hung[]) {
   const material = new ShaderMaterial({
+    uniforms: { uAir: air },
     vertexShader: /* glsl */ `
       varying vec2 vAt;
       varying vec3 vWorld;
@@ -49,6 +51,8 @@ function makeIcicles(list: Hung[]) {
         gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
       }`,
     fragmentShader: /* glsl */ `
+      ${AIR}
+      uniform float uAir;
       varying vec2 vAt;
       varying vec3 vWorld;
       varying vec3 vSide;
@@ -64,6 +68,7 @@ function makeIcicles(list: Hung[]) {
       vec3 around(vec3 way) {
         vec3 level = vec3(0.62, 0.75, 0.81);
         vec3 c = mix(level, vec3(0.93, 0.96, 1.0), smoothstep(0.05, 0.75, way.y));
+        c = mix(c, mix(TREES, skyOf(way), smoothstep(0.02, 0.1, way.y)), 0.75 * uAir);
         return mix(c, vec3(0.90, 0.95, 0.99), smoothstep(0.0, 0.5, -way.y));
       }
       void main() {
@@ -97,8 +102,9 @@ function makeIcicles(list: Hung[]) {
         color = mix(color * vec3(0.90, 0.97, 1.0), vec3(0.95, 0.97, 1.0), white);
         // The dark line just inside each edge that makes glass look like glass, then the sun on the ripples.
         color *= 1.0 - 0.24 * smoothstep(0.55, 0.86, abs(x)) * (1.0 - smoothstep(0.88, 1.0, abs(x))) * (1.0 - white);
-        vec3 sun = vec3(-0.453, 0.665, 0.593);
-        color += 1.0 * pow(max(0.0, dot(reflect(-eye, n), sun)), 22.0) + 0.5 * pow(max(0.0, dot(n, normalize(sun + eye))), 90.0);
+        vec3 gold = mix(vec3(1.0), vec3(1.0, 0.86, 0.62), uAir);
+        color += gold * (pow(max(0.0, dot(reflect(-eye, n), SUN)), 22.0) + 0.5 * pow(max(0.0, dot(n, normalize(SUN + eye))), 90.0));
+        color += gold * 0.55 * uAir * pow(max(0.0, dot(refract(-eye, n, 0.763), SEEN)), 40.0); // the low sun, through the ice
         float solid = mix(0.55, 0.96, max(white, smoothstep(0.35, 1.0, abs(x))));
         gl_FragColor = vec4(min(color, 1.0), cover * solid);
       }`,

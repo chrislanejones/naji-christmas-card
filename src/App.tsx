@@ -293,7 +293,7 @@ export function App({ name, from }: { name: string; from: string }) {
                   if (byHand) backToCard.current?.focus(); // its own button has gone
                 }}
               >
-                <span className="click">Arrow keys to ride, down to back up.{things}</span>
+                <span className="click">Arrow keys to ride, down to back up, down and a side to turn round.{things}</span>
                 <span className="tap">Left pad rides, right pad looks around.{things}</span>
               </Hint>
             )}

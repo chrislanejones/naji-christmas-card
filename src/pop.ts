@@ -5,6 +5,7 @@
 // box, and rocks a little before it stands still. Elsewhere each part just grows up.
 import { Matrix4, type Material } from "three";
 import { bent, BUSH_ORDER } from "./bushes";
+import { air } from "./air";
 import { Y } from "./card";
 import { open, slosh, tank } from "./ice";
 import { strong } from "./strong";
@@ -43,6 +44,16 @@ export type Part = "ground" | "field" | "tagged" | "barn" | "hay" | "ice";
 export function popUp<M extends Material>(material: M, part: Part) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPop = pop;
+    // Out on the farm the afternoon warms what the sun is on, and cools the shade.
+    shader.uniforms.uAir = air;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uAir;")
+      .replace(
+        "#include <opaque_fragment>",
+        `float bright = dot(outgoingLight, vec3(0.3, 0.6, 0.1));
+        outgoingLight *= mix(vec3(1.0), mix(vec3(0.93, 0.985, 1.07), vec3(1.05, 1.025, 0.985), smoothstep(0.12, 0.62, bright)), uAir);
+        #include <opaque_fragment>`,
+      );
     if (part === "hay") Object.assign(shader.uniforms, { uBales: { value: baleMoves }, uCaps: { value: baleSnow } });
     if (part === "ice") shader.uniforms.uSlosh = { value: slosh };
     const tips = strong && (part === "tagged" || part === "ice"); // the water tank can go over

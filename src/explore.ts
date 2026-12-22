@@ -19,6 +19,8 @@ export type Stance = { x: number; z: number; yaw: number };
 const WHOLE = [[1.2, 0.22], [0.7, 0.34], [-0.6, 0.34], [-1.1, 0.2]];
 
 export type Farmland = {
+  /** In the barn: the step to where there is room to turn round. Null outside it. */
+  roomy: (x: number, z: number) => { x: number; z: number } | null;
   /** The ground's height here, or NaN off the farm. */
   height: (x: number, z: number) => number;
   /** He may stand here. */
@@ -335,5 +337,12 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     return 0.62 * near * near * (3 - 2 * near);
   };
   const inTree = (x: number, z: number) => data.solid.trees.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r + 0.15);
-  return { height, allowed, inBarn, inTree, indoors, putDown, moveTrough, guide, keepOut, pushOut, hop };
+  /** In the barn: which way to step, and how far, to where there is room to turn round. */
+  const roomy = (x: number, z: number) => {
+    if (!inBarn(x, z, 0.4)) return null;
+    const { u, v } = local(x, z);
+    const du = Math.min(L - 1.35, Math.max(1.35 - L, u)) - u, dv = (W - aisle) / 2 - v;
+    return { x: du * cos - dv * sin, z: -(du * sin + dv * cos) };
+  };
+  return { height, allowed, roomy, inBarn, inTree, indoors, putDown, moveTrough, guide, keepOut, pushOut, hop };
 }

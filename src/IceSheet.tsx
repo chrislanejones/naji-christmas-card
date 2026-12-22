@@ -5,6 +5,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { Mesh, PlaneGeometry, ShaderMaterial, Vector2, type BufferAttribute, type Object3D } from "three";
+import { AIR, air } from "./air";
 import { JUG, open, STANDS, tank } from "./ice";
 import { pop } from "./pop";
 
@@ -28,15 +29,20 @@ function makeSheet(world: Object3D) {
   if (!seeds.length) return null;
   const shape = new PlaneGeometry(WIDE, LONG).rotateX(-Math.PI / 2).translate(STANDS.x, 0.566, STANDS.z);
   const paint = new ShaderMaterial({
-    uniforms: { uSeeds: { value: seeds }, uBroken: open.broken, uFront: open.front },
+    uniforms: { uSeeds: { value: seeds }, uBroken: open.broken, uFront: open.front, uAir: air },
     vertexShader: /* glsl */ `
       varying vec2 vAt;
+      varying vec3 vWorld;
       void main() {
+        vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
         vAt = position.xz - vec2(${STANDS.x.toFixed(3)}, ${STANDS.z.toFixed(3)});
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       #define N ${seeds.length}
+      ${AIR}
+      uniform float uAir;
+      varying vec3 vWorld;
       uniform vec2 uSeeds[N];
       uniform float uBroken, uFront;
       varying vec2 vAt;
@@ -80,6 +86,13 @@ function makeSheet(world: Object3D) {
         ice *= 0.94 + 0.12 * hash(mine) * smoothstep(0.0, 0.2, reach);
         ice = mix(ice, vec3(0.93, 0.97, 1.0), crack * 0.85);
         ice = mix(ice, vec3(0.88, 0.94, 0.97), (1.0 - smoothstep(0.0, 0.012, hole)) * 0.8); // the broken lip
+        // The afternoon in it: the sky where it is smooth, and a broken path of sun.
+        vec3 eye = normalize(cameraPosition - vWorld);
+        vec3 n = normalize(vec3(0.10 * (noise(vAt * 26.0) - 0.5) + 0.05 * (noise(vAt * 90.0) - 0.5), 1.0, 0.10 * (noise(vAt * 26.0 + 9.0) - 0.5)));
+        vec3 back = reflect(-eye, n), sky = skyOf(back);
+        float mirror = 0.10 + 0.9 * pow(1.0 - max(0.0, dot(n, eye)), 4.0);
+        ice = mix(ice, sky * sky, 0.8 * uAir * mirror);
+        ice += uAir * vec3(1.0, 0.86, 0.62) * (0.9 * pow(max(0.0, dot(back, SUN)), 160.0) + 0.16 * pow(max(0.0, dot(back, SUN)), 10.0));
         gl_FragColor = vec4(ice, 0.95);
         #include <colorspace_fragment>
       }`,
