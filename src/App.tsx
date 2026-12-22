@@ -1,4 +1,4 @@
-import { ArrowLeft, Info, Music, RotateCcw, SkipForward, Volume2, VolumeOff, X } from "lucide-react";
+import { ArrowLeft, Gamepad2, Info, Music, RotateCcw, SkipForward, Volume2, VolumeOff, X } from "lucide-react";
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
@@ -376,12 +376,13 @@ function RideHint({ barn, onGone }: { barn: boolean; onGone: (byHand: boolean) =
   const hay = level === 0 ? "" : barn ? " Go knock the hay around, then look in the barn!" : " Go knock the hay around!";
   return (
     <div className="hint-ride">
+      <Gamepad2 aria-hidden="true" />
       <p>
         <span className="click">Arrow keys to ride, down to back up.{hay}</span>
         <span className="tap">Use the pad to ride, down to back up.{hay}</span>
       </p>
       <button aria-label="Hide this hint" onClick={() => onGone(true)}>
-        <span aria-hidden="true">×</span>
+        <X />
       </button>
     </div>
   );

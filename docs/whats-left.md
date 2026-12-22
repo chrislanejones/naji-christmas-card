@@ -32,14 +32,15 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | Barn sign and sound, 12-22-2026 | The framed Naji and "Horses > Reindeer" (fast devices), Jingle Bells behind a volume button, and quiet Explore sounds |
 | Two sound buttons, 12-22-2026 | Music everywhere, and hoof and hay sounds in Explore. The music ending leaves the sounds on |
 | Naji's ball, 12-22-2026 | A red, cream and green ball by the barn that he can bump around. Fast devices only, fetched when Explore is pressed |
-| Tank, barn, rail and buttons, 12-22-2026 | A hard hit knocks the water tank over, he hops the low rail by himself, and he gallops faster (fast devices). Walls stop his whole body and he no longer gets stuck at the barn door. Slow devices stay out of the barn. One row of buttons with icons, squares on phones, and About in place of Meet Naji and How this was made |
+| Square buttons and fewer triangles, 12-22-2026 | Every button is a square with its icon on top, the riding note has a round x, and trees, bushes, barn and Naji's shadow use about 25,000 fewer triangles in Explore (160,000 to 135,000). farm.glb is 498 KB, was 563 |
+| Tank, barn, rail and buttons, 12-22-2026 | A hard hit knocks the water tank over, he hops the low rail by himself, and he gallops faster (fast devices). Walls stop his whole body and he no longer gets stuck at the barn door. Slow devices stay out of the barn. One row of buttons, and About in place of Meet Naji and How this was made |
 | 1990s TV, 12-22-2026 | A TV in the barn stuck on Donkeys & Horses, Naji's portrait moved into his stall. Fast devices only, fetched when Explore is pressed |
 
 ## Before and after
 
 | | Before | Now |
 |---|---|---|
-| Farm, Naji, words and shadow files | 1,836 KB | **1,376 KB** |
+| Farm, Naji, words and shadow files | 1,836 KB | **about 1,310 KB** |
 | Graphics memory for those pictures | about 48 MB | **about 17 MB** |
 | Triangles (Naji counted once) | about 206,000 | **about 157,000** |
 | Naji's shadow map on phones | 1024 | 512 |

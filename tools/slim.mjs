@@ -21,7 +21,7 @@ MeshoptSimplifier.useExperimentalFeatures = true;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder, "meshopt.encoder": MeshoptEncoder });
 
 /** How much of each part's triangles to keep. */
-const KEEP = { pine: 0.58, tree: 0.7, bush: 0.5, hay: 0.5, words: 0.4 };
+const KEEP = { pine: 0.4, tree: 0.46, bush: 0.35, barn: 0.7, hay: 0.5, words: 0.4 };
 /** When each part starts to pop up, 0 to 1 of the growth (src/pop.ts). The ground goes first. */
 const ORDER = { tree: [0.12, 0.5], barn: 0.3, bush: [0.45, 0.65], fence: [0.5, 0.75], trough: 0.7, hay: [0.6, 0.8] };
 /** Heights are packed into a byte: from POP_LOW, POP_SPAN meters up. Same numbers in src/pop.ts. */

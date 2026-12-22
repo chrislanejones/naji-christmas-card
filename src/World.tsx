@@ -639,7 +639,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   return (
     <>
       <group ref={land} visible={false}>
-        <Land file={urls.farm} doors={scene.doors} explore={explore} />
+        <Land file={urls.farm} doors={scene.doors} explore={explore} at={drive} />
       </group>
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>
@@ -687,7 +687,47 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
 }
 
 /** The farm, with Blender's light painted in: shown as is, no live lighting. */
-function Land({ file, doors, explore }: { file: string; doors: SceneData["doors"]; explore: boolean }) {
+/** Meters round Naji that can catch his shadow. */
+const SHADE = 6;
+
+/** The ground's points again, but only the triangles near him are drawn: that is all his shadow can land on. */
+function nearGround(ground: Mesh) {
+  const whole = ground.geometry;
+  const all = whole.getIndex()!;
+  const near = new BufferGeometry();
+  for (const [name, a] of Object.entries(whole.attributes)) near.setAttribute(name, a);
+  const index = new BufferAttribute(new Uint32Array(all.count), 1);
+  near.setIndex(index);
+  near.boundingSphere = whole.boundingSphere;
+  ground.updateWorldMatrix(true, false);
+  const middles = new Float32Array((all.count / 3) * 2);
+  const point = new Vector3();
+  const points = whole.getAttribute("position");
+  for (let i = 0; i < all.count; i++) {
+    point.fromBufferAttribute(points, all.getX(i)).applyMatrix4(ground.matrixWorld);
+    middles[Math.floor(i / 3) * 2] += point.x / 3;
+    middles[Math.floor(i / 3) * 2 + 1] += point.z / 3;
+  }
+  const last = { x: Infinity, z: Infinity };
+  return {
+    near,
+    /** Picks the triangles again once he has moved a meter. */
+    follow({ x, z }: Vector3) {
+      if (Math.hypot(x - last.x, z - last.z) < 1) return;
+      Object.assign(last, { x, z });
+      let n = 0;
+      for (let t = 0; t < middles.length / 2; t++) {
+        if (Math.abs(middles[t * 2] - x) > SHADE || Math.abs(middles[t * 2 + 1] - z) > SHADE) continue;
+        for (let k = 0; k < 3; k++) index.array[n++] = all.getX(t * 3 + k);
+      }
+      near.setDrawRange(0, n);
+      index.needsUpdate = true;
+    },
+  };
+}
+
+function Land({ file, doors, explore, at }: { file: string; doors: SceneData["doors"]; explore: boolean; at: { current: Drive } }) {
+  const shade = useRef<ReturnType<typeof nearGround> | null>(null);
   const { scene } = useGLTF(file);
   const catcher = useMemo(() => popUp(new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, clippingPlanes: EDGES }), "ground"), []);
   // The barn doors slide along the front wall like automatic doors: nearly shut at first, open
@@ -702,6 +742,7 @@ function Land({ file, doors, explore }: { file: string; doors: SceneData["doors"
   }, [scene, doors]);
   const shut = useRef(0);
   useFrame((_, delta) => {
+    shade.current?.follow(at.current.at);
     // Up high his long shadow would run across the words as he passes: keep only a trace of it.
     catcher.opacity = explore ? 0.3 : 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.over - TIME.rise));
     // Slow devices can't go in, so there they slide shut again for riding.
@@ -713,6 +754,7 @@ function Land({ file, doors, explore }: { file: string; doors: SceneData["doors"
     let ground: Mesh | undefined;
     scene.traverse((part) => {
       const mesh = part as Mesh;
+      if (mesh.userData.near) shade.current = mesh.userData.near as ReturnType<typeof nearGround>;
       if (!mesh.isMesh || mesh.userData.painted) return;
       const old = mesh.material as MeshBasicMaterial;
       const kind = /ground/i.test(mesh.name) ? "ground" : /snow_?field/i.test(mesh.name) ? "field" : /hay/i.test(mesh.name) ? "hay" : /\bice\b|_ice/i.test(mesh.name) ? "ice" : /door/i.test(mesh.name) ? "barn" : "tagged";
@@ -740,11 +782,14 @@ function Land({ file, doors, explore }: { file: string; doors: SceneData["doors"
     // Naji's shadow lands on a see-through copy of the ground.
     if (ground && !ground.userData.catcher) {
       const copy = ground.clone();
+      shade.current = nearGround(ground);
+      copy.geometry = shade.current.near;
       copy.material = catcher;
       copy.receiveShadow = true;
       copy.renderOrder = 1;
       copy.userData = { painted: true, catcher: true };
       ground.userData.catcher = copy;
+      ground.userData.near = shade.current;
       ground.parent?.add(copy);
     }
   }, [scene, catcher]);

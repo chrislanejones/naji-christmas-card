@@ -111,7 +111,8 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
     scene.traverse((part) => {
       const mesh = part as Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.receiveShadow = true;
+      mesh.castShadow = mesh.name !== "eyes"; // they are inside his head
       mesh.frustumCulled = false;
       const look = mesh.material as MeshStandardMaterial;
       if (look.name === "coat") {

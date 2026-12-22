@@ -24,7 +24,7 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 | Naji | The real one, with his Santa hat and red blanket, lit live |
 | Farm | Baked in Blender, the U road, snow falling over the board (none over the table), cut off at the board's edges |
 | Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky and Naji" |
-| Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, About. One row from the top left with the sound buttons last, each with an icon. On phones they are squares, icon over word, along the bottom |
+| Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, About. All squares, icon over word, in one row at the top right with the sound buttons last. On upright phones Replay, Explore and About run along the bottom |
 | Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Down backs him up slowly. He bumps into trees, fences, the trough and the barn, hops the low rail, and knocks the hay over. Back to card or Escape |
 | About | How it was made, then About Naji at the end, with a link to each on top. The farm folds flat, then the board's right half (taped, not glued) turns over onto the left and shows the foil, the battery, the speaker and the chip board. The notes are on the page under it (below the card on upright phones) |
 | Text-message preview | `public/preview.jpg`, 1200 × 630 |
@@ -252,6 +252,8 @@ high again. Take it off before the card goes out.
   lines him up with the doorway going in or out, and turns him along a wall he runs into, so he doesn't get stuck.
 - **The tank going over** is in `src/ice.ts` (the fall), `src/pop.ts` (moves its points) and `src/Spill.tsx`
   (the puddle). Back to card stands it up again.
+- **Naji's shadow** lands on a see-through copy of the ground, because the ground's own light is baked in. Only the
+  triangles within 6 m of him are in the copy (`nearGround` in `src/World.tsx`), not the whole ground.
 - The horse head on Explore is ours (`src/Icons.tsx`): Lucide has no horse.
 - `slim.mjs` turns the tank's water the right way up. Blender exports it facing down.
 
