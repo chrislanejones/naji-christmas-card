@@ -33,13 +33,16 @@ export const barnUp = () => ease((pop.value - BARN - (strong ? 0.1 : 0)) / TAKES
 export const BALES = 13;
 export const baleMoves = Array.from({ length: BALES }, () => new Matrix4());
 
+/** 1 while a bale still has its cap of snow on (hay.ts). */
+export const baleSnow = Array.from({ length: BALES }, () => 1);
+
 export type Part = "ground" | "field" | "tagged" | "barn" | "hay" | "ice";
 
 /** Makes a material fold its shape flat by pop.value. */
 export function popUp<M extends Material>(material: M, part: Part) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPop = pop;
-    if (part === "hay") shader.uniforms.uBales = { value: baleMoves };
+    if (part === "hay") Object.assign(shader.uniforms, { uBales: { value: baleMoves }, uCaps: { value: baleSnow } });
     if (part === "ice") shader.uniforms.uSlosh = { value: slosh };
     const tips = strong && (part === "tagged" || part === "ice"); // the water tank can go over
     if (tips) Object.assign(shader.uniforms, { uTank: { value: tank.tank }, uJug: { value: tank.jug }, uSpilt: tank.spilt, uBroken: open.broken });
@@ -52,7 +55,7 @@ export function popUp<M extends Material>(material: M, part: Part) {
         ${tagged ? "attribute vec2 _pop;" : ""}
         ${part === "ice" ? "attribute vec2 _mid; uniform vec4 uSlosh;" : ""}
         ${tips ? "uniform mat4 uTank; uniform mat4 uJug; uniform float uSpilt; uniform float uBroken;" : ""}
-        ${part === "hay" ? `uniform mat4 uBales[${BALES}];` : ""}
+        ${part === "hay" ? `attribute float _cap; uniform mat4 uBales[${BALES}]; uniform float uCaps[${BALES}];` : ""}
         float popEase(float x) { return smoothstep(0.0, 1.0, x); }`,
       )
       .replace(
@@ -143,5 +146,6 @@ const SHAPE: Record<Part, string> = {
   hay: /* glsl */ `
     float bale = floor(_pop.y * 255.0 + 0.5);
     spot = (uBales[int(bale)] * vec4(spot, 1.0)).xyz;
-    ${stand(`${LOW.toFixed(1)} + _pop.x * ${SPAN.toFixed(1)}`, `(0.6 + 0.2 * bale / ${BALES.toFixed(1)})`, "vec2(-0.9, 0.2)")}`,
+    ${stand(`${LOW.toFixed(1)} + _pop.x * ${SPAN.toFixed(1)}`, `(0.6 + 0.2 * bale / ${BALES.toFixed(1)})`, "vec2(-0.9, 0.2)")}
+    if (_cap > 0.5 && uCaps[int(bale)] < 0.5) spot = vec3(0.0, -30.0, 0.0); // its snow is off: under the table with it`,
 };

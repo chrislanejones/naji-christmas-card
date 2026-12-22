@@ -85,7 +85,7 @@ cd tools && npm install && node slim.mjs ~/card-raw ../public && node clothes.mj
 
 | File | What | From Blender | Slim |
 |---|---|---|---|
-| `farm.glb` | The farm, with the light painted on | 827 KB | **378 KB** |
+| `farm.glb` | The farm, with the light painted on | 827 KB | **411 KB** |
 | `greeting.glb` | The felt words, and when the pen reaches each part | 1,106 KB | **76 KB** |
 | `card-shade.webp` | The words' shadow on the snow (`.png` from Blender) | 144 KB | 73 KB |
 | `scene.json` | His road and his run, and what he can bump into | 32 KB | 34 KB |
@@ -96,6 +96,14 @@ every tree, fence, bush and bale. See ADR-004.
 
 `tools/fence.mjs` (run by `slim.mjs`) makes the fence posts plain boxes, drops what is hidden inside them, and
 sets the gate's level boards back so they don't flicker: 2,900 triangles to under 1,000.
+
+`tools/yard.mjs` puts in the hen yard and the light hay bales, with their light from Blender. In the Naji folder run
+`card_hens.py`, `card_hay.py` and then `yard_bake.py` on `naji-card.blend`, then `node yard.mjs <that folder>/.review/web-card`.
+It works on the finished `public/farm.glb`. Not tried yet: `slim.mjs` on a farm baked after `card_hay.py`. It knows a
+bale by having over 300 triangles, and the new ones have about 170.
+
+His mane and tail are drawn in `src/strands.ts`: whole tips from afar, uneven roots, shine along the strands and a
+breeze, at no extra triangles. The 3D view is opaque (`alpha: false`), or the page shows through the hair as pale specks.
 
 `tools/clothes.mjs` dresses Naji: his blanket goes from 6,000 triangles to 1,800, it gets its straps (two
 crossed under his belly, one round each hind leg), and his hat gets a plump cuff and pompom. The quilting,
@@ -232,6 +240,7 @@ flying bits and new ice bumps stop.
 | Hay | He can knock bales about, and the third or fourth good knock breaks one into 6 flakes to kick around. Four go over in the show, and one bursts | Medium: he can knock them about, but they never break. Slow: solid |
 | Barn | Once Explore is pressed: a small framed Naji in his stall, the "Horses > Reindeer" sign, and a 1990s TV (below) | None of it, and nothing downloaded |
 | Water tank | Frozen over, cracked only by the jug (`src/IceSheet.tsx`). Each bump runs the cracks further and frees the pieces under them, and more vapor rises. A gallop (4 m/s) once it is cracked, or 8 bumps, knocks it right over, and the water spreads over the snow | Still |
+| Hens | Five, in their yard by the barn (`src/Hens.tsx`, `src/flock.ts`). They peck and stroll, run from him, and in Explore slip out of the open gate | None. The yard and the lit hen house are there for everyone |
 | Vapor | His breath, and off the open water (`src/Vapors.tsx`) | Medium: his breath. Slow: none |
 | Speed | After about a second and a half of straight galloping he goes up to 40% faster | One gallop |
 | The field's low rail | He takes the hop by himself when he is near it and heading for it, lined up between the posts | He goes over it only if he lines himself up |

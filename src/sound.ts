@@ -224,6 +224,14 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       tone(effects, at, 470, 0.07 * hard, 0.08, "triangle", 300);
       puff(effects, at, "bandpass", 800, 1.2, 0.08 * hard, 0.03);
     },
+    /** A startled hen: bk-bk-bkaw. */
+    cluck(at: number, hard: number) {
+      const own = some(0.9, 1.15);
+      [0, 0.09, 0.19].forEach((late, i) => {
+        tone(effects, at + late, (i === 2 ? 620 : 480) * own, 0.05 * hard, i === 2 ? 0.2 : 0.05, "sawtooth", (i === 2 ? 940 : 400) * own);
+        puff(effects, at + late, "bandpass", 1500 * own, 4, 0.05 * hard, 0.03);
+      });
+    },
     /** He found the treat: a quick run up, like an old game. */
     treat(at: number) {
       [67, 71, 74, 79, 83, 86].forEach((midi, i) => tone(effects, at + i * 0.07, pitch(midi), 0.13, i === 5 ? 0.5 : 0.12, "square"));
@@ -388,6 +396,7 @@ export const sound = {
   hay: (hard: number) => play("hay", (b, t) => b.hay(t, hard), 0.12),
   thud: (hard: number) => play("thud", (b, t) => b.thud(t, hard), 0.3),
   ball: (hard: number) => play("ball", (b, t) => b.ball(t, hard), 0.12),
+  cluck: (hard: number) => play("cluck", (b, t) => b.cluck(t, hard), 0.35),
   treat: () => play("treat", (b, t) => b.treat(t), 1),
   spill: (hard: number) => play("spill", (b, t) => b.spill(t, hard), 1),
   ice: (hard: number) => play("ice", (b, t) => b.ice(t, hard), 0.3),

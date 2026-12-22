@@ -403,7 +403,7 @@ function RideHint({ barn, onGone }: { barn: boolean; onGone: (byHand: boolean) =
     const timer = setTimeout(() => gone.current(false), 20_000);
     return () => clearTimeout(timer);
   }, []);
-  const hay = level === 0 ? "" : barn ? " Go knock the hay around, then look in the barn!" : " Go knock the hay around!";
+  const hay = level === 0 ? "" : barn ? " Knock the hay around, visit the hens, then look in the barn!" : " Go knock the hay around!";
   return (
     <div className="hint-ride">
       <Gamepad2 aria-hidden="true" />

@@ -15,6 +15,7 @@ import {
 
 import type { Nose } from "./Vapors";
 import { sewn } from "./cloth";
+import { brushed } from "./strands";
 import { level } from "./strong";
 
 /** Built in Blender: run ./make_web.sh in the Naji folder. The card hands in its own copy (a blob: URL). */
@@ -145,6 +146,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
         look.alphaToCoverage = true;
         look.depthWrite = true;
         look.roughness = 0.9;
+        brushed(look);
       }
       look.needsUpdate = true;
     });

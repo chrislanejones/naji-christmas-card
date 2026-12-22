@@ -6,7 +6,7 @@
 // No physics engine: a few numbers for each piece, and still pieces cost nothing.
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 import type { Farmland } from "./explore";
-import { baleMoves } from "./pop";
+import { baleMoves, baleSnow } from "./pop";
 import type { SceneData } from "./scene";
 
 const GRAVITY = 9.8;
@@ -34,7 +34,7 @@ type Flake = Body & { out: boolean; slot: number }; // slot: its place in the dr
 export type Hay = ReturnType<typeof makeHay>;
 const some = (a: number, b: number) => a + Math.random() * (b - a);
 
-export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3, vx: number, vz: number) => void) {
+export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3, vx: number, vz: number) => void, onShed?: (at: Vector3, vx: number, vz: number) => void) {
   const list = data.solid.bales;
   const body = (at: Vector3, turn: number, half: Vector3): Body => ({
     at,
@@ -130,6 +130,13 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
     if (flat && Math.hypot(b.speed.x, b.speed.z) < 0.05) b.moving = false;
   };
 
+  /** Its cap of snow comes off, the first time it is knocked. */
+  const shed = (b: Bale, i: number) => {
+    if (!baleSnow[i]) return;
+    baleSnow[i] = 0;
+    onShed?.(b.at, b.speed.x, b.speed.z);
+  };
+
   /** Breaks a bale: it vanishes and its flakes fan out from where it was, still going its way. */
   const split = (b: Bale, i: number) => {
     b.split = b.gone = true;
@@ -169,6 +176,7 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
         b.moving = b.gone = b.split = false;
         b.knocks = b.wait = 0;
         baleMoves[i].identity();
+        baleSnow[i] = 1;
       });
       for (const f of flakes) f.out = f.moving = false;
       mesh.visible = false;
@@ -183,6 +191,7 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
       b.axis.set(vz, 0, -vx).normalize();
       b.spin = 4;
       b.moving = b.gone = true;
+      shed(b, i);
     },
     /** Breaks one bale where it is, on devices where bales break (for the show). */
     burst(i: number) {
@@ -224,6 +233,7 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
       bales.forEach((b, i) => {
         if (b.split || !send(b, REACH, 0.8 + speed * 0.95, 0.8 + speed * 0.7)) return;
         hit = b.gone = true;
+        shed(b, i);
         if (speed < KNOCK || b.wait > 0) return;
         b.wait = BETWEEN;
         b.knocks++;
@@ -241,6 +251,7 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
           const k = b.under.find((u) => bales[u].gone)!;
           b.axis.set(bales[k].home.z - b.home.z, 0, b.home.x - bales[k].home.x).normalize();
           b.spin = 1.6;
+          shed(b, i);
         }
         if (!b.moving) return;
         tumble(b, dt, land);

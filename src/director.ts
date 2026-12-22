@@ -82,8 +82,9 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
   }
 
   function door(t: number, aspect: number, out: Shot) {
-    // In close at the barn: the doors slide open, then onto him as he comes out in his hat.
-    out.at.copy(b(-4.5, -4.7, 1.9)).lerp(b(-5.0, -3.9, 1.6), smooth((t - 2.6) / 2.4));
+    // In close at the barn, over the hen yard and high enough to see past its gate posts: the doors slide open,
+    // then onto him as he comes out in his hat.
+    out.at.copy(b(-4.5, -4.9, 2.9)).lerp(b(-5.0, -4.2, 2.9), smooth((t - 2.6) / 2.4));
     naji(t);
     out.look.copy(doorway).lerp(c.look.copy(n).add(UP_1), smooth((t - 4.0) / 1.0));
     out.fov = fovFor(34, 46, aspect);

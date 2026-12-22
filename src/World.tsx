@@ -32,11 +32,13 @@ import type { BallGame } from "./Ball";
 import type { TreatGame } from "./Treat";
 import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
+import { Hens } from "./Hens";
 import { IceSheet } from "./IceSheet";
 import { bumpIce, open, kickTank, standTank, stepIce, stepLoose, stepTank, stillIce, tank, tipTank } from "./ice";
 import { FlyingBits, makeBits } from "./Bits";
 import { Quiet } from "./Quiet";
 import { sound } from "./sound";
+import { breeze } from "./strands";
 import { extras, level, strong, timeFrame } from "./strong";
 import { Vapors, type Nose } from "./Vapors";
 import { look, ride } from "./ride";
@@ -66,12 +68,13 @@ const SUN = new Vector3(0.453, -0.665, -0.593).normalize();
 const SHADOW: [number, number] = window.matchMedia("(pointer: coarse)").matches ? [512, 512] : [1024, 1024];
 
 /**
- * The show's hay: he clips the top bale of the near stack, which flies at you and (fast devices) bursts, while the
- * far row goes over one after another. Each: which bale, seconds after he reaches the hay, how hard it is
+ * The show's hay: somebody dropped the near stack half in the road. He clips it: the bottom bale is shoved aside, the top one flies
+ * at you and (fast devices) bursts, while the far row goes over one after another. Each: which bale, seconds after he reaches the hay, how hard it is
  * thrown away from him and up.
  */
 const TOPPLE = [
   { bale: 12, late: 0, out: 2.6, up: 3.4 },
+  { bale: 11, late: 0, out: 1.3, up: 1.1 },
   { bale: 4, late: 0.08, out: 1.5, up: 2.4 },
   { bale: 6, late: 0.3, out: 1.5, up: 2.6 },
   { bale: 8, late: 0.52, out: 1.5, up: 2.4 },
@@ -136,6 +139,7 @@ export default function World({ calm, made = false, still = false, explore = fal
     <Canvas
       shadows="percentage"
       dpr={[1, 2]}
+      gl={{ alpha: false }} // or the page shows through the soft edges of his hair, as pale specks
       camera={{ fov: 30, near: 0.1, far: 400, position: [9.5, 60, -4] }}
       frameloop={!open ? "never" : still ? "demand" : "always"}
       onCreated={({ gl }) => {
@@ -211,8 +215,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
         if (!extras()) return;
         broke.current = [at.clone(), new Vector3(vx, 0, vz)];
         bits.burst("straw", at.x, at.y, at.z, 0.4, 0.4, 70, vx, vz);
-        bits.burst("snow", at.x, at.y + 0.3, at.z, 0.3, 0.3, 14, vx, vz);
-      }),
+      }, (at, vx, vz) => bits.burst("snow", at.x, at.y + 0.28, at.z, 0.42, 0.42, strong ? 34 : 16, vx * 0.7, vz * 0.7)),
     [scene, bits],
   );
   const lastT = useRef(0);
@@ -237,6 +240,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   // It keeps going past the greeting (the camera holds there) until he stands at the water trough.
   useFrame(({ gl: { domElement: canvas } }, delta) => {
     timeFrame(delta);
+    if (!calm) breeze.value += Math.min(delta, 0.05);
     if (show.state === "waiting" && unfold.u >= 1) show.state = "playing";
     // Riding keeps it going too, for the snow his hooves kick up.
     const running = show.state === "playing" || (show.state === "done" && (show.t < run.stops + 1 || explore));
@@ -367,7 +371,6 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       road.tangent(run.at(t).meters, ahead);
       const vx = (dx / far) * out + ahead.x * 1.5, vz = (dz / far) * out + ahead.z * 1.5;
       hay.knock(bale, vx, up, vz);
-      if (extras()) bits.burst("snow", at[0], at[1] + 0.3, at[2], 0.4, 0.4, 16, vx, vz);
     }
     if (passed(BURST.late)) {
       hay.burst(BURST.bale);
@@ -740,6 +743,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       <group ref={extra} visible={false}>
         {strong && <primitive object={hay.mesh} />}
         {strong && <IceSheet file={urls.farm} />}
+        {strong && <Hens land={getLand} drive={drive} calm={calm} free={explore} />}
         {barn &&
           [
             <BarnSign key="sign" scene={scene} />,
