@@ -44,6 +44,8 @@ export type Drive = {
   lean: number;
   strides: number;
   full: number;
+  /** How far the ground at a spot is above (or below) the straight slope he is set on. Null: leave his legs be. */
+  uneven?: ((x: number, z: number) => number) | null;
 };
 
 /** How he is going while you ride him: which way he faces, how hard he runs, how far he leans. */
@@ -51,7 +53,7 @@ export type Riding = { effort: number; facing: number; lean: number };
 
 /**
  * One step of riding him: turn toward the heading the short way round, slow for sharp turns like
- * a real horse, lean into the turn. `slope` is the hill ahead: he labors up it and goes down with care.
+ * a real horse, lean into the turn. `slope` is the hill ahead: up a steep one he goes a little slower.
  * Returns the strides he takes and the meters he covers.
  */
 export function steer(me: Riding, want: Heading, dt: number, slope = 0) {
@@ -62,7 +64,7 @@ export function steer(me: Riding, want: Heading, dt: number, slope = 0) {
     off = Math.atan2(Math.sin(goal - me.facing), Math.cos(goal - me.facing));
     me.facing += Math.sign(off) * Math.min(Math.abs(off), TURN * dt);
   }
-  const hill = Math.max(0.5, 1 - (slope > 0 ? 1.3 * slope : -1.0 * slope));
+  const hill = slope > 0 ? Math.max(0.85, 1 - 0.3 * slope) : 1;
   const effort = going ? Math.max(0.3, (1 - Math.abs(off) / 2.2) * hill) : 0;
   me.effort += Math.sign(effort - me.effort) * Math.min(Math.abs(effort - me.effort), dt * (going ? 1.1 : 0.8));
   me.lean += (-Math.sign(off) * Math.min(Math.abs(off), 0.14) * me.effort - me.lean) * Math.min(1, dt * 5);
@@ -103,6 +105,17 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
     });
     return found;
   }, [scene]);
+
+  // Each leg's joints between its top and its hoof, in the order of `hooves`.
+  const legs = useMemo(
+    () =>
+      hooves.map((hoof) => {
+        const joints: Object3D[] = [];
+        for (let part = hoof.parent; part && joints.length < 3; part = part.parent) joints.push(part);
+        return { joints, posed: joints.map(() => new Vector3()), moved: false, by: 0 };
+      }),
+    [hooves],
+  );
 
   const neck = useMemo(() => scene.getObjectByName("Neck"), [scene]);
   const posed = useRef<Quaternion>(null);
@@ -146,6 +159,10 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
     // His neck: undo what the hill did last frame, let the gallop pose it, then lower it to climb or
     // lift it to go down.
     if (neck && posed.current) neck.quaternion.copy(posed.current);
+    for (const leg of legs) {
+      if (leg.moved) leg.joints.forEach((joint, i) => joint.position.copy(leg.posed[i]));
+      leg.moved = false;
+    }
     mixer.update(0);
     if (neck) {
       (posed.current ??= new Quaternion()).copy(neck.quaternion);
@@ -166,8 +183,32 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
       const lowest = Math.min(...hooves.map((hoof) => hoof.getWorldPosition(spot).y - gx * (spot.x - d.at.x) - gz * (spot.z - d.at.z))) - d.at.y;
       lift.current.position.y = (HOOF_JOINT - lowest) * Math.min(1, (1 - d.full) * 4);
     }
+    if (d.uneven) reach(d.uneven);
     writeFeet();
   });
+
+  /**
+   * A hill is never one straight slope: over its top his far feet would hang in the air, and in a dip they
+   * would sink. So each leg gets a little longer or shorter, to the ground right under its own hoof.
+   */
+  function reach(uneven: (x: number, z: number) => number) {
+    place.current!.updateMatrixWorld(true);
+    legs.forEach((leg, i) => {
+      hooves[i].getWorldPosition(spot);
+      const by = uneven(spot.x, spot.z);
+      leg.by = Number.isNaN(by) ? 0 : Math.max(-0.3, Math.min(0.3, by));
+      leg.joints.forEach((joint, j) => {
+        leg.posed[j].copy(joint.position);
+        // A third of it at each joint. Straight up in the world, seen from the joint's own parent.
+        const up = matrix.copy(joint.parent!.matrixWorld).invert().elements;
+        const third = leg.by / leg.joints.length;
+        joint.position.x += up[4] * third;
+        joint.position.y += up[5] * third;
+        joint.position.z += up[6] * third;
+      });
+      leg.moved = true;
+    });
+  }
 
   function writeFeet() {
     if (!feet || !place.current) return;
@@ -208,6 +249,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
   );
 }
 
+const matrix = new Matrix4();
 const HOOF_JOINT = 0.055; // how high that joint sits when he stands
 const FIELD = 60;
 const clamp = (n: number) => Math.max(-FIELD, Math.min(FIELD, n));

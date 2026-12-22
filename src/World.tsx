@@ -313,7 +313,17 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     d.slope = s.slope;
     d.side = s.side;
     d.pitch = s.tip;
+    d.uneven = strong && ok ? uneven : null;
   }
+
+  const uneven = useCallback((x: number, z: number) => {
+    const d = drive.current;
+    const gx = d.slope * Math.sin(d.yaw) + d.side * Math.cos(d.yaw);
+    const gz = d.slope * Math.cos(d.yaw) - d.side * Math.sin(d.yaw);
+    const { air } = seated.current;
+    const off = (farmland.current?.height(x, z) ?? NaN) - (d.at.y - air) - gx * (x - d.at.x) - gz * (z - d.at.z);
+    return off * Math.min(1, Math.max(0, 1 - air / 0.15)); // in a hop his legs are his own
+  }, []);
 
   /** Fast devices: snow shakes off each tree as it springs up. */
   function shakeSnow() {
@@ -779,7 +789,7 @@ function nearGround(ground: Mesh) {
 function Land({ file, doors, explore, at }: { file: string; doors: SceneData["doors"]; explore: boolean; at: { current: Drive } }) {
   const shade = useRef<ReturnType<typeof nearGround> | null>(null);
   const { scene } = useGLTF(file);
-  const catcher = useMemo(() => popUp(new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, clippingPlanes: EDGES }), "ground"), []);
+  const catcher = useMemo(() => popUp(new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -16, clippingPlanes: EDGES }), "ground"), []);
   // The barn doors slide along the front wall like automatic doors: nearly shut at first, open
   // before he reaches the doorway, from the clock (so Replay shuts them and Skip opens them).
   const sliding = useMemo(() => {

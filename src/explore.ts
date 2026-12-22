@@ -9,6 +9,7 @@ import { level } from "./strong";
 const BARN_SIZE = [5.6, 6.6, 1.1];
 const BODY = 0.45; // about half his width, plus a little
 const EDGE = 1.2; // keep this far in from the edge of the farm's ground
+const TIGHT = 0.3; // and behind the barn
 const CELL = 0.25;
 
 /** Where he stands and which way he faces. */
@@ -111,7 +112,9 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     return Math.abs(u) < length / 2 + margin && Math.abs(v) < width / 2 + margin;
   };
   const onFarm = (x: number, z: number) => {
-    for (const [dx, dz] of [[0, 0], [EDGE, 0], [-EDGE, 0], [0, EDGE], [0, -EDGE]]) {
+    // The barn's back corner comes close to the edge: there he may go nearer, to get round behind it.
+    const edge = x < bx && inBarn(x, z, 2) ? TIGHT : EDGE;
+    for (const [dx, dz] of [[0, 0], [edge, 0], [-edge, 0], [0, edge], [0, -edge]]) {
       if (Number.isNaN(height(x + dx, z + dz))) return false;
     }
     return true;
