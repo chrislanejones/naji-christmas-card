@@ -18,7 +18,7 @@ under things, which showed as a dark outline while the farm was flat.
   bale by its own matrix (`src/hay.ts`), so 13 loose bales cost one draw.
 - `scene.json` gains `solid`: circles, rails, bales and tree crowns on the ground plan.
 - "How this was made" (`peel` in `src/show.ts`) runs on wall time like the cover's swing, not on
-  the show's clock. The farm folds flat, a flat print of it takes over, and the board's right half
+  the show's clock. It all dissolves to white, the card comes back bare, and the board's right half
   turns over. This replaces turning the whole card over, except where there is no 3D.
 - Riding: down backs him up, and the camera swings round behind him as he goes.
 

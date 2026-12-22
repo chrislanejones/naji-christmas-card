@@ -5,29 +5,18 @@
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from "three";
+import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from "three";
 import { closedView, coverAngle, EDGE, growView, INNER, PAGE, SPREAD, UNFOLD, unfold, Y, type View } from "./card";
 import { CIRCUIT, circuitUrl } from "./circuit";
 import { level } from "./strong";
 import { smoother } from "./scene";
-import { FLAT, peel, show } from "./show";
+import { peel, show, TURN, WHITE } from "./show";
 
 const PINE = "#1f4a38";
 const PINE_SIDE = "#173a2c";
 const CREAM = "#ece7da";
 const SNOW = "#eef2f6";
 const BOARD_SIDE = "#d9d4c6";
-
-/**
- * The farm lying flat, for "How this was made": its ground picture and the snow round it, printed on
- * the board. The farm (World) hands over the picture and the snow's color, and is hidden meanwhile.
- */
-export const print = {
-  ground: new MeshBasicMaterial({ toneMapped: false }),
-  snow: new MeshBasicMaterial({ toneMapped: false, color: SNOW }),
-};
-/** The ground picture's place on the board: x from -17 to 17, z from -13.6 to 5.6. */
-const GROUND = { x: 17, z0: -13.6, z1: 5.6 };
 
 type Props = {
   /** "How this was made" is open: draw the card's insides. */
@@ -58,11 +47,9 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
   const views = useMemo(() => ({ shut: view(), open: view() }), []);
   const shown = useRef(false);
   const flap = useRef<Group>(null);
-  const flat = useRef<Group>(null);
   const under = useRef<Mesh>(null);
   const tapes = useRef<Group>(null);
   const insides = useInsides(made);
-  const halves = useMemo(() => [printHalf(-1), printHalf(1)], []);
   const front = useCoverPicture(name, from);
 
   const outerBox = useMemo(() => new BoxGeometry(PAGE.w, Y.outerT, PAGE.h), []);
@@ -84,10 +71,10 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
 
     // The board's right half: taped down, or turned over onto the left.
     // Unseen, its picture never reaches the graphics chip.
-    if (under.current) under.current.visible = peel.u > 0;
-    if (flap.current && flat.current && tapes.current) {
-      flap.current.rotation.z = Math.PI * smoother((peel.u - FLAT) / (0.94 - FLAT));
-      flat.current.visible = halves[1].visible = halves[1].snow.visible = tapes.current.visible = peel.u >= FLAT;
+    if (under.current) under.current.visible = peel.u >= WHITE;
+    if (flap.current && tapes.current) {
+      flap.current.rotation.z = Math.PI * smoother((peel.u - TURN.from) / (TURN.to - TURN.from));
+      tapes.current.visible = peel.u >= WHITE;
     }
 
     // The camera, until the show's clock takes over: straight down on the shut card, then back
@@ -139,8 +126,6 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
       <group ref={flap} position={[SPREAD.x, Y.inner, 0]}>
         <group position={[-SPREAD.x, -Y.inner, 0]}>
           <mesh geometry={innerBox} material={innerMats} position={[right - 0.75, innerY, (INNER.z0 + INNER.z1) / 2]} />
-          <primitive object={halves[1]} />
-          <primitive object={halves[1].snow} />
           {/* Its underside: the foil, the battery and the chip board. */}
           <mesh ref={under} visible={false} rotation-x={Math.PI / 2} position={[right - 0.75, Y.inner - Y.innerT - 0.02, (INNER.z0 + INNER.z1) / 2]}>
             <planeGeometry args={[PAGE.w - 1.5, INNER.z1 - INNER.z0]} />
@@ -156,11 +141,6 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
             <meshBasicMaterial color="#dccb95" transparent opacity={0.75} toneMapped={false} />
           </mesh>
         ))}
-      </group>
-      {/* The farm folded flat, on the left half. */}
-      <group ref={flat} visible={false}>
-        <primitive object={halves[0]} />
-        <primitive object={halves[0].snow} />
       </group>
       {/* The fold line, where the margins show it. */}
       <mesh rotation-x={-Math.PI / 2} position={[SPREAD.x, Y.outer + 0.03, SPREAD.z]}>
@@ -217,21 +197,6 @@ function Page({ x, outerY, innerY, outerBox, innerBox, outerMats, innerMats, sid
       {innerBox && <mesh geometry={innerBox} material={innerMats} position={[x - (side * 1.5) / 2, innerY, (INNER.z0 + INNER.z1) / 2]} />}
     </group>
   );
-}
-
-/** Half of the flat farm, left (-1) or right (1), a hair above the board, with the snow under it. */
-function printHalf(side: 1 | -1) {
-  const quad = (x: number, z0: number, z1: number, y: number) => {
-    const [a, b] = side < 0 ? [-x, 0] : [0, x];
-    const g = new BufferGeometry();
-    g.setAttribute("position", new BufferAttribute(new Float32Array([a, y, z0, b, y, z0, a, y, z1, b, y, z1]), 3));
-    const [u0, u1] = side < 0 ? [0, 0.5] : [0.5, 1];
-    g.setAttribute("uv", new BufferAttribute(new Float32Array([u0, 0, u1, 0, u0, 1, u1, 1]), 2));
-    g.setIndex([0, 2, 1, 1, 2, 3]);
-    return g;
-  };
-  const ground = new Mesh(quad(GROUND.x, GROUND.z0, GROUND.z1, Y.inner + 0.04), print.ground);
-  return Object.assign(ground, { snow: new Mesh(quad(INNER.x1, INNER.z0, INNER.z1, Y.inner + 0.012), print.snow) });
 }
 
 /** The card's insides as a picture, drawn the first time About opens. Slow devices get a blank side. */

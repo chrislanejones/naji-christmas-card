@@ -38,6 +38,7 @@ button {
   position: fixed;
   inset: 0;
   visibility: hidden;
+  background: #eef2f6; /* About fades the 3D view out to this, and back in (World.tsx) */
 }
 
 .scene[data-shown="true"] {

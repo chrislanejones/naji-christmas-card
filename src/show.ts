@@ -55,11 +55,15 @@ export const show: Show = { t: 0, state: "closed", manual: false };
 export const unfold = { u: 0, hold: 0 };
 
 /**
- * "How this was made": the farm folds flat, then the board's right half (taped, not glued) turns
- * over onto the left and shows the card's insides. u goes 0 to 1 while `on`, and back when not.
+ * About: it all dissolves to white, the card comes back with its board bare, and the board's right
+ * half (taped, not glued) turns over onto the left and shows the card's insides. u goes 0 to 1 while `on`, and back when not.
  */
 export const peel = { on: false, u: 0 };
 /** Seconds to open it, and to put it back. */
-export const PEEL = { open: 3.4, shut: 2.4 };
-/** The farm is flat by here, and then the board starts to turn. Fractions of u. */
-export const FLAT = 0.34;
+export const PEEL = { open: 1.9, shut: 1.5 };
+/** All white here: the farm and the bare board change places, unseen. Fractions of u. */
+export const WHITE = 0.24;
+/** The white has cleared by here, and the board turns. */
+export const TURN = { from: 0.44, to: 0.98 };
+/** How much of the view still shows through the white: 1 all of it, 0 none. */
+export const clear = (u: number) => Math.min(1, Math.max(0, Math.abs(u - WHITE) / 0.2 - 0.12) / 0.88);
