@@ -293,6 +293,8 @@ Not checked yet:
 | `chrislanejones.com/christmas/` | Also works, the build uses relative paths |
 
 - `pnpm build` makes the `dist` folder to upload. Nothing is online yet.
+- `vercel.json` has Vercel build only `main`: branches starting `claude/` are skipped, because the free
+  plan allows a limited number of deployments a day, shared by every project.
 - The text-message preview needs the card's full address. Vercel fills it in by itself. Anywhere
   else, build with `CARD_URL=https://christmas.chrislanejones.com/ pnpm build`.
 - The preview says the same thing for everyone unless a server fills in the name.
