@@ -1,5 +1,5 @@
 // The little trailer by the hay: a 7 foot plank bed on one axle, open at the sides, its ramp down and two bales left on it.
-// It has a hitch and no truck. Naji can walk up the ramp (explore.ts knows how high it is), and nothing on it moves.
+// It has a hitch and no truck. Naji can walk up the ramp (explore.ts knows how high it is) and knock the bales off (hay.ts). The trailer itself never moves.
 // The planks, the tread plate and the tires are pictures drawn here as it loads, so they cost few triangles and no download.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
@@ -7,7 +7,8 @@ import {
   BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Mesh, MeshStandardMaterial, RepeatWrapping,
   SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, type Vector3,
 } from "three";
-import { barnUp, pop } from "./pop";
+import { HALF, LOAD, leaning } from "./load";
+import { BALES, baleMoves, baleSnow, barnUp, pop } from "./pop";
 import type { TrailerSpot } from "./scene";
 import { V, joined, maker, painted, pipe, rod, rough } from "./shapes";
 import { level, strong } from "./strong";
@@ -265,7 +266,41 @@ function wheels() {
   return { faces: joined(faces), treads: joined(treads) };
 }
 
-/** Everything of one plain color: the frame, the hitch, the lights, the two bales and the snow. */
+/** Snow lying on something flat: thicker in the middle, its edge uneven. */
+const snow = (m: ReturnType<typeof maker>, x0: number, x1: number, z0: number, z1: number, y: number, high: number, own: number) => {
+  const edge = [[x0, z0], [(x0 + x1) / 2, z0], [x1, z0], [x1, (z0 + z1) / 2], [x1, z1], [(x0 + x1) / 2, z1], [x0, z1], [x0, (z0 + z1) / 2]];
+  const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, shift = (i: number, k: number) => (rough(own + i * 3 + k) - 0.5) * 0.03;
+  const low = edge.map(([x, z], i) => V(x + shift(i, 0), y - 0.004, z + shift(i, 1)));
+  const lift = (by: number, share: number) => low.map((p, i) => V(mx + (p.x - mx) * by, y + high * share * (0.75 + 0.4 * rough(own + i)), mz + (p.z - mz) * (1 - (1 - by) * 0.6)));
+  const rows = [low, lift(0.985, 0.45), lift(0.86, 0.88)], mid = V(mx, y + high * 1.05, mz);
+  for (let i = 0; i < 8; i++) {
+    const k = (i + 1) % 8;
+    for (const r of [0, 1]) m.quad([rows[r][i], rows[r + 1][i], rows[r + 1][k], rows[r][k]], SNOW, 0.97);
+    m.quad([rows[2][i], mid, mid, rows[2][k]], SNOW);
+  }
+};
+
+/** One of the bales on it, tied with twine, and its snow. */
+function bale(b: number, { deck }: TrailerSpot) {
+  const m = maker(), cap = maker();
+  const { x, z, turn } = LOAD[b], [hw, h, hl] = [HALF.x, HALF.y * 2, HALF.z], c = Math.cos(turn), n = Math.sin(turn), cut = 0.035;
+  const at = (u: number, y: number, v: number) => V(x + u * c + v * n, deck + y, z - u * n + v * c);
+  // Along it in steps, so the twine can pull it in.
+  const rows = [-1, -0.5, -0.45, -0.4, 0.4, 0.45, 0.5, 1];
+  const round = (t: number) => {
+    const tight = Math.abs(Math.abs(t) - 0.45) < 0.01 ? 0.018 : 0, w = hw - tight, y0 = tight / 2, y1 = h - tight;
+    return [[-w, y0 + cut], [-w + cut, y0], [w - cut, y0], [w, y0 + cut], [w, y1 - cut], [w - cut, y1], [-w + cut, y1], [-w, y1 - cut]].map(([u, y]) => at(u, y, t * hl));
+  };
+  rows.slice(1).forEach((t, i) => {
+    const [p, q] = [round(rows[i]), round(t)], tied = Math.abs(Math.abs((t + rows[i]) / 2) - 0.45) < 0.04;
+    for (let k = 0; k < 8; k++) m.quad([p[k], q[k], q[(k + 1) % 8], p[(k + 1) % 8]], tied ? STRAP : STRAW, tied ? 1 : 0.88 + 0.2 * rough(b * 40 + i * 9 + k));
+  });
+  for (const t of [-1, 1]) { const p = round(t); m.quad([p[7], p[0], p[3], p[4]], STRAW, 0.94); m.quad([p[0], p[1], p[2], p[3]], STRAW, 0.9); m.quad([p[4], p[5], p[6], p[7]], STRAW); }
+  snow(cap, x - hw + 0.005, x + hw - 0.005, z - hl + 0.01, z + hl - 0.01, deck + h, 0.075, b * 31);
+  return [m.done(), cap.done()];
+}
+
+/** Everything of one plain color: the frame, the hitch, the lights and the snow. */
 function frame({ long, wide, deck, ramp }: TrailerSpot) {
   const m = maker(), parts: BufferGeometry[] = [], L = long / 2, W = wide / 2;
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, paint: string, top = 1) => {
@@ -276,19 +311,6 @@ function frame({ long, wide, deck, ramp }: TrailerSpot) {
     m.quad([p(1, 0, 0), p(0, 0, 0), p(0, 1, 0), p(1, 1, 0)], paint);
     m.quad([p(1, 0, 1), p(1, 0, 0), p(1, 1, 0), p(1, 1, 1)], paint);
     m.quad([p(0, 0, 0), p(0, 0, 1), p(0, 1, 1), p(0, 1, 0)], paint);
-  };
-  /** Snow lying on something flat: thicker in the middle, its edge uneven. */
-  const snow = (x0: number, x1: number, z0: number, z1: number, y: number, high: number, own: number) => {
-    const edge = [[x0, z0], [(x0 + x1) / 2, z0], [x1, z0], [x1, (z0 + z1) / 2], [x1, z1], [(x0 + x1) / 2, z1], [x0, z1], [x0, (z0 + z1) / 2]];
-    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, shift = (i: number, k: number) => (rough(own + i * 3 + k) - 0.5) * 0.03;
-    const low = edge.map(([x, z], i) => V(x + shift(i, 0), y - 0.004, z + shift(i, 1)));
-    const lift = (by: number, share: number) => low.map((p, i) => V(mx + (p.x - mx) * by, y + high * share * (0.75 + 0.4 * rough(own + i)), mz + (p.z - mz) * (1 - (1 - by) * 0.6)));
-    const rows = [low, lift(0.985, 0.45), lift(0.86, 0.88)], mid = V(mx, y + high * 1.05, mz);
-    for (let i = 0; i < 8; i++) {
-      const k = (i + 1) % 8;
-      for (const r of [0, 1]) m.quad([rows[r][i], rows[r + 1][i], rows[r + 1][k], rows[r][k]], SNOW, 0.97);
-      m.quad([rows[2][i], mid, mid, rows[2][k]], SNOW);
-    }
   };
   // The frame round the boards.
   for (const s of [-1, 1]) {
@@ -350,31 +372,14 @@ function frame({ long, wide, deck, ramp }: TrailerSpot) {
       parts.push(painted(link.rotateX(Math.atan2(way.z, -way.y) * -1).translate((p.x + q.x) / 2, (p.y + q.y) / 2, (p.z + q.z) / 2), SILVER));
     }
   }
-  // Two bales side by side up front, a little crooked, tied with twine, their snow still on.
-  [[-0.335, 0.03], [0.34, -0.05]].forEach(([x, turn], b) => {
-    const [hw, h, hl] = [0.31, 0.56, 0.575], z = -0.43, c = Math.cos(turn), n = Math.sin(turn), cut = 0.035;
-    const at = (u: number, y: number, v: number) => V(x + u * c + v * n, deck + y, z - u * n + v * c);
-    // Along it in steps, so the twine can pull it in.
-    const rows = [-1, -0.5, -0.45, -0.4, 0.4, 0.45, 0.5, 1];
-    const round = (t: number) => {
-      const tight = Math.abs(Math.abs(t) - 0.45) < 0.01 ? 0.018 : 0, w = hw - tight, y0 = tight / 2, y1 = h - tight;
-      return [[-w, y0 + cut], [-w + cut, y0], [w - cut, y0], [w, y0 + cut], [w, y1 - cut], [w - cut, y1], [-w + cut, y1], [-w, y1 - cut]].map(([u, y]) => at(u, y, t * hl));
-    };
-    rows.slice(1).forEach((t, i) => {
-      const [p, q] = [round(rows[i]), round(t)], tied = Math.abs(Math.abs((t + rows[i]) / 2) - 0.45) < 0.04;
-      for (let k = 0; k < 8; k++) m.quad([p[k], q[k], q[(k + 1) % 8], p[(k + 1) % 8]], tied ? STRAP : STRAW, tied ? 1 : 0.88 + 0.2 * rough(b * 40 + i * 9 + k));
-    });
-    for (const t of [-1, 1]) { const p = round(t); m.quad([p[7], p[0], p[3], p[4]], STRAW, 0.94); m.quad([p[0], p[1], p[2], p[3]], STRAW, 0.9); m.quad([p[4], p[5], p[6], p[7]], STRAW); }
-    snow(x - hw + 0.005, x + hw - 0.005, z - hl + 0.01, z + hl - 0.01, deck + h, 0.075, b * 31);
-  });
   // A few straws dropped on the boards and down the ramp.
   for (let k = 0; k < (level === 0 ? 10 : 34); k++) {
     const z = 0.2 + 1.7 * rough(k + 400) ** 1.3, x = (rough(k + 500) - 0.5) * 1.2, a = rough(k + 600) * 3.1, r = 0.05 + 0.05 * rough(k + 700), y = z < L ? deck + 0.016 : deck + 0.016 - ((z - L) / ramp) * (deck - 0.012);
     const [dx, dz] = [Math.cos(a) * r, Math.sin(a) * r], fall = z < L ? 0 : -(dz / ramp) * deck;
     m.quad([V(x - dx, y - fall, z - dz), V(x + dx, y + fall, z + dz), V(x + dx + 0.007 * Math.sin(a), y + fall, z + dz - 0.007 * Math.cos(a)), V(x - dx + 0.007 * Math.sin(a), y - fall, z - dz - 0.007 * Math.cos(a))], "#d9b465", 0.85 + 0.3 * rough(k));
   }
-  for (const s of [-1, 1]) snow(Math.min(s * 0.78, s * 1.035), Math.max(s * 0.78, s * 1.035), -0.3, 0.3, 0.762, 0.045, 77 + s);
-  snow(-W + 0.03, W - 0.03, -L - 0.04, -L + 0.008, deck + 0.262, 0.024, 140);
+  for (const s of [-1, 1]) snow(m, Math.min(s * 0.78, s * 1.035), Math.max(s * 0.78, s * 1.035), -0.3, 0.3, 0.762, 0.045, 77 + s);
+  snow(m, -W + 0.03, W - 0.03, -L - 0.04, -L + 0.008, deck + 0.262, 0.024, 140);
   parts.push(m.done());
   return joined(parts);
 }
@@ -408,18 +413,39 @@ function makeTrailer(spot: TrailerSpot) {
     group.add(part);
   }
   group.position.fromArray(spot.at);
-  group.rotation.set(-Math.atan(spot.lean[0]), spot.turn, Math.atan(spot.lean[1]), "YXZ"); // it leans with the hill
+  group.rotation.copy(leaning(spot));
+  // The bales are on their own, for when he sends them flying: where each has got to, on top of where it was loaded.
+  const straw = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: DoubleSide });
+  const load = LOAD.map((_, b) => bale(b, spot).map((shape) => {
+    const mesh = new Mesh(shape, straw);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.frustumCulled = false;
+    return mesh;
+  }));
   let shown = -1;
   return {
-    group,
+    all: [group, ...load.flat()],
     follow() {
       const up = Math.max(0, Math.min(1, pop.value * 8 - 7)) * barnUp();
-      if (up === shown) return;
-      shown = up;
-      group.visible = up > 0;
-      group.scale.set(1, Math.max(0.001, up), 1); // it stands up out of the card
+      if (up !== shown) {
+        shown = up;
+        group.visible = up > 0;
+        group.scale.set(1, Math.max(0.001, up), 1); // it stands up out of the card
+        group.updateMatrix();
+      }
+      load.forEach(([hay, cap], b) => {
+        hay.visible = up > 0;
+        cap.visible = up > 0 && baleSnow[BALES + b] > 0;
+        for (const mesh of [hay, cap]) {
+          mesh.matrix.multiplyMatrices(baleMoves[BALES + b], group.matrix);
+          mesh.matrixWorldNeedsUpdate = true;
+        }
+      });
     },
     drop() {
+      for (const mesh of load.flat()) mesh.geometry.dispose();
+      straw.dispose();
       for (const part of parts) {
         part.geometry.dispose();
         part.material.dispose();
@@ -436,5 +462,5 @@ export function Trailer({ spot }: { spot: TrailerSpot }) {
   const trailer = useMemo(() => makeTrailer(spot), [spot]);
   useEffect(() => () => trailer.drop(), [trailer]);
   useFrame(() => trailer.follow());
-  return <primitive object={trailer.group} />;
+  return trailer.all.map((part) => <primitive key={part.id} object={part} />);
 }

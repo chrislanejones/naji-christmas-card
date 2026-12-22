@@ -1,18 +1,17 @@
 // The winter sky and the country round the farm: a late December afternoon in Virginia. The card lies on its green table
 // until the farm pops up. Then the afternoon comes in round it, and goes again as the camera climbs over the words.
 // The sky, the hills and the trees far off are one shader on what the farm leaves empty, so they cost no triangles. The
-// snow carries on past the card's edge as a ring of real ground, or you would look down on the table from Naji's back.
+// card lies in the snow, cream face and green edge and all, and that snow is a ring of real ground (makeMeadow).
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, Mesh, Raycaster, ShaderMaterial, Vector2, Vector3,
-  type Object3D, type PerspectiveCamera,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, Mesh, ShaderMaterial, Vector2, Vector3,
+  type PerspectiveCamera,
 } from "three";
 import { AIR, SEEN, air } from "./air";
-import { INNER, Y } from "./card";
+import { SPREAD, Y } from "./card";
 import type { Farmland } from "./explore";
 import { peel, show, TIME } from "./show";
-import { pop } from "./pop";
 import { level, strong } from "./strong";
 
 const smooth = (a: number, b: number, x: number) => {
@@ -106,34 +105,26 @@ function makeDome(table: string) {
   return { mesh, uniforms };
 }
 
-/** How much of the snow round the card there is: all of it down beside him, none from up high, where the card shows. */
+/** How much of the snow round the card there is: all of it down beside him, none from up high, where the sky paints it. */
 const near = { value: 0 };
 
-const SIDE = 14; // points along each side of the board
+const SIDE = 14; // points along each side of the card
 const RINGS = [-0.12, 2, 5, 10, 18, 45, 380]; // meters out from its edge
+const LIES = Y.outer - Y.outerT * 0.6; // it has sunk in a little, so its green side still shows
 
-/** The snow beyond the card, from the farm's own height at the edge down to level ground. */
-function makeMeadow(farm: Object3D) {
-  farm.updateMatrixWorld(true);
-  const grounds: Mesh[] = [];
-  farm.traverse((part) => {
-    const mesh = part as Mesh;
-    if (mesh.isMesh && /ground|snow_?.?field/i.test(mesh.name) && !mesh.userData.catcher) grounds.push(mesh);
-  });
-  const ray = new Raycaster(), down = new Vector3(0, -1, 0), from = new Vector3();
-  const heightAt = (x: number, z: number) => ray.intersectObjects((ray.set(from.set(x, 30, z), down), grounds), false)[0]?.point.y ?? Y.inner;
-  const mid = { x: (INNER.x0 + INNER.x1) / 2, z: (INNER.z0 + INNER.z1) / 2 };
-  const corners = [[INNER.x0, INNER.z0], [INNER.x0, INNER.z1], [INNER.x1, INNER.z1], [INNER.x1, INNER.z0]];
+/** The snow round the card. The card itself lies on it, with its cream face and its green edge all round the farm. */
+function makeMeadow() {
+  const [x0, x1, z0, z1] = [SPREAD.x - SPREAD.w / 2, SPREAD.x + SPREAD.w / 2, SPREAD.z - SPREAD.h / 2, SPREAD.z + SPREAD.h / 2];
+  const corners = [[x0, z0], [x0, z1], [x1, z1], [x1, z0]];
   const at: number[] = [], index: number[] = [], round = SIDE * 4;
   for (let i = 0; i < round; i++) {
     const [ax, az] = corners[Math.floor(i / SIDE)], [bx, bz] = corners[(Math.floor(i / SIDE) + 1) % 4], t = (i % SIDE) / SIDE;
     const x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-    const long = Math.hypot(x - mid.x, z - mid.z), wx = (x - mid.x) / long, wz = (z - mid.z) / long;
-    const edge = heightAt(x - wx * 0.15, z - wz * 0.15);
+    const long = Math.hypot(x - SPREAD.x, z - SPREAD.z), wx = (x - SPREAD.x) / long, wz = (z - SPREAD.z) / long;
     RINGS.forEach((out, k) => {
       const px = x + wx * out, pz = z + wz * out;
       const swell = 0.35 * Math.sin(px * 0.13 + 1) * Math.cos(pz * 0.11) * smooth(1, 14, out) * (1 - smooth(60, 300, out));
-      at.push(px, (k ? 0 : -0.015) + edge + (Y.inner + 0.05 - edge) * smooth(0, 20, out) + swell, pz);
+      at.push(px, LIES + swell, pz);
       if (!k) return;
       const a = i * RINGS.length + k, b = ((i + 1) % round) * RINGS.length + k;
       index.push(a - 1, a, b, a - 1, b, b - 1);
@@ -144,16 +135,14 @@ function makeMeadow(farm: Object3D) {
   g.setIndex(index);
   g.computeVertexNormals();
   const material = new ShaderMaterial({
-    uniforms: { uNear: near, uPop: pop },
-    transparent: true, // it comes in over the card's own margin
+    uniforms: { uNear: near },
+    transparent: true, // it comes in over the table
     side: DoubleSide,
     vertexShader: /* glsl */ `
-      uniform float uPop;
       varying vec3 vAt, vN;
       void main() {
         vN = normal;
         vAt = position;
-        vAt.y = ${Y.inner.toFixed(3)} + (vAt.y - ${Y.inner.toFixed(3)}) * smoothstep(0.0, 0.3, uPop);
         gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0);
       }`,
     fragmentShader: /* glsl */ `
@@ -171,6 +160,9 @@ function makeMeadow(farm: Object3D) {
         float drifts = drift(vAt.xz * vec2(0.22, 0.5)) * 0.6 + drift(vAt.xz * 1.3) * 0.4 * (1.0 - smoothstep(20.0, 60.0, far));
         c = mix(c, SHADED, 0.22 * smoothstep(0.45, 0.8, drifts));
         c = mix(c, mix(SNOWS, HORIZON, 0.35 * warm), smoothstep(15.0, 130.0, far));
+        // The card's own shade on it, longer on the side away from the sun.
+        vec2 past = abs(vAt.xz + SUN.xz * 0.35 - vec2(${SPREAD.x.toFixed(1)}, ${SPREAD.z.toFixed(1)})) - vec2(${(SPREAD.w / 2).toFixed(1)}, ${(SPREAD.h / 2).toFixed(1)});
+        c *= mix(vec3(0.62, 0.69, 0.79), vec3(1.0), smoothstep(-0.25, 0.4, length(max(past, 0.0)) + min(max(past.x, past.y), 0.0)));
         gl_FragColor = vec4(c, uNear);
       }`,
   });
@@ -238,10 +230,10 @@ type Look = {
   /** Where Naji is: he can stand in the sun's way too. */
   him: { current: { at: Vector3 } };
 };
-type Props = Look & { table: string; farm: Object3D };
+type Props = Look & { table: string };
 
-function makeSky(table: string, farm: Object3D) {
-  const dome = makeDome(table), meadow = makeMeadow(farm), flare = strong ? makeFlare() : null;
+function makeSky(table: string) {
+  const dome = makeDome(table), meadow = makeMeadow(), flare = strong ? makeFlare() : null;
   const all = flare ? [dome.mesh, meadow, flare.mesh] : [dome.mesh, meadow];
   const way = new Vector3();
   return {
@@ -258,7 +250,7 @@ function makeSky(table: string, farm: Object3D) {
       near.value = out ? air.value : Math.min(air.value, 1 - smooth(0.26, 0.42, steep));
       dome.mesh.visible = air.value > 0.002;
       meadow.visible = near.value > 0.002;
-      // Once it is all there it hides the card under it, and is drawn like any ground.
+      // Once it is all there it is drawn like any ground.
       meadow.material.depthWrite = near.value > 0.5;
       dome.uniforms.uTime.value += Math.min(0.1, delta);
       dome.uniforms.uBack.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
@@ -292,8 +284,8 @@ function makeSky(table: string, farm: Object3D) {
   };
 }
 
-export function Sky({ table, farm, ...look }: Props) {
-  const sky = useMemo(() => makeSky(table, farm), [table, farm]);
+export function Sky({ table, ...look }: Props) {
+  const sky = useMemo(() => makeSky(table), [table]);
   useEffect(() => () => sky.drop(), [sky]);
   // After the camera has been placed (World.tsx).
   useFrame(({ camera, size, invalidate }, delta) => {

@@ -404,7 +404,6 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     [world, scene],
   );
 
-  const farm = useGLTF(urls.farm).scene;
   const getLand = useCallback(() => farmland.current, []);
   const onBoards = useCallback((x: number, z: number) => (farmland.current?.inBarn(x, z) || farmland.current?.onTrailer(x, z)) ?? false, []); // the barn's floor, or the trailer
   const underRoof = useCallback((x: number, z: number) => farmland.current?.inBarn(x, z) ?? false, []);
@@ -532,8 +531,14 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     // Left or right alone turns him tightly for as long as it is held. Neither minds a fence: it only pushes him off a little.
     let moved;
     const push = Math.hypot(ride.x, ride.z), low = ride.z > 0.3 * push;
+    // In the barn the view can't always swing round behind him, for the walls. So there it is only ever: turn to where you
+    // point, the short way, and go. Or he would turn and turn on the spot, waiting for the view to come round.
+    const inside = land.inBarn(d.at.x, d.at.z), seen = Math.atan2(eye.x - d.at.x, eye.z - d.at.z);
+    const off = Math.atan2(ride.x, ride.z) + seen - me.facing, short = Math.atan2(Math.sin(off), Math.cos(off)); // from where he faces to where you point
     if (about.current && ride.z <= 0.1 * push) about.current = null;
-    if (!about.current && push > 0.3 && low && (ride.thumb || Math.abs(ride.x) > 0.5 * ride.z)) {
+    if (inside && !about.current && push > 0.3 && low && (ride.thumb || Math.abs(ride.x) > 0.5 * ride.z)) {
+      about.current = { way: Math.sign(short) || 1, goal: me.facing + short, done: Math.abs(short) < 0.5, stuck: 0 };
+    } else if (!about.current && push > 0.3 && low && (ride.thumb || Math.abs(ride.x) > 0.5 * ride.z)) {
       // Straight back: he turns to the side with more room.
       const open = ride.x === 0 ? land.roomy(d.at.x, d.at.z) : null;
       const way = -Math.sign(ride.x) || (open && open.x * Math.cos(me.facing) - open.z * Math.sin(me.facing) < 0 ? -1 : 1);
@@ -541,18 +546,18 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     }
     const left = about.current ? about.current.goal - me.facing : 0;
     if (about.current && left * about.current.way < 0.05) about.current.done = true;
-    const wheeling = about.current ? !about.current.done : push > 0.3 && !low && Math.abs(ride.x) > (tight.current ? 0.65 : 0.85) * push; // a thumb wavers: once turning, he keeps at it
+    const corner = inside && !about.current && push > 0.3 && !low && Math.abs(short) > (tight.current ? 0.35 : 0.9);
+    const wheeling = about.current ? !about.current.done : inside ? corner : push > 0.3 && !low && Math.abs(ride.x) > (tight.current ? 0.65 : 0.85) * push; // a thumb wavers: once turning, he keeps at it
     tight.current = wheeling;
     if (wheeling) me.rate = 0;
     if (!wheeling) me.spin -= me.spin * Math.min(1, dt * 9);
     if (wheeling) {
       want.x = want.z = 0;
-      moved = about.current ? wheel(me, about.current.way * 4.4, dt, left) : wheel(me, -ride.x * 2.9, dt);
+      moved = about.current ? wheel(me, about.current.way * 4.4, dt, left) : corner ? wheel(me, Math.sign(short) * 3.6, dt, short) : wheel(me, -ride.x * 2.9, dt);
     } else if (!about.current && ride.z > 0.2 && low) moved = backUp(me, ride.x, dt);
     else {
-      const turn = Math.atan2(eye.x - d.at.x, eye.z - d.at.z);
-      want.x = ride.x * Math.cos(turn) + ride.z * Math.sin(turn);
-      want.z = -ride.x * Math.sin(turn) + ride.z * Math.cos(turn);
+      want.x = ride.x * Math.cos(seen) + ride.z * Math.sin(seen);
+      want.z = -ride.x * Math.sin(seen) + ride.z * Math.cos(seen);
       if (about.current) {
         want.x = Math.sin(about.current.goal) * push;
         want.z = Math.cos(about.current.goal) * push;
@@ -904,7 +909,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
           ))}
         <FlyingBits bits={bits} height={() => farmland.current?.height} />
       </group>
-      <Sky table={TABLE} farm={farm} out={explore || visit} land={getLand} him={drive} />
+      <Sky table={TABLE} out={explore || visit} land={getLand} him={drive} />
       <Light at={drive} inside={underRoof} />
       <Snow calm={calm} />
       <OrbitControls
@@ -993,12 +998,16 @@ function Land({ file, doors, road, explore, near, at }: { file: string; doors: S
     return found;
   }, [scene, doors]);
   const shut = useRef(0);
-  useFrame((_, delta) => {
+  const door = useMemo(() => sliding.reduce((mid, d) => mid.addScaledVector(d.open, 0.5), new Vector3()), [sliding]);
+  useFrame(({ camera }, delta) => {
     shade.current?.follow(at.current.at);
     // Up high his long shadow would run across the words as he passes: keep only a trace of it.
     catcher.opacity = near ? 0.3 : 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.over - TIME.rise));
-    // Slow devices can't go in, so there they slide shut again for riding.
-    shut.current = Math.min(1, Math.max(0, shut.current + (explore && level === 0 ? delta : -delta) / 0.9));
+    // Riding, they are a supermarket's: open as he comes up to them, shut again when he has gone (never on the camera).
+    // Slow devices can't go in, so there they stay shut.
+    const reach = shut.current < 0.5 ? 5.6 : 4.8, eye = camera.position;
+    const comes = level > 0 && (Math.hypot(at.current.at.x - door.x, at.current.at.z - door.z) < reach || Math.hypot(eye.x - door.x, eye.z - door.z) < 2.5);
+    shut.current = Math.min(1, Math.max(0, shut.current + (explore && !comes ? Math.min(delta, 0.05) : -Math.min(delta, 0.05)) / 0.7));
     const open = smooth((show.t - TIME.doors) / (TIME.doorsOpen - TIME.doors)) * (1 - smooth(shut.current));
     for (const door of sliding) door.node.position.copy(door.open).addScaledVector(door.shut, 1 - open);
   });

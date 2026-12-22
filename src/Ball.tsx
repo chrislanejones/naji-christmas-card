@@ -13,7 +13,7 @@ import { sound } from "./sound";
 
 const R = 0.36; // meters: knee high to him
 /** Along the barn's aisle toward us, and across it toward the empty side: just off the corner. */
-const SPOT = { u: 3.55, v: 3.15 };
+const SPOT = { u: 3.55, v: 3.3 };
 const HIM = 0.42; // each half of him is a circle this big
 const GRAVITY = 9.8;
 const BOUNCE = 0.62;

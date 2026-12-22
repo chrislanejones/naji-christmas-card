@@ -7,7 +7,7 @@ import type { SceneData } from "./scene";
 import { level } from "./strong";
 
 /** The barn from naji_route.py: length along the aisle, width, the aisle's half-width (meters). */
-const BARN_SIZE = [5.6, 6.6, 1.1];
+const BARN_SIZE = [5.6, 6.905, 1.253]; // since tools/barn.mjs
 const BODY = 0.45; // about half his width, plus a little
 const EDGE = 1.2; // keep this far in from the edge of the farm's ground
 const TIGHT = 0.3; // and behind the barn
@@ -98,10 +98,13 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   // The trailer: how high he stands on its bed or its ramp, and null beside it.
   const bed = data.trailer;
   const bedSpot = (s: number, w: number) => (bed ? [bed.at[0] + s * Math.sin(bed.turn) + w * Math.cos(bed.turn), bed.at[2] + s * Math.cos(bed.turn) - w * Math.sin(bed.turn)] : [0, 0]);
+  const bedOwn = (x: number, z: number) => {
+    const dx = x - bed!.at[0], dz = z - bed!.at[2];
+    return [dx * Math.sin(bed!.turn) + dz * Math.cos(bed!.turn), dx * Math.cos(bed!.turn) - dz * Math.sin(bed!.turn)];
+  };
   const onTrailer = (x: number, z: number) => {
     if (!bed) return null;
-    const dx = x - bed.at[0], dz = z - bed.at[2];
-    const s = dx * Math.sin(bed.turn) + dz * Math.cos(bed.turn), w = dx * Math.cos(bed.turn) - dz * Math.sin(bed.turn);
+    const [s, w] = bedOwn(x, z);
     if (Math.abs(w) > bed.wide / 2 || s < -bed.long / 2 || s > bed.long / 2 + bed.ramp) return null;
     return bed.at[1] + bed.lean[0] * s + bed.lean[1] * w + 0.012 + bed.deck * Math.min(1, 1 - (s - bed.long / 2) / bed.ramp);
   };
@@ -159,13 +162,13 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   const [tx, , tz] = data.spots.trough as number[];
   const lines = [...data.solid.rails.map((r) => [...r, 0.05]), [tx, tz - 0.32, tx, tz + 0.32, 0.42]];
   if (bed) {
-    // Its two long sides, ramp and all, its front with the hitch, and the bales: he goes on from behind and comes off the same way.
+    // Its two long sides, ramp and all, and its front with the hitch: he goes on from behind and comes off the same way.
     const L = bed.long / 2, W = bed.wide / 2, line = (s1: number, w1: number, s2: number, w2: number, r: number) => lines.unshift([...bedSpot(s1, w1), ...bedSpot(s2, w2), r]);
     for (const w of [-1, 1]) {
       line(-L, w * W, L + bed.ramp - 0.2, w * W, 0.03);
       line(-0.42, w * (W + 0.17), 0.42, w * (W + 0.17), 0.13); // its wheels
     }
-    line(-0.55, -0.4, -0.55, 0.4, 0.7); // the bales
+    line(-L, -W, -L, W, 0.03); // the board across its front
     line(-L - 0.2, 0, -2.3, 0, 0.12);
     if (level === 0) line(L + bed.ramp - 0.2, -W, L + bed.ramp - 0.2, W, 0.03); // on slow devices it is only to look at
   }
@@ -312,6 +315,11 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
       const du = Math.sign(out) * 1.5, dv = -v;
       return Math.atan2(du * cos - dv * sin, -(du * sin + dv * cos));
     }
+    if (bed && onTrailer(at.x, at.z) !== null && bedOwn(at.x, at.z)[0] < bed.long / 2 + bed.ramp - 0.3) {
+      // On the trailer: straight up it or straight down it, whichever is nearer. It is too narrow to stand across.
+      const down = Math.cos(goal - bed.turn);
+      return (Math.abs(down) > 0.3 ? down : Math.cos(at.yaw - bed.turn)) > 0 ? bed.turn : bed.turn + Math.PI;
+    }
     if (!inBarn(at.x, at.z, 0.2) || wall.ago > 20) return alongFence(at, goal);
     const into = Math.sin(goal) * wall.x + Math.cos(goal) * wall.z;
     if (into >= -0.05) return goal;
@@ -350,6 +358,16 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
       him.yaw = to.yaw;
       if (onFarm(to.x, from.z)) him.x = to.x;
       else if (onFarm(from.x, to.z)) him.z = to.z;
+    }
+    if (bed && onTrailer(from.x, from.z) !== null) {
+      // Turning round on the trailer he is longer than it is wide: his chest or his hindquarters may swing out over the
+      // side, but he stays on the bed, and behind the board across its front.
+      const W = bed.wide / 2 - 0.34, [s, w] = bedOwn(him.x, him.z), most = Math.max(...WHOLE.slice(1, 3).map(([along]) => -along * Math.cos(him.yaw - bed.turn)));
+      const ns = Math.max(s, most + 0.37 - bed.long / 2), nw = ns < bed.long / 2 + bed.ramp - 0.3 ? Math.min(W, Math.max(-W, w)) : w;
+      if (ns !== s || nw !== w) {
+        [him.x, him.z] = bedSpot(ns, nw);
+        touched = true;
+      }
     }
     Object.assign(to, him);
     return touched;

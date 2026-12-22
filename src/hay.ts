@@ -6,6 +6,7 @@
 // No physics engine: a few numbers for each piece, and still pieces cost nothing.
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 import type { Farmland } from "./explore";
+import { loaded } from "./load";
 import { baleMoves, baleSnow } from "./pop";
 import type { SceneData } from "./scene";
 
@@ -55,8 +56,10 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
     knocks: 0,
     wait: 0,
   }));
-  const flakes: Flake[] = list.flatMap((b) =>
-    Array.from({ length: FLAKES }, () => ({ ...body(new Vector3(), b.turn, new Vector3(b.wide / 2, b.tall / 2, b.long / 2 / FLAKES)), out: false, slot: 0 })),
+  // The two on the trailer come after the farm's own.
+  for (const { at, ways, half } of data.trailer ? loaded(data.trailer) : []) bales.push({ ...body(at, 0, half), ways, home: at.clone(), under: [], gone: false, split: false, knocks: 0, wait: 0 });
+  const flakes: Flake[] = bales.flatMap((b) =>
+    Array.from({ length: FLAKES }, () => ({ ...body(new Vector3(), 0, b.half.clone().setZ(b.half.z / FLAKES)), ways: b.ways, out: false, slot: 0 })),
   );
   const mesh = new InstancedMesh(flakeShape(), new MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: DoubleSide }), flakes.length);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);

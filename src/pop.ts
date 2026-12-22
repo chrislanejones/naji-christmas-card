@@ -33,10 +33,12 @@ export const barnUp = () => ease((pop.value - BARN - (strong ? 0.1 : 0)) / TAKES
 
 /** Knocked-over hay: where each bale has got to (Explore). Standing where it was baked otherwise. */
 export const BALES = 13;
-export const baleMoves = Array.from({ length: BALES }, () => new Matrix4());
+/** And the ones on the trailer (load.ts), after those: they are not in farm.glb. */
+const LOADED = 2;
+export const baleMoves = Array.from({ length: BALES + LOADED }, () => new Matrix4());
 
 /** 1 while a bale still has its cap of snow on (hay.ts). */
-export const baleSnow = Array.from({ length: BALES }, () => 1);
+export const baleSnow = Array.from({ length: BALES + LOADED }, () => 1);
 
 export type Part = "ground" | "field" | "tagged" | "barn" | "hay" | "ice";
 

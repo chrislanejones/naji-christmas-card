@@ -13,8 +13,8 @@ const FILE = `${import.meta.env.BASE_URL}barn-sign.webp`;
  * hangs, its size, which way it faces, and which part of the picture it is.
  */
 const HUNG = [
-  { u: -2.63, v: -2.1, up: 1.75, wide: 0.72, tall: 0.72, rim: 0.06, turn: Math.PI / 2, from: 0, to: 576 / 1344 },
-  { u: -0.75, v: 3.14, up: 1.55, wide: 2, tall: 1.5, rim: 0.11, turn: 0, from: 576 / 1344, to: 1 },
+  { u: -2.63, v: -2.25, up: 1.75, wide: 0.72, tall: 0.72, rim: 0.06, turn: Math.PI / 2, from: 0, to: 576 / 1344 },
+  { u: -0.75, v: 3.29, up: 1.55, wide: 2, tall: 1.5, rim: 0.11, turn: 0, from: 576 / 1344, to: 1 },
 ];
 
 export default function BarnSign({ scene }: { scene: SceneData }) {

@@ -5,7 +5,7 @@ import { Quaternion, Vector3 } from "three";
 import type { Farmland } from "./explore";
 
 /** Where Chris put it, and which way its wheel points. */
-const HOME = { x: -14.33, z: 2.6, yaw: 1.32 };
+const HOME = { x: -13.6, z: 3.62, yaw: 1.18 };
 export const LUMPS = 40;
 const GRAVITY = 9.8;
 /** Half its length, and half its width, for bumping into it. */
