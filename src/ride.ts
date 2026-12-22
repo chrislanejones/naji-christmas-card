@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import type { Heading } from "./Naji";
 
 export const ride: Heading = { x: 0, z: 0 };
+/** The second pad, on touch screens: turns the view round him (x right) and up over him (z down is negative). */
+export const look: Heading = { x: 0, z: 0 };
 
 const KEYS: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0],
@@ -44,6 +46,7 @@ export function useRideKeys(on: boolean) {
     };
     const drop = () => {
       down.clear();
+      look.x = look.z = 0;
       update();
     };
     window.addEventListener("keydown", press);

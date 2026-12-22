@@ -32,12 +32,12 @@ import type { BallGame } from "./Ball";
 import type { TreatGame } from "./Treat";
 import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
-import { bumpIce, standTank, stepIce, stepTank, stillIce, tank, tipTank } from "./ice";
+import { bumpIce, kickTank, standTank, stepIce, stepLoose, stepTank, stillIce, tank, tipTank } from "./ice";
 import { FlyingBits, makeBits } from "./Bits";
 import { Quiet } from "./Quiet";
 import { sound } from "./sound";
 import { extras, level, strong, timeFrame } from "./strong";
-import { ride } from "./ride";
+import { look, ride } from "./ride";
 import { barnUp, pop, popUp } from "./pop";
 import { download, type Urls } from "./downloads";
 import { makeRoad, makeRun, smooth, smoother, type SceneData } from "./scene";
@@ -383,6 +383,12 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
 
   /** The tank going over: the boom, then the water and the ice as it lets go of them. */
   function spillTank(dt: number) {
+    const land = farmland.current;
+    if (land && tank.over) {
+      const knock = stepLoose(dt, land, hay);
+      if (knock > 0.8) sound.thud(Math.min(1, knock * 0.25));
+      land.moveTrough(tank.at, tank.yaw);
+    }
     if (!stepTank(dt)) return;
     onFound("Ice bucket challenge: won!");
     if (!extras()) return;
@@ -525,14 +531,21 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
         me.effort *= 0.45;
         sprint.current = 0;
         leaning.current = true; // the tank makes its own noise
-      } else if (touched === "trough" && !tank.over && extras() && bumpIce(vx, vz)) {
+      } else if (touched === "trough" && tank.over) {
+        const hit = kickTank(x + wayX * along, z + wayZ * along, vx, vz);
+        if (hit > 0) {
+          sound.thud(Math.min(1, 0.4 + hit * 0.15));
+          me.effort *= 0.88; // it is light now
+        }
+        if (hit > 0 || pace > 2) leaning.current = true;
+      } else if (touched === "trough" && extras() && bumpIce(vx, vz)) {
         sound.ice(Math.min(1, 0.4 + pace * 0.15));
         const [tx, , tz] = scene.spots.trough as number[];
         bits.burst("ice", tx, 0.56, tz, 0.25, 0.5, Math.round(14 + 14 * Math.hypot(vx, vz)), vx, vz);
       }
       x = probe.x - wayX * along;
       z = probe.z - wayZ * along;
-      bumped = true;
+      if (touched !== "trough" || !tank.over) bumped = true;
     }
     // One knock as he runs into something, not a rattle all along the fence.
     if (solid && !leaning.current && pace > 0.8) sound.thud(Math.min(1, pace * 0.22));
@@ -586,6 +599,15 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       cam.position.x += dx;
       cam.position.y += dy;
       cam.position.z += dz;
+    }
+    // The second thumb pad: round him, and up over his back or down beside him.
+    if (look.x !== 0 || look.z !== 0) {
+      draggedAt.current = performance.now() - 900; // once let go, it swings back behind him sooner than after a drag
+      const from = cam.position.sub(controls.target);
+      const far = from.length();
+      const round = Math.atan2(from.x, from.z) - look.x * 2.4 * dt;
+      const up = Math.min(1.25, Math.max(0.08, Math.asin(from.y / far) - look.z * 1.2 * dt));
+      from.set(Math.sin(round) * Math.cos(up), Math.sin(up), Math.cos(round) * Math.cos(up)).multiplyScalar(far).add(controls.target);
     }
     // Swing round behind him while he goes forward, unless you are looking around yourself.
     const effort = riding.current.effort;

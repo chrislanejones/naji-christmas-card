@@ -1,11 +1,14 @@
-// The thumb pad for riding on a touch screen: push the knob the way you want him to go.
-// It writes straight into `ride` (x right, z toward you), no React updates while you drag.
+// The thumb pads for a touch screen: the left one rides him, push the knob the way you want him to go. The
+// right one looks around. They write straight into `ride` or `look` (x right, z toward you), no React updates.
 import { useRef, type PointerEvent } from "react";
-import { ride } from "./ride";
+import { Eye } from "lucide-react";
+import { look, ride } from "./ride";
 
 const DEAD = 0.25; // a little slack in the middle, so a resting thumb doesn't move him
 
-export function Pad() {
+const send = (view: boolean, x: number, z: number) => void Object.assign(view ? look : ride, { x, z });
+
+export function Pad({ view = false }: { view?: boolean }) {
   const knob = useRef<HTMLSpanElement>(null);
   const thumb = useRef<number | null>(null); // the pointer that's steering
 
@@ -22,19 +25,21 @@ export function Pad() {
     }
     if (knob.current) knob.current.style.translate = `${x * r * 0.6}px ${z * r * 0.6}px`;
     const on = far > DEAD;
-    ride.x = on ? x / Math.max(far, 1e-6) : 0;
-    ride.z = on ? z / Math.max(far, 1e-6) : 0;
+    // Riding is all or nothing. Looking is slow near the middle and quick at the rim.
+    const push = !on ? 0 : view ? (Math.min(1, far) - DEAD) / (1 - DEAD) : 1;
+    const long = Math.max(Math.hypot(x, z), 1e-6);
+    send(view, (x / long) * push, (z / long) * push);
   };
   const end = (e: PointerEvent<HTMLDivElement>) => {
     if (thumb.current !== e.pointerId) return;
     thumb.current = null;
-    ride.x = ride.z = 0;
+    send(view, 0, 0);
     if (knob.current) knob.current.style.translate = "";
   };
 
   return (
     <div
-      className="pad"
+      className={view ? "pad pad-view" : "pad"}
       aria-hidden="true"
       onPointerDown={(e) => {
         if (thumb.current !== null) return;
@@ -51,7 +56,7 @@ export function Pad() {
       onPointerCancel={end}
       onLostPointerCapture={end}
     >
-      <span ref={knob} />
+      <span ref={knob}>{view && <Eye />}</span>
     </div>
   );
 }

@@ -38,7 +38,7 @@ function makePuddle(land: () => Farmland | null) {
     if (!puddle.visible || !here || drawn === tank.puddle) return;
     drawn = tank.puddle;
     const grown = 1 - (1 - drawn) ** 3;
-    const cx = tank.at.x + tank.side * 0.95, cz = tank.at.z;
+    const cx = tank.wet.x + tank.side * 0.95, cz = tank.wet.z;
     const put = (i: number, x: number, z: number) => at.set([x, (here.height(x, z) || 0) + 0.02, z], i * 3);
     put(0, cx, cz);
     for (let r = 0; r < rings; r++) {

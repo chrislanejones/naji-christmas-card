@@ -222,8 +222,8 @@ button {
   box-shadow: 0 2px 8px rgb(23 58 44 / 0.18);
 }
 
-/* Upright phones: every button by the thumb, in the bottom right corner, three to a row. Riding, the pad is on
-   their left. The show's links fill the bottom row, with Close and Music on top of them. */
+/* Upright phones: every button by the thumb, in the bottom right corner, three to a row. Riding, the pads are
+   under them. The show's links fill the bottom row, with Close and Music on top of them. */
 @media (orientation: portrait) and (max-width: 700px) {
   .bar {
     top: auto;
@@ -255,17 +255,6 @@ button {
   }
 
   .bar:has(.links:not([hidden])) ~ .triangle {
-    bottom: 180px;
-  }
-}
-
-/* The narrowest phones: beside the pad there is room for two. */
-@media (orientation: portrait) and (max-width: 385px) {
-  .bar:has(.back-to-card) {
-    width: 152px;
-  }
-
-  .bar:has(.back-to-card) ~ .triangle {
     bottom: 180px;
   }
 }
@@ -888,6 +877,13 @@ button {
   }
 }
 
+/* The test button keeps clear of the view pad. */
+@media not ((hover: hover) and (pointer: fine)) {
+  .bar:has(.back-to-card) ~ .triangle {
+    right: 154px;
+  }
+}
+
 /* Upright phones have nothing at the top now, so the hint goes there, and the pad keeps clear of the buttons. */
 @media (orientation: portrait) and (max-width: 700px) and (not ((hover: hover) and (pointer: fine))) {
   .hint-ride {
@@ -897,9 +893,34 @@ button {
     left: 16px;
     bottom: 16px;
   }
+  .pad-view {
+    left: auto;
+    right: 12px;
+  }
+  /* The squares go on top of the view pad. */
+  .bar:has(.back-to-card) {
+    bottom: 144px;
+  }
+  .bar:has(.back-to-card) ~ .triangle {
+    right: 12px;
+    bottom: 228px;
+  }
+}
+
+.pad-view {
+  left: auto;
+  right: 22px;
+}
+
+.pad svg {
+  width: 24px;
+  height: 24px;
+  color: var(--pine-deep);
 }
 
 .pad span {
+  display: grid;
+  place-items: center;
   width: 46px;
   aspect-ratio: 1;
   border-radius: 50%;

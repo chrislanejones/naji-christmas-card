@@ -253,23 +253,71 @@ type Band = ReturnType<typeof makeBand>;
 
 let ctx: AudioContext | undefined;
 let band: Band | undefined;
+let out: GainNode | undefined;
+const LOUD = [0.85, 0.6]; // each recording, so they sound about as loud
 let playing = false; // the music is on
 let hearing = false; // his hooves, the hay and the rest are on
 let next = 0; // when the next line starts
 let which = 0;
-let song = 0; // 0 the music box, 1 the rock version
+let song = 0; // 0 the card's, 1 Explore's
 let timer = 0;
 let hush = 0;
 let over: (() => void) | undefined; // told when the tune has played through
 
+// The songs are recordings made by tools/music.py: a soft Jingle Bells for the card, and Joy to the World as
+// rock 'n' roll for Explore. Each is fetched the first time it is wanted. If one won't come, the tune is made
+// here instead.
+const FILES = ["jingle-bells.mp3", "joy-to-the-world.mp3"];
+const records: (AudioBuffer | "coming" | "missing" | undefined)[] = [];
+let spin: { from: AudioBufferSourceNode; gain: GainNode } | undefined;
+
+async function fetchRecord(ctx: AudioContext, n: number) {
+  records[n] = "coming";
+  try {
+    const got = await fetch(`${import.meta.env.BASE_URL}${FILES[n]}`);
+    if (!got.ok) throw new Error(String(got.status));
+    records[n] = await ctx.decodeAudioData(await got.arrayBuffer());
+  } catch {
+    records[n] = "missing";
+  }
+  ahead();
+}
+
+/** Stops whatever tune is on. */
+function still() {
+  band?.fresh();
+  if (!spin || !ctx) return;
+  const { from, gain } = spin;
+  spin = undefined;
+  from.onended = null;
+  gain.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+  from.stop(ctx.currentTime + 0.3);
+}
+
+function finish() {
+  const ended = over;
+  sound.music(false);
+  ended?.();
+}
+
 /** Lines up the next line a little before the last one ends. After the last, the music goes off. */
 function ahead() {
   if (!ctx || !band || !playing) return;
+  const record = records[song];
+  if (record !== "missing") {
+    if (!record) void fetchRecord(ctx, song);
+    if (spin || !(record instanceof AudioBuffer)) return;
+    const from = new AudioBufferSourceNode(ctx, { buffer: record });
+    const gain = new GainNode(ctx, { gain: LOUD[song] });
+    from.connect(gain).connect(out!);
+    from.onended = finish;
+    from.start();
+    spin = { from, gain };
+    return;
+  }
   if (which === SONGS[song].lines) {
     if (ctx.currentTime < next + RING) return;
-    const ended = over;
-    sound.music(false);
-    ended?.();
+    finish();
     return;
   }
   if (ctx.currentTime < next - 1) return;
@@ -299,7 +347,7 @@ function wake() {
   }
   if (!ctx) {
     ctx = new AudioContext({ latencyHint: "interactive" });
-    const master = new GainNode(ctx, { gain: 0.8 });
+    const master = (out = new GainNode(ctx, { gain: 0.8 }));
     // Several sounds at once never clip.
     master.connect(new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 5 })).connect(ctx.destination);
     band = makeBand(ctx, master);
@@ -320,7 +368,7 @@ export const sound = {
     if (on) {
       ahead();
       timer = window.setInterval(ahead, 300);
-    } else band?.fresh();
+    } else still();
   },
   /** The sounds of riding him about. */
   effects(on: boolean) {
@@ -333,7 +381,7 @@ export const sound = {
     if (song === Number(on)) return;
     song = Number(on);
     which = next = 0;
-    band?.fresh();
+    still();
     ahead();
   },
   step: (hard: number, indoors: boolean) => play("step", (b, t) => b.step(t, hard, indoors), 0.05),

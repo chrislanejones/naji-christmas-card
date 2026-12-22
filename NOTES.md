@@ -235,16 +235,18 @@ high again. Take it off before the card goes out.
 - **The ball** (`src/Ball.tsx`): waits by the barn corner that faces the water tank, for the same devices and
   fetched the same way as the TV. He bumps it. It rolls down hills, bounces off whatever is solid, can go
   through the barn doors, and hops the field's low rail if he hits it hard. Back to card puts it back.
-- **Sound** (`src/sound.ts`): Jingle Bells on a music box, and quiet hoof, hay, bump and ice sounds in
-  Explore. All of it is made in code, so there is no sound file. Two buttons at the end of the row,
-  music, which starts as the card is clicked open and stays off for the visit once someone turns it off, and in
-  Explore a second one for the sounds, off to begin with. Each tune plays once, then the music
-  goes off until the next press: a music box on the card (about 46 seconds), a rock 'n' roll chiptune of the same
-  tune in Explore (about 63). ("Jingle Bell Rock" itself is from 1957 and still in copyright, whatever plays it.) Closing the card
-  turns both off. Fast and medium devices get them. The icons are Lucide's.
+- **Sound** (`src/sound.ts`): the songs are two recordings with real sampled instruments, made by `tools/music.py`:
+  a soft Jingle Bells (`public/jingle-bells.mp3`, 650 KB) as the card is clicked open, and Joy to the World as rock
+  'n' roll (`public/joy-to-the-world.mp3`, 800 KB) in Explore. Each is fetched when first wanted. If one won't come,
+  the old chiptune plays instead. A song plays once, then the button says Play again. Turning it off sticks for the
+  visit. The hoof, hay, bump and ice sounds are made in code, with their own button in Explore, off to begin with.
+  Fast and medium devices get sound. The icons are Lucide's.
+- **Touch screens** have two pads in Explore (`src/Pad.tsx`): left rides, right turns the view.
+- **The water tank**, once tipped and empty, slides, spins and tumbles when he hits it (`kickTank` in `src/ice.ts`).
 - Replay goes back to the closed card, which opens again by itself.
 - Hills: `seat()` in `src/World.tsx` stands his front and back feet on the ground and eases the bumps.
-  `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he slows down on steep hills.
+  `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he goes a little slower up
+  hills and at full speed down. On fast devices each leg also reaches the ground under its own hoof (`reach`).
 - The riding hint goes away after 30 seconds, or with its x.
 - The story pictures are in `public/made/` (15 webp files, about 700 KB). Each is fetched as
   its page in About comes up, one page ahead. They come from the photos and renders in `naji-blender`, and from the card.

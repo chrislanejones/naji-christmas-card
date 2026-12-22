@@ -27,7 +27,7 @@ export type Farmland = {
   /** Something new that stands on the farm (the barn's TV): a circle he can't walk through. */
   putDown: (x: number, z: number, radius: number) => void;
   /** The trough's middle is here now (knocked over), or back where it was built. */
-  moveTrough: (at?: { x: number; z: number }) => void;
+  moveTrough: (at?: { x: number; z: number }, yaw?: number) => void;
   /**
    * Which way he should really go, for a wanted heading: lined up with the barn's doorway as he goes in
    * or out, and along a wall he has just run into. The same heading back when nothing is in his way.
@@ -46,7 +46,7 @@ export type Farmland = {
    * Pushes a circle at `spot` (x, z) out of whatever solid it is in, by changing `spot`.
    * Says if it touched something, and if that was the water trough.
    */
-  pushOut: (spot: { x: number; z: number }, radius: number) => false | "solid" | "trough";
+  pushOut: (spot: { x: number; z: number }, radius: number, noTrough?: boolean) => false | "solid" | "trough";
   /** How high his hop over the gap's low rail is here: 0 away from it. */
   hop: (x: number, z: number) => number;
 };
@@ -143,10 +143,12 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   const [tx, , tz] = data.spots.trough as number[];
   const lines = [...data.solid.rails.map((r) => [...r, 0.05]), [tx, tz - 0.32, tx, tz + 0.32, 0.42]];
   const trough = lines[lines.length - 1];
-  const moveTrough = (at = { x: tx, z: tz }) => {
-    trough[0] = trough[2] = at.x;
-    trough[1] = at.z - 0.32;
-    trough[3] = at.z + 0.32;
+  const moveTrough = (at = { x: tx, z: tz }, yaw = 0) => {
+    const dx = Math.sin(yaw) * 0.32, dz = Math.cos(yaw) * 0.32;
+    trough[0] = at.x - dx;
+    trough[1] = at.z - dz;
+    trough[2] = at.x + dx;
+    trough[3] = at.z + dz;
   };
 
   // The barn's walls as lines along (u) and across (v) it, each half a wall inside the outline. The big
@@ -264,7 +266,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   const putDown = (x: number, z: number, radius: number) => {
     if (!added.some((a) => a[0] === x && a[1] === z)) added.push([x, z, radius]);
   };
-  const pushOut = (spot: { x: number; z: number }, radius: number) => {
+  const pushOut = (spot: { x: number; z: number }, radius: number, noTrough = false) => {
     let touched = false as false | "solid" | "trough";
     const from = (x: number, z: number, r: number, what: "solid" | "trough" = "solid") => {
       const dx = spot.x - x, dz = spot.z - z;
@@ -277,6 +279,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     for (const [x, z, r] of data.solid.circles) from(x, z, r);
     for (const [x, z, r] of added) from(x, z, r);
     lines.forEach(([x1, z1, x2, z2, r], i) => {
+      if (noTrough && i === lines.length - 1) return;
       const ex = x2 - x1, ez = z2 - z1;
       const along = Math.min(1, Math.max(0, ((spot.x - x1) * ex + (spot.z - z1) * ez) / (ex * ex + ez * ez)));
       from(x1 + ex * along, z1 + ez * along, r, i === lines.length - 1 ? "trough" : "solid");

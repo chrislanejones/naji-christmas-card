@@ -291,6 +291,7 @@ export function App() {
               />
             )}
             <Pad />
+            <Pad view />
           </div>
         )}
       </div>
@@ -406,7 +407,7 @@ function RideHint({ barn, onGone }: { barn: boolean; onGone: (byHand: boolean) =
       <Gamepad2 aria-hidden="true" />
       <p>
         <span className="click">Arrow keys to ride, down to back up.{hay}</span>
-        <span className="tap">Use the pad to ride, down to back up.{hay}</span>
+        <span className="tap">Left pad rides, right pad looks around.{hay}</span>
       </p>
       <button aria-label="Hide this hint" onClick={() => onGone(true)}>
         <X />
