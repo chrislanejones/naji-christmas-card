@@ -645,8 +645,9 @@ button {
   gap: 8px;
 }
 
+/* Back on the left, the page number in the middle, Previous and Next on the right. */
 .turn .count {
-  margin-left: auto;
+  margin: 0 auto;
   font-size: 0.88em;
   white-space: nowrap;
 }

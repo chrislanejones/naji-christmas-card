@@ -23,13 +23,15 @@ const SIZES = {
   stitches: [800, 640],
   bones: [420, 280], // one of 16 side by side: a stride (style.css)
   gallop: [900, 600],
-  farm: [854, 480],
+  farm: [1000, 562],
   tank: [520, 578],
-  "card-tank": [520, 557],
-  solid: [520, 446],
-  wire: [520, 446],
-  pop: [900, 475],
-  hay: [800, 600],
+  "card-tank": [560, 600],
+  solid: [700, 600],
+  wire: [700, 600],
+  pop: [1080, 479],
+  hay: [720, 600],
+  ball: [720, 600],
+  "card-naji": [600, 800],
   link: [900, 600],
 } as const;
 type Name = keyof typeof SIZES;
@@ -88,14 +90,14 @@ const PAGES: Page[] = [
   {
     title: "He got a farm",
     words: ["The barn, the fences, the hay and the hills are all Blender too. It worked out how the winter sun lands on everything, and that light is painted on. Your screen only has to light Naji."],
-    pics: [["farm", "Naji in a Santa hat and red blanket gallops through a snowy toy farm in Blender."]],
-    under: "An early look, back when it still had flowers in the snow.",
+    pics: [["farm", "Naji gallops past the red barn with its lights on, the hens' yard and the outhouse behind him."]],
+    under: "The hens, the trailer and the outhouse moved in later.",
   },
   {
     title: "His water tank",
     pics: [
       ["tank", "The real Naji standing by a big black plastic water tank."],
-      ["card-tank", "The card's black water tank, full of broken ice with a milk jug floating in it."],
+      ["card-tank", "The card's black water tank, frozen over, with a milk jug floating in a hole in the ice."],
     ],
     under: "The milk jug is a real trick: horses bump it, and that keeps the ice broken.",
   },
@@ -103,7 +105,7 @@ const PAGES: Page[] = [
     title: "He had to fit on a phone",
     words: ["Millions of hairs won’t load on a phone. So his fur became a painting, his mane and tail became flat ribbons, and he came down to 35,000 triangles. All the 3D files add up to about 1.1 MB."],
     pics: [
-      ["solid", "Naji galloping uphill in the card."],
+      ["solid", "Naji galloping in the card, in his quilted red blanket."],
       ["wire", "The same moment drawn as a net of triangles."],
     ],
     under: "It’s triangles all the way down.",
@@ -125,7 +127,10 @@ const PAGES: Page[] = [
     words: [
       "Press Explore and run into things. Hay breaks apart, there’s a ball by the barn, and a good gallop knocks the water tank over.",
     ],
-    pics: [["hay", "A hay bale bursts into flakes, straw and snow."]],
+    pics: [
+      ["hay", "Naji charges through a stack of hay bales, and straw and snow fly."],
+      ["ball", "Naji by the barn with his big red, white and green ball."],
+    ],
   },
   {
     title: "About Naji",
@@ -134,7 +139,11 @@ const PAGES: Page[] = [
       "He lived in Louisa County, Virginia, where he saw plenty of snow. Last week he moved down to Princess Place Preserve, Florida, so this may be his last snow for a while.",
       "The Santa hat and the red blanket are new. He’s putting up with them.",
     ],
-    pics: [["solid", "Naji in his Santa hat and red blanket, galloping uphill in the card."]],
+    pics: [
+      ["naji", "The real Naji, looking into the camera, with a stem of hay in his mouth."],
+      ["card-naji", "Naji in the card from the same side, in his Santa hat and quilted red blanket, with his stem of hay."],
+    ],
+    under: "Left: the real Naji. Right: Naji in this card.",
   },
 ];
 
@@ -203,6 +212,10 @@ export function Made({ back, shown, onBack }: Props) {
           <Undo2 />
           <span>Back</span>
         </button>
+        <p className="count" aria-live="polite">
+          <span className="sr-only">{page.title}, page </span>
+          {at + 1} of {PAGES.length}
+        </p>
         {/* Not `disabled` at the ends: that would drop the focus. */}
         <button aria-disabled={first} onClick={() => setAt(Math.max(0, at - 1))}>
           <ChevronLeft />
@@ -212,10 +225,6 @@ export function Made({ back, shown, onBack }: Props) {
           <ChevronRight />
           <span>Next</span>
         </button>
-        <p className="count" aria-live="polite">
-          <span className="sr-only">{page.title}, page </span>
-          {at + 1} of {PAGES.length}
-        </p>
       </nav>
     </>
   );
