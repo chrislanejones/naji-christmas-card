@@ -7,6 +7,7 @@ import { sharpest, startSharp } from "./quality";
 import { Depth } from "./world/Depth";
 import { Ease } from "./world/Ease";
 import { Farm, type FarmProps } from "./world/Farm";
+import { Lost } from "./world/Lost";
 
 export { forgetDownloads } from "./world/files";
 
@@ -22,9 +23,13 @@ type Props = Omit<FarmProps, "table"> & {
   from: string;
   loader: RefObject<HTMLDivElement | null>;
   onShown: () => void;
+  /** The graphics chip let go of it all, and didn't take it back. */
+  onLost: () => void;
+  /** Everything is left out that can be, and it is still too slow to use. */
+  onHopeless: () => void;
 };
 
-export default function World({ open, still, name, from, loader, onShown, ...farm }: Props) {
+export default function World({ open, still, name, from, loader, onShown, onLost, onHopeless, ...farm }: Props) {
   const { calm, made, explore, visit, barn } = farm;
   const [sharp, setSharp] = useState(() => Math.min(startSharp, sharpest())); // pixels drawn for each one on the page
   return (
@@ -41,9 +46,10 @@ export default function World({ open, still, name, from, loader, onShown, ...far
     >
       <color attach="background" args={[TABLE]} />
       <CardModel made={made} open={open} name={name} from={from} calm={calm} loader={loader} onShown={onShown} />
+      <Lost onLost={onLost} />
       <Suspense fallback={null}>
         <Depth />
-        <Ease sharp={sharp} onEase={setSharp} still={still} scene={`${made} ${explore} ${visit} ${barn}`} />
+        <Ease sharp={sharp} onEase={setSharp} onHopeless={onHopeless} still={still} scene={`${made} ${explore} ${visit} ${barn}`} />
         <Farm {...farm} table={TABLE} />
       </Suspense>
     </Canvas>

@@ -4,7 +4,7 @@ import type { RefObject } from "react";
 import { HorseHead } from "../Icons";
 import { SaveCard } from "../Save";
 import { canPlay } from "../sound";
-import type { Flow, Place } from "./flow";
+import { pictured, type Flow, type Place } from "./flow";
 import type { MusicState } from "./useMusic";
 
 type Button = RefObject<HTMLButtonElement | null>;
@@ -44,7 +44,7 @@ type Props = {
 };
 
 export function Bar({ flow, music, sounds, onSounds, close, skip, backToCard, onClose, onSkip, onReplay, onBack, onGo }: Props) {
-  const { failed, place } = flow;
+  const { place } = flow, failed = pictured(flow);
   const away = place === "explore" || place === "meet", about = place === "about";
   return (
     <div className="bar">

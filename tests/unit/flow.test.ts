@@ -25,6 +25,18 @@ describe("where you are in the card", () => {
     expect(flow(shut(true), { type: "taken" }).taken).toBe(false); // the 3D card, after closing
   });
 
+  it("offers the still card once, and only while the farm is up", () => {
+    expect(flow(shut(true), { type: "hopeless" }).offer).toBe(false);
+    const riding = after([...greeting, { type: "go", place: "explore" }, { type: "hopeless" }]);
+    expect(riding.offer).toBe(true);
+    const on = after([{ type: "carry on" }, { type: "hopeless" }], riding);
+    expect(on).toMatchObject({ offer: false, place: "explore", still: false });
+    const still = flow(riding, { type: "still" });
+    expect(still).toMatchObject({ still: true, failed: false, place: "card", offer: false });
+    expect(flow(still, { type: "failed" })).toBe(still); // the 3D view going isn't a failure then
+    expect(after([{ type: "retry" }, { type: "hopeless" }], still)).toMatchObject({ still: false, started: false, offer: false });
+  });
+
   it("replays, and settles again", () => {
     const again = after([...greeting, { type: "fade" }, { type: "replay" }]);
     expect(again).toMatchObject({ started: true, settled: false, fading: false });

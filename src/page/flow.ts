@@ -8,6 +8,11 @@ export type Flow = {
   open: boolean;
   /** The picture card is shown instead: no 3D here, or something didn't load. */
   failed: boolean;
+  /** They chose the picture card, because the farm ran too slowly here. Nothing is wrong, and they can go back. */
+  still: boolean;
+  /** Offering them that. Once is enough: `offered` stays on. */
+  offer: boolean;
+  offered: boolean;
   /** The farm is loaded and its shaders are built. */
   ready: boolean;
   /** The show has started, and the wreath fades. */
@@ -29,6 +34,8 @@ export type Flow = {
 
 export type Step =
   | { type: "open" | "close" | "ready" | "wreath gone" | "taken" | "settled" | "failed" | "retry" | "arrived" | "fade" | "replay" | "look" | "looked" | "back" }
+  /** It runs too slowly to use, they don't mind, or they would rather have the picture. */
+  | { type: "hopeless" | "carry on" | "still" }
   /** `calm`: reduced motion. The wreath goes at once. */
   | { type: "started"; calm: boolean }
   | { type: "go"; place: Exclude<Place, "card"> };
@@ -36,14 +43,17 @@ export type Step =
 const atCard = { place: "card", arrived: false, looking: false, fading: false } as const;
 const unplayed = { started: false, wreathGone: false, settled: false } as const;
 
-export const shut = (has3D: boolean): Flow => ({ open: false, failed: !has3D, ready: false, taken: false, ...unplayed, ...atCard });
+export const shut = (has3D: boolean): Flow => ({ open: false, failed: !has3D, ready: false, taken: false, still: false, offer: false, offered: false, ...unplayed, ...atCard });
+
+/** The picture card is up, for either reason, and the 3D view is off the page. */
+export const pictured = (now: Flow) => now.failed || now.still;
 
 export function flow(now: Flow, step: Step): Flow {
   switch (step.type) {
     case "open":
       return { ...now, ...unplayed, open: true };
     case "close":
-      return { ...now, ...unplayed, ...atCard, open: false, taken: false }; // what is loaded stays loaded
+      return { ...now, ...unplayed, ...atCard, open: false, taken: false, offer: false }; // what is loaded stays loaded
     case "ready":
       return { ...now, ready: true };
     case "started":
@@ -55,9 +65,15 @@ export function flow(now: Flow, step: Step): Flow {
     case "settled":
       return { ...now, settled: true };
     case "failed":
-      return { ...now, ...atCard, failed: true };
+      return now.still ? now : { ...now, ...atCard, failed: true, offer: false };
     case "retry":
-      return { ...now, ...unplayed, failed: false, ready: false };
+      return { ...now, ...unplayed, failed: false, still: false, ready: false, taken: false };
+    case "hopeless":
+      return now.offered || !now.open || pictured(now) ? now : { ...now, offer: true, offered: true };
+    case "carry on":
+      return { ...now, offer: false };
+    case "still":
+      return { ...now, ...atCard, still: true, offer: false };
     case "go":
       return { ...now, ...atCard, place: step.place };
     case "back":

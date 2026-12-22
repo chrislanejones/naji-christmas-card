@@ -809,6 +809,27 @@ button {
   }
 }
 
+/* The shortest of all: smaller squares, or the top one would lie under Music. */
+@media (max-height: 350px) and (min-aspect-ratio: 1/1) {
+  .about .turn button {
+    width: 60px;
+    height: 56px;
+  }
+
+  .about .leaf {
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .about h2 {
+    font-size: 1.25em;
+  }
+
+  .about .leaf .text {
+    gap: 4px;
+  }
+}
+
 /* Off the page, over the green table: its own dark label, so it can be read. */
 @media (max-aspect-ratio: 1/1), (max-height: 520px) {
   .about .turn .count {
@@ -1118,6 +1139,16 @@ button {
   .hint-ride .go {
     flex: none;
     margin: 0;
+  }
+}
+
+/* The narrowest of those: its words over its button again. */
+@media (orientation: landscape) and (max-width: 620px) and (max-height: 420px) and (not ((hover: hover) and (pointer: fine))) {
+  .hint-ride p {
+    display: block;
+  }
+  .hint-ride .go {
+    margin-top: 6px;
   }
 }
 

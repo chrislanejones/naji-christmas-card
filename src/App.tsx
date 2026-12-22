@@ -6,8 +6,8 @@ import { Made } from "./Made";
 import { Bar, ShutBar } from "./page/Bar";
 import { Cover } from "./page/Cover";
 import { Boundary, Fallback } from "./page/Fallback";
-import { flow, shut, type Place } from "./page/flow";
-import { MeetHint, restartRideHint, RideHint } from "./page/Hints";
+import { flow, pictured, shut, type Place } from "./page/flow";
+import { MeetHint, restartRideHint, RideHint, StillOffer } from "./page/Hints";
 import { useFade } from "./page/useFade";
 import { useMusic } from "./page/useMusic";
 import { Pad, ResetView } from "./Pad";
@@ -41,14 +41,16 @@ if (import.meta.env.DEV) Object.assign(window, { cardShow: show, cardTime: TIME 
 /** `name` goes on the cover, and `from` under it. Either may be empty. */
 export function App({ name, from }: { name: string; from: string }) {
   const [now, step] = useReducer(flow, has3D, shut);
-  const { open, failed, settled, place } = now;
+  const { open, settled, place } = now, failed = pictured(now); // for the page it makes no difference why the picture is up
   const exploring = place === "explore", meeting = place === "meet", about = place === "about", away = exploring || meeting;
   const [World, setWorld] = useState(() => lazy(loadWorld));
   const music = useMusic();
   const fade = useFade();
   const [sounds, setSounds] = useState(true); // hooves, wind and the rest, wherever you are down with him: on until they turn it off
   const [barn, setBarn] = useState(false); // the sign, the portrait, the TV and the ball: fetched the first time you ride
+  const [noNativity, setNoNativity] = useState(false);
   const [rideHint, setRideHint] = useState(true);
+  const [padUsed, setPadUsed] = useState(false);
   const [meetHint, setMeetHint] = useState(true);
   const [found, setFound] = useState({ words: "", n: 0 }); // the big words after a treat or the ice bucket
   const hush = () => setFound((last) => ({ ...last, words: "" }));
@@ -88,6 +90,19 @@ export function App({ name, from }: { name: string; from: string }) {
     step({ type: "retry" });
   };
 
+  /** The picture card, because they would rather have it. The 3D view goes, and with it all its work and his sounds. The music stays as it was. */
+  const goStill = () => {
+    fade.cancel();
+    peel.on = false;
+    step({ type: "still" });
+  };
+  /** The 3D view can't go on. */
+  const giveUp = useCallback(() => {
+    fade.cancel(); // or it would replay, or go to the barn, behind the picture
+    peel.on = false;
+    step({ type: "failed" });
+  }, [fade]);
+
   // ------------------------------------------------------------ from the card to him, to About, and back
 
   const opener = useRef<HTMLButtonElement | null>(null); // the button that took you there
@@ -119,6 +134,7 @@ export function App({ name, from }: { name: string; from: string }) {
     fade.after(() => step({ type: "look" }));
   };
 
+  const onPad = useCallback(() => setPadUsed(true), []);
   useRideKeys(away);
   useEffect(() => sound.ride(exploring), [exploring]);
   useEffect(() => sound.effects(away && sounds), [away, sounds]);
@@ -139,14 +155,14 @@ export function App({ name, from }: { name: string; from: string }) {
     // Closing hands it back to the cover, and coming back to the button that took you there.
     if (was.current.open && !open) cover.current?.focus();
     else if (away) backToCard.current?.focus();
-    else if (place === "card" && was.current.place !== "card") opener.current?.focus();
+    else if (place === "card" && was.current.place !== "card") (opener.current?.isConnected ? opener : close).current?.focus();
     was.current = { open, place };
   }, [open, place, away]);
   useEffect(() => {
     // Opening leaves it on the cover, which is out of reach now: hand it to Skip, or Close. A replay does too.
     const lost = document.activeElement === document.body || document.activeElement === cover.current;
-    if (open && !settled && lost) (skip.current ?? close.current)?.focus();
-  }, [open, settled, now.started]);
+    if (open && (!settled || failed) && lost) (skip.current ?? close.current)?.focus();
+  }, [open, settled, now.started, failed]);
 
   // ------------------------------------------------------------ what the 3D view says back
 
@@ -159,6 +175,8 @@ export function App({ name, from }: { name: string; from: string }) {
   const onSettled = useCallback(() => step({ type: "settled" }), []);
   const onPeeled = useCallback(() => step({ type: "arrived" }), []);
   const onFound = useCallback((words: string) => setFound((last) => ({ words, n: last.n + 1 })), []);
+  const onNoNativity = useCallback(() => setNoNativity(true), []);
+  const onHopeless = useCallback(() => step({ type: "hopeless" }), []);
   const onLooked = useCallback(() => {
     restartRideHint();
     step({ type: "looked" });
@@ -177,7 +195,7 @@ export function App({ name, from }: { name: string; from: string }) {
       {/* The card lies open on the green table: the whole window is the 3D view. */}
       {!failed && (
         <div className="scene" role="img" aria-label={sceneWords} data-shown={open && now.taken} data-fading={now.fading}>
-          <Boundary onError={() => step({ type: "failed" })}>
+          <Boundary onError={giveUp}>
             <Suspense fallback={null}>
               <World
                 calm={calm}
@@ -197,6 +215,9 @@ export function App({ name, from }: { name: string; from: string }) {
                 onSettled={onSettled}
                 onPeeled={onPeeled}
                 onFound={onFound}
+                onNoNativity={onNoNativity}
+                onLost={giveUp}
+                onHopeless={onHopeless}
               />
             </Suspense>
           </Boundary>
@@ -224,21 +245,33 @@ export function App({ name, from }: { name: string; from: string }) {
               )}
             </div>
             {now.looking && <p className="quiet-line">This was the Christmas display in Grandma’s front yard.</p>}
-            {rideHint && !now.looking && !now.fading && (
+            {rideHint && !now.offer && !now.looking && !now.fading && (
               <RideHint
-                onBarn={barn ? visitBarn : undefined}
+                riding={padUsed}
+                onBarn={barn && !noNativity ? visitBarn : undefined}
                 onGone={(byHand) => {
                   setRideHint(false);
                   if (byHand) backToCard.current?.focus();
                 }}
               />
             )}
-            <Pad />
+            <Pad onUse={onPad} />
             <ResetView />
             <Pad view />
           </div>
         )}
-        {meeting && meetHint && (
+        {now.offer && (
+          <div className="riding">
+            <StillOffer
+              onStill={goStill}
+              onGone={() => {
+                step({ type: "carry on" });
+                (away ? backToCard : close).current?.focus();
+              }}
+            />
+          </div>
+        )}
+        {meeting && meetHint && !now.offer && (
           <div className="riding">
             <MeetHint
               onGone={(byHand) => {
@@ -285,7 +318,7 @@ export function App({ name, from }: { name: string; from: string }) {
             if (e.target === e.currentTarget && e.propertyName === "transform") step({ type: "arrived" });
           }}
         >
-          {failed && open && <Fallback canRetry={has3D} onRetry={tryAgain} />}
+          {failed && open && <Fallback canRetry={has3D} still={now.still} onRetry={tryAgain} />}
           {open && failed && <Made back shown={about} onBack={goBack} />}
         </div>
       </div>

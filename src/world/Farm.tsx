@@ -85,9 +85,11 @@ export type FarmProps = {
   onPeeled: () => void;
   /** Explore, fast devices: something silly happened. The words go across the screen. */
   onFound: (words: string) => void;
+  /** It couldn't be fetched, so there is nothing in the barn to go and see. */
+  onNoNativity: () => void;
 };
 
-export function Farm({ calm, made, explore, visit, looking, onLooked, barn, table, onReady, onSettled, onPeeled, onFound }: FarmProps) {
+export function Farm({ calm, made, explore, visit, looking, onLooked, barn, table, onReady, onSettled, onPeeled, onFound, onNoNativity }: FarmProps) {
   const { urls, scene } = useFarmFiles();
   const { camera, size, gl, scene: world, invalidate } = useThree();
   const orbit = useRef<Controls>(null);
@@ -251,7 +253,7 @@ export function Farm({ calm, made, explore, visit, looking, onLooked, barn, tabl
             <Spill key="spill" land={ground.get} />,
             <Treat key="treat" onGame={yard.setTreat} />,
           ].map((thing) => (
-            <Quiet key={thing.key}>
+            <Quiet key={thing.key} onGone={thing.key === "nativity" ? onNoNativity : undefined}>
               <Suspense fallback={null}>{thing}</Suspense>
             </Quiet>
           ))}

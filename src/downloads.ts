@@ -25,6 +25,7 @@ type Progress = { got: number; total: number };
 let progress: Progress = { got: 0, total: 1 };
 let pending: Promise<Urls> | null = null;
 let made: string[] = [];
+let attempt = 0; // what a given-up try still brings in is ignored
 
 /** 0 to 1: how much of the card has downloaded, weighted by file size. */
 export function downloaded() {
@@ -54,17 +55,19 @@ async function fetchOne(name: string, count: (bytes: number) => void): Promise<B
 /** Starts the downloads (once) and resolves with a blob: URL for each file. */
 export function download(): Promise<Urls> {
   if (pending) return pending;
-  const keys = Object.keys(FILES) as FileKey[];
+  const mine = ++attempt, keys = Object.keys(FILES) as FileKey[];
   const weight = (k: FileKey) => SIZES[FILES[k]] ?? 100_000;
   const total = keys.reduce((sum, k) => sum + weight(k), 0);
   const got: Record<string, number> = {};
   progress = { got: 0, total };
   const count = (k: FileKey) => (bytes: number) => {
+    if (mine !== attempt) return;
     // Never count past a file's own size, in case the server sends it bigger than expected.
     got[k] = Math.min(weight(k), (got[k] ?? 0) + bytes);
     progress = { got: Object.values(got).reduce((a, b) => a + b, 0), total };
   };
   pending = Promise.all(keys.map((k) => fetchOne(FILES[k], count(k)))).then((blobs) => {
+    if (mine !== attempt) throw new Error("a new try has started");
     const urls = {} as Urls;
     keys.forEach((k, i) => {
       // GLTFLoader reads the extension to pick a parser, so keep the name on the URL.
