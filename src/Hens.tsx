@@ -14,6 +14,7 @@ import { barnUp, pop } from "./pop";
 import { curved } from "./shapes";
 import { show } from "./show";
 import { sound } from "./sound";
+import { makeTracks } from "./tracks";
 
 const SIZE = 1.18;
 /** White, red, buff, slate and nearly black. */
@@ -298,10 +299,14 @@ function makeHens() {
     const far = (h: { x: number; z: number }) => Math.hypot(h.x - him.x, h.z - him.z), hen = flock.hens.reduce((a, b) => (far(b) < far(a) ? b : a));
     return [hen.x, hen.z] as const;
   };
+  const tracks = makeTracks(), feet = flock.hens.map(() => 0);
   return {
-    mesh, shade, flock,
+    mesh, shade, flock, tracks: tracks.mesh,
     step(dt: number, land: Farmland, drive: Drive, calm: boolean, free: boolean) {
-      if (show.t < clock - 0.5) flock.reset(); // Replay
+      if (show.t < clock - 0.5) { // Replay
+        flock.reset();
+        tracks.clear();
+      }
       clock = show.t;
       const moved = Math.hypot(drive.at.x - him.x, drive.at.z - him.z);
       him.pace += ((moved > 2 || dt <= 0 ? 0 : moved / dt) - him.pace) * Math.min(1, dt * 10);
@@ -326,6 +331,10 @@ function makeHens() {
         q.setFromEuler(e.set(0, h.yaw, 0));
         mesh.setMatrixAt(i, m.compose(at.set(h.x, slope + hop, h.z), q, size.setScalar(up)));
         shade.setMatrixAt(i, m.compose(at.set(h.x, slope + 0.015, h.z), q, size.setScalar(up * (1 - hop * 3))));
+        // Every half swing of its legs, a foot comes down.
+        const foot = Math.floor(h.stride / Math.PI);
+        if (foot !== feet[i] && up > SIZE * 0.99) tracks.press(land, h.x, h.z, h.yaw, foot % 2 ? 1 : -1);
+        feet[i] = foot;
         poses.setXYZW(i, h.peck, h.turn, h.flap, h.mode === "walk" || h.mode === "run" ? h.stride : 0);
       });
       mesh.instanceMatrix.needsUpdate = shade.instanceMatrix.needsUpdate = poses.needsUpdate = true;
@@ -337,6 +346,7 @@ function makeHens() {
         part.dispose();
       }
       depth.dispose();
+      tracks.drop();
     },
   };
 }
@@ -355,6 +365,7 @@ export function Hens({ land, drive, calm, free }: { land: () => Farmland | null;
   });
   return (
     <>
+      <primitive object={made.tracks} />
       <primitive object={made.shade} />
       <primitive object={made.mesh} />
     </>

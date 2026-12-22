@@ -75,6 +75,10 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
   const ring = new GainNode(ctx, { gain: 0.12 }); // how much the place itself answers: little outdoors, more in the barn
   effects.connect(ring).connect(room);
 
+  // What is out in the yard: the hens, the birds, the other horse. From in the barn it comes through the wall, dull and far.
+  const yard = new GainNode(ctx, { gain: 1 }), wall = new BiquadFilterNode(ctx, { type: "lowpass", frequency: 18000, Q: 0.4 });
+  yard.connect(wall).connect(effects);
+
   // The wind: a long loop of soft noise, low, with a thin whistle that comes and goes.
   const gust = ctx.createBuffer(1, ctx.sampleRate * 7, ctx.sampleRate);
   {
@@ -146,7 +150,7 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       throat.connect(new GainNode(ctx, { gain: much })).connect(croak);
     }
     all.gain.setValueAtTime(0, at).linearRampToValueAtTime(loud, at + Math.min(0.02, long * 0.2)).setValueAtTime(loud, at + long * 0.45).linearRampToValueAtTime(0, at + long);
-    croak.connect(all).connect(effects);
+    croak.connect(all).connect(yard);
     for (const o of [voice, rattle, air]) {
       o.start(at);
       o.stop(at + long + 0.02);
@@ -246,6 +250,8 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       thin.gain.setTargetAtTime((0.035 + 0.055 * blow) * gusts * gusts * (indoors ? 0.15 : 1), t, 0.5);
       whistle.frequency.setTargetAtTime(520 + 260 * gusts + 160 * blow, t, 0.8);
       ring.gain.setTargetAtTime(indoors ? 0.5 : 0.12, t, 0.2);
+      yard.gain.setTargetAtTime(indoors ? 0.5 : 1, t, 0.25);
+      wall.frequency.setTargetAtTime(indoors ? 750 : 18000, t, 0.25);
     },
     /** Nobody is out there: the wind dies down. */
     calm(t: number) {
@@ -310,7 +316,7 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       beat.connect(deep).connect(shake.gain);
       for (const [hz, q, loud] of [[900, 2.2, 1], [1750, 3, 0.55], [2900, 4, 0.2]]) voice.connect(new BiquadFilterNode(ctx, { type: "bandpass", frequency: hz * own, Q: q })).connect(new GainNode(ctx, { gain: loud })).connect(shake);
       // The cold air between them takes the edge off it.
-      shake.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: his ? 5200 : 2400 })).connect(all).connect(effects);
+      shake.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: his ? 5200 : 2400 })).connect(all).connect(his ? effects : yard);
       all.gain.setValueAtTime(0, at).linearRampToValueAtTime(0.2 * near, at + 0.09).setValueAtTime(0.2 * near, at + long * 0.55).linearRampToValueAtTime(0, at + long);
       for (const o of [voice, beat]) {
         o.start(at);
@@ -324,10 +330,23 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       let t = at + 0.12;
       for (let i = 0; i < 13; i++) {
         const hz = some(2300, 3600);
-        tone(effects, t, hz, some(0.03, 0.055) * (1 - i * 0.055), some(0.05, 0.12), "triangle", hz * some(0.62, 1.35));
+        tone(yard, t, hz, some(0.03, 0.055) * (1 - i * 0.055), some(0.05, 0.12), "triangle", hz * some(0.62, 1.35));
         t += some(0.07, 0.22);
       }
-      for (let i = 0; i < 8; i++) puff(effects, at + 0.1 + i * 0.075, "bandpass", some(900, 1500), 1, 0.07 * (1 - i * 0.1), 0.05, 0.01); // wings
+      for (let i = 0; i < 8; i++) puff(yard, at + 0.1 + i * 0.075, "bandpass", some(900, 1500), 1, 0.07 * (1 - i * 0.1), 0.05, 0.01); // wings
+    },
+    /** One martin takes off as he goes by: a chirp or two, and wings. */
+    flit(at: number) {
+      for (let i = 0; i < 6; i++) puff(yard, at + i * 0.07, "bandpass", some(900, 1500), 1, 0.05 * (1 - i * 0.12), 0.05, 0.01);
+      for (let i = 0, t = at + 0.1; i < 4; i++, t += some(0.09, 0.2)) {
+        const hz = some(2300, 3300);
+        tone(yard, t, hz, some(0.02, 0.034), some(0.06, 0.12), "triangle", hz * some(0.7, 1.25));
+      }
+    },
+    /** Snow sliding off a tree's branches: a soft rush, then it lands in lumps. */
+    slide(at: number, hard: number) {
+      puff(effects, at, "bandpass", 2600, 0.5, 0.09 * hard, 0.7, 0.12);
+      for (let i = 0; i < 7; i++) puff(effects, at + some(0.25, 0.8), "lowpass", some(380, 700), 0.7, some(0.1, 0.22) * hard, 0.09, 0.008);
     },
     /** A bush under his feet: twigs, leaves, and the snow coming off. */
     bush(at: number, hard: number) {
@@ -587,6 +606,8 @@ export const sound = {
   whinny: (near: number) => play("whinny", (b, t) => b.whinny(t, near), 1),
   answer: () => play("answer", (b, t) => b.whinny(t, 1.5, true), 1.5),
   martins: (hard: number) => play("martins", (b, t) => b.martins(t, hard), 1),
+  flit: () => play("flit", (b, t) => b.flit(t), 2),
+  slide: (hard: number) => play("slide", (b, t) => b.slide(t, hard), 0.8),
   bush: (hard: number) => play("bush", (b, t) => b.bush(t, hard), 0.3),
   land: (hard: number) => play("land", (b, t) => b.land(t, hard), 0.4),
   tinkle: (hard: number) => play("tinkle", (b, t) => b.tinkle(t, hard), 0.06),

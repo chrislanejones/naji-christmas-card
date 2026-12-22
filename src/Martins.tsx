@@ -1,6 +1,6 @@
 // A purple martin house on a tall pole, in the card's near corner on the right: two floors of white rooms with porches,
 // under a swooping green roof. Naji can run into the pole but never knock it down. It shakes, and two birds fly off. They
-// come back after a while. All the birds are one draw, and so is the house.
+// come back after a while. When he only goes by, one of them takes a turn in the air and sits down again. All the birds are one draw, and so is the house.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {
@@ -11,6 +11,9 @@ import type { Farmland } from "./explore";
 import { MARTINS } from "./privy";
 import { barnUp, pop } from "./pop";
 import { settles } from "./settle";
+import { hear } from "./mood";
+import { sound } from "./sound";
+import type { Drive } from "./Naji";
 import { curved, joined, maker, painted, rod, V } from "./shapes";
 import { level } from "./strong";
 
@@ -242,7 +245,7 @@ const plumage = (shader: WebGLProgramParametersWithUniforms) => {
 /** From one side to the other, quickly but not at once. */
 const quick = (v: number, soft: number) => Math.max(-1, Math.min(1, v / soft));
 
-type Bird = { home: Vector3; turn: number; at: Vector3; speed: Vector3; mode: "sits" | "goes" | "gone" | "back"; clock: number; from: Vector3 };
+type Bird = { home: Vector3; turn: number; at: Vector3; speed: Vector3; mode: "sits" | "turn" | "goes" | "gone" | "back"; clock: number; from: Vector3 };
 /** Where each sits (from the pole's foot), which way it faces, and whether it is a hen: those are gray and brown. */
 const SEATS: [number, number, number, number, boolean][] = [
   [-0.12, TALL + 2 * FLOOR + 0.51, 0, 0.7, false], [0.12, TALL + 2 * FLOOR + 0.51, 0, -0.5, true],
@@ -277,7 +280,9 @@ function makeMartins() {
   group.visible = false;
   const m = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, "YXZ"), size = new Vector3();
   const sway = { x: 0, z: 0, vx: 0, vz: 0, rest: 0 };
-  let set = false;
+  const ROUND = 4.6, NEAR = 4; // the seconds a turn in the air takes, and how close he comes
+  const him = { x: 0, z: 0, wait: 3, near: false };
+  let set = false, turns = 0;
   return {
     group, flock, sway,
     /** He has run into the pole, going this way. Says whether it was hard enough to shake it. */
@@ -287,7 +292,7 @@ function makeMartins() {
       sway.rest = 1.2;
       sway.vx += vx * 0.045;
       sway.vz += vz * 0.045;
-      const off = flock.filter((b) => b.mode === "sits").slice(0, 2);
+      const off = flock.filter((b) => b.mode === "sits" || b.mode === "turn").slice(0, 2);
       off.forEach((b, k) => {
         const way = Math.atan2(vx, vz) + (k ? 0.7 : -0.5);
         b.mode = "goes";
@@ -295,6 +300,21 @@ function makeMartins() {
         b.speed.set(Math.sin(way) * 2.2, 2.4, Math.cos(way) * 2.2);
       });
       return hard;
+    },
+    /** He goes by: one bird is up and round, and back on its perch. */
+    pass(dt: number, { at }: Drive) {
+      const pace = Math.hypot(at.x - him.x, at.z - him.z) / Math.max(dt, 1e-3), near = Math.hypot(at.x - MARTINS.x, at.z - MARTINS.z) < NEAR, came = near && !him.near;
+      Object.assign(him, { x: at.x, z: at.z, wait: him.wait - dt });
+      if (near && (pace < 0.5 || him.wait > 0)) return; // not yet: he may still be on his way in
+      him.near = near;
+      if (!came || !group.visible) return;
+      const bird = [0, 2, 1, 4, 3].map((k) => flock[(k + turns * 2) % 5]).find((b) => b.mode === "sits");
+      if (!bird) return;
+      turns++;
+      him.wait = 11;
+      Object.assign(bird, { mode: "turn", clock: 0 });
+      sound.flit();
+      hear("birds", MARTINS.x, MARTINS.z, 3);
     },
     step(dt: number, land: Farmland | null) {
       if (!set && land) {
@@ -326,6 +346,16 @@ function makeMartins() {
           b.at.addScaledVector(b.speed, dt);
           scale *= Math.min(1, Math.max(0, 7 - b.clock));
           if (b.clock > 7) Object.assign(b, { mode: "gone", clock: 0 });
+        } else if (b.mode === "turn") {
+          // Off along the porch, out over the snow in a wide ring, and in again from the other side.
+          const t = Math.min(1, b.clock / ROUND), a = Math.PI * 2 * (t * t * (3 - 2 * t) * 0.55 + t * 0.45), out = b.home.z < 0 ? -1 : 1, s = i % 2 ? -1 : 1;
+          b.speed.copy(b.at);
+          b.at.set(b.home.x + s * Math.sin(a) * 2.3, b.home.y + 0.95 * Math.sin(Math.PI * t) ** 2 + 0.12 * Math.sin(a * 2) * Math.sin(Math.PI * t), b.home.z + out * (1 - Math.cos(a)) * 1.7);
+          b.speed.subVectors(b.at, b.speed);
+          if (t === 1) {
+            Object.assign(b, { mode: "sits", clock: 0 });
+            b.at.copy(b.home);
+          }
         } else if (b.mode === "gone") {
           scale = 0;
           if (b.clock > 14 + (i % 2) * 2) {
@@ -352,11 +382,13 @@ function makeMartins() {
           look = (away(step - 1) + (away(step) - away(step - 1)) * ease * ease * (3 - 2 * ease)) * (1 - down) + down * (0.9 + 0.12 * Math.sin(tidy * 17));
           nod = down * (0.75 + 0.1 * Math.sin(tidy * 21));
         }
-        if (b.mode === "goes" || b.mode === "back") {
+        if (b.mode === "goes" || b.mode === "back" || b.mode === "turn") {
           const flat = Math.hypot(b.speed.x, b.speed.z);
           turn = Math.atan2(b.speed.x, b.speed.z);
           tip = flat > 1e-6 ? -Math.atan2(b.speed.y, flat) * 0.7 : 0;
           flap = (b.clock * 34) % (Math.PI * 2);
+          // Martins beat a few times, then sail.
+          if (b.mode === "turn" && b.clock > 0.9 && b.clock < ROUND - 0.8 && Math.sin(b.clock * 3.1) > 0.1) flap = 0.12;
         }
         poses.setXYZ(i, flap, look, nod);
         birds.setMatrixAt(i, m.compose(b.at, q.setFromEuler(e.set(tip, turn, 0)), size.setScalar(Math.max(0.0001, scale))));
@@ -377,12 +409,16 @@ const martins = makeMartins();
 /** He has run into the pole: 0 if he only leaned on it. */
 export const knockPole = martins.knock;
 
-export function Martins({ land }: { land: () => Farmland | null }) {
+export function Martins({ land, drive, calm }: { land: () => Farmland | null; drive: { current: Drive }; calm: boolean }) {
   const it = useMemo(() => martins, []);
   useEffect(() => {
     if (import.meta.env.DEV) Object.assign(window, { cardMartins: it });
     return () => it.drop();
   }, [it]);
-  useFrame((_, delta) => it.step(Math.min(delta, 0.05), land()));
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.05);
+    if (!calm) it.pass(dt, drive.current);
+    it.step(dt, land());
+  });
   return <primitive object={it.group} />;
 }

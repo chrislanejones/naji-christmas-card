@@ -58,6 +58,7 @@ import { look, ride } from "./ride";
 import { offRoad, upClose } from "./road";
 import { plantFirs } from "./firs";
 import { knockPole, Martins } from "./Martins";
+import { knockTree, stepTrees } from "./trees";
 import { MARTINS } from "./privy";
 import { growLeaves } from "./leaves";
 import { Friend } from "./Friend";
@@ -391,6 +392,15 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     }
   }
 
+  /** Explore: he ran into a tree, and its snow comes down, some of it on him. */
+  function treeSnow({ x, z, r, snow }: { x: number; z: number; r: number; snow: number }, vx: number, vz: number) {
+    const wide = Math.max(0.45, r * 0.72), foot = farmland.current?.height(x, z) || 0, many = strong ? 1 : 0.5;
+    bits.burst("clumps", x, foot + 2.1, z, wide, wide, Math.round(80 * snow * many), vx, vz);
+    bits.burst("powder", x, foot + 2.1, z, wide, wide, Math.round(150 * snow * many), vx, vz);
+    onHim.value = Math.min(0.4, onHim.value + 0.12 * snow);
+    sound.slide(snow);
+  }
+
   /** In the show: he brushes past the hay and a few bales roll off. */
   function hayInShow(t: number, dt: number) {
     const before = lastT.current;
@@ -423,6 +433,8 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   const getLand = useCallback(() => farmland.current, []);
   const onBoards = useCallback((x: number, z: number) => (farmland.current?.inBarn(x, z) || farmland.current?.onTrailer(x, z)) ?? false, []); // the barn's floor, or the trailer
   const underRoof = useCallback((x: number, z: number) => farmland.current?.inBarn(x, z) ?? false, []);
+  /** How much of the barn's lamplight falls here: all of it inside, and less and less out past its walls. */
+  const lamplight = useCallback((x: number, z: number) => [0, 0.5, 1.1, 1.9].filter((out) => farmland.current?.inBarn(x, z, out)).length / 4, []);
   const getTreat = useCallback((game: TreatGame | null) => void (treat.current = game), []);
   const getBall = useCallback((game: BallGame | null) => void (ball.current = game), []);
 
@@ -636,6 +648,8 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       const touched = land.pushOut(probe, 0.34) || ((stack || muck === "solid") && "solid");
       if (!touched) continue;
       solid = true;
+      const tree = calm ? null : knockTree(scene.solid.trees, probe.x, probe.z, vx, vz);
+      if (tree) treeSnow(tree, vx, vz);
       if (Math.hypot(probe.x - MARTINS.x, probe.z - MARTINS.z) < MARTINS.r + 0.36) {
         const hard = knockPole(vx, vz);
         if (hard > 0) {
@@ -668,6 +682,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     // One knock as he runs into something, not a rattle all along the fence.
     if (solid && !leaning.current && pace > 0.8) sound.thud(Math.min(1, pace * 0.22));
     leaning.current = solid;
+    stepTrees(dt);
     hay.step(dt, land);
     const thump = barrow.step(dt, land);
     if (thump > 0.15) sound.thud(thump);
@@ -938,7 +953,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
         <group position-y={-Y.inner}>
           <Words file={urls.words} shadeFile={urls.shade} write={write} />
           <Naji drive={drive} calm={calm} file={urls.naji} feet={feet} nose={nose} />
-          {level > 0 && !calm && <Vapors nose={nose} ground={drive} inside={underRoof} />}
+          {level > 0 && !calm && <Vapors nose={nose} ground={drive} inside={underRoof} lamplight={lamplight} />}
           <Kicks feet={feet} ground={drive} onStep={explore || visit ? stepSound : undefined} press={press} inside={onBoards} />
         </group>
       </group>
@@ -947,7 +962,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
         <Barrow barrow={barrow} land={getLand} />
         {scene.trailer && <Trailer spot={scene.trailer} land={getLand} him={drive} />}
         <Outhouse />
-        <Martins land={getLand} />
+        <Martins land={getLand} drive={drive} calm={calm} />
         {strong && <IceSheet file={urls.farm} />}
         {scene.icicles && <Icicles list={scene.icicles} land={getLand} bits={bits} drive={drive} nose={nose} free={explore} />}
         {level > 0 && <Prints land={getLand} pressRef={press} />}

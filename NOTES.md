@@ -330,7 +330,25 @@ Not checked yet:
 - A real graphics card for the frame rate.
 - A real web host. The subfolder check ran on this laptop.
 
-### Naji feels alive, the stalls are open, and the trailer gives (12-22-2026, latest)
+### Better birds, and a farm that answers him (12-22-2026, latest)
+
+- **Hens** (`src/Hens.tsx`): rounder, with feathers that overlap like shingles, long wing quills, tail feathers with round
+  ends, a hooked beak, an amber eye and real toes. White, red, golden, barred, and black with a green shine. About 2,000
+  triangles each, still one draw. `quill` says where every point is among the feathers; the fragment shader draws them.
+- **Martins** (`src/Martins.tsx`): males glossy violet-blue, hens gray-brown with a pale belly. Each wing has two shapes, open
+  and `folded`. They sit up on real feet, turn their heads in quick steps and tidy their feathers.
+- **Hen tracks** (`src/tracks.ts`): a tiny three-toed print at every step. The last 520 stay.
+- **Trees** (`src/trees.ts`): he runs into one, it shivers (`pop.ts`), and its snow comes down, a little of it on him. A tree
+  knocked again right away has less to give; it is full again after 45 seconds.
+- **Martin house**: when he goes by, one bird takes a turn in the air and sits down again, at most every 11 seconds.
+  Running into the pole still sends two of them right off.
+- **The other horse** (`src/Friend.tsx`): once it has said hello it grazes, and lifts its head when Naji comes over to its
+  side of the farm. He looks back.
+- **In the barn**: hens, birds and the other horse come through the wall at less than half as loud and dull (`yard` and `wall`
+  in `sound.ts`), as the wind already did. The lamps make his breath golden, fading out within 2 meters of the walls.
+- Reduced motion: no tree snow, and no bird takes off as he goes by.
+
+### Naji feels alive, the stalls are open, and the trailer gives (12-22-2026, earlier)
 
 - **The small things** (`src/alive.ts`, after `src/twitch.ts` in `Naji.tsx`; it steps aside while the bored head circle runs):
   ears that turn and flick each by itself, a weight shift every 9 to 21 seconds with the free hind foot resting on its toe, his nose down

@@ -9,6 +9,7 @@ import { air } from "./air";
 import { Y } from "./card";
 import { open, slosh, tank } from "./ice";
 import { strong } from "./strong";
+import { pushed, shiver } from "./trees";
 
 /** 0 folded flat into the board, 1 standing. The one number the whole farm grows by. */
 export const pop = { value: 0 };
@@ -60,7 +61,7 @@ export function popUp<M extends Material>(material: M, part: Part) {
     if (part === "ice") shader.uniforms.uSlosh = { value: slosh };
     const tips = strong && (part === "tagged" || part === "ice"); // the water tank can go over
     if (tips) Object.assign(shader.uniforms, { uTank: { value: tank.tank }, uJug: { value: tank.jug }, uSpilt: tank.spilt, uBroken: open.broken });
-    if (part === "tagged") shader.uniforms.uBent = { value: bent };
+    if (part === "tagged") Object.assign(shader.uniforms, { uBent: { value: bent }, uShiver: { value: shiver }, uPushed: { value: pushed } });
     const tagged = part === "tagged" || part === "hay" || part === "ice";
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -68,7 +69,7 @@ export function popUp<M extends Material>(material: M, part: Part) {
         /* glsl */ `#include <common>
         uniform float uPop;
         ${tagged ? "attribute vec2 _pop;" : ""}
-        ${part === "tagged" ? `uniform vec4 uBent[${bent.length}];` : ""}
+        ${part === "tagged" ? `uniform vec4 uBent[${bent.length}]; uniform vec4 uShiver; uniform vec2 uPushed;` : ""}
         ${part === "ice" ? "attribute vec2 _mid; uniform vec4 uSlosh;" : ""}
         ${tips ? "uniform mat4 uTank; uniform mat4 uJug; uniform float uSpilt; uniform float uBroken;" : ""}
         ${part === "hay" ? `attribute float _cap; uniform mat4 uBales[${BALES}]; uniform float uCaps[${BALES}];` : ""}
@@ -83,7 +84,7 @@ export function popUp<M extends Material>(material: M, part: Part) {
           float up = popEase(uPop / ${GROUND.toFixed(2)});
           float hinge = ${Y.inner.toFixed(3)};
           ${tips && part === "tagged" ? TANK : ""}
-          ${part === "tagged" ? BENT : ""}
+          ${part === "tagged" ? BENT + SHIVER : ""}
           ${SHAPE[part]}
           transformed = (spot - modelMatrix[3].xyz) / size;
         }`,
@@ -105,6 +106,13 @@ const BENT = BUSH_ORDER.map((order, i) => /* glsl */ `
             spot.xz = uBent[${i}].xy + (spot.xz - uBent[${i}].xy) * (1.0 + 0.3 * uBent[${i}].w);
             spot.y = foot + (spot.y - foot) * (1.0 - 0.84 * uBent[${i}].w);
           }`).join("");
+
+/** A tree he ran into: its top sways most. The barn and the fences by it come up at other times, so they stand still. */
+const SHIVER = /* glsl */ `
+          if (uShiver.w != 0.0 && _pop.y > 0.1 && _pop.y < 0.51 && abs(_pop.y - ${BARN.toFixed(2)}) > 0.003 && distance(spot.xz, uShiver.xy) < uShiver.z + 0.4) {
+            float high = max(0.0, spot.y - (${LOW.toFixed(1)} + _pop.x * ${SPAN.toFixed(1)}));
+            spot.xz += uPushed * uShiver.w * min(1.3, high * high * 0.22);
+          }`;
 
 // The files' parts are only moved and sized, never turned, so "world to part" is a plain division.
 const stand = (base: string, order: string, over: string) => (strong ? fold(base, order, over) : grow(base, order));
