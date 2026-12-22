@@ -42,9 +42,9 @@ type Page = { title: string; words?: string[]; pics?: [Name, string][]; under?: 
 const PAGES: Page[] = [
   {
     title: "From Chris and Becky",
-    words: ["Merry Christmas! After eight years in Virginia, we traded the mountains for beaches. We’re back in Florida, and this card is from the two of us and our horse, Naji."],
+    words: ["Merry Christmas! After eight years in Virginia, we traded the mountains for beaches. We’re back in Florida, and as of last week, so is our horse, Naji. This card is from all three of us."],
     pics: [["us", "Becky and Chris smiling together, with the white houses and blue domes of Santorini behind them."]],
-    under: "Us in Santorini. No snow there either.",
+    under: "The two of us in Santorini.",
   },
   {
     title: "How it was made",
@@ -127,7 +127,7 @@ const PAGES: Page[] = [
   {
     title: "About Naji",
     words: [
-      "Naji is a chestnut Arabian gelding. His name means “survivor.” He lives in Florida, so this is the most snow he’s ever going to see.",
+      "Naji is a chestnut Arabian gelding. His name means “survivor.” We met him in Virginia, where he saw plenty of snow. Last week he moved down to Princess Place Preserve, Florida, so this may be his last snow for a while.",
       "The Santa hat and the red blanket are new. He’s putting up with them.",
     ],
     joke: "The foil runs under the snow to Naji. Please don’t unplug him.",
