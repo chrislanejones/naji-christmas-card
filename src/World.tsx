@@ -39,6 +39,7 @@ import type { TreatGame } from "./Treat";
 import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
 import { Barrow } from "./Barrow";
+import { Trailer } from "./Trailer";
 import { makeBarrow } from "./muck";
 import { makeBushes } from "./bushes";
 import { Hens } from "./Hens";
@@ -403,6 +404,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
 
   const farm = useGLTF(urls.farm).scene;
   const getLand = useCallback(() => farmland.current, []);
+  const onBoards = useCallback((x: number, z: number) => (farmland.current?.inBarn(x, z) || farmland.current?.onTrailer(x, z)) ?? false, []); // the barn's floor, or the trailer
   const underRoof = useCallback((x: number, z: number) => farmland.current?.inBarn(x, z) ?? false, []);
   const getTreat = useCallback((game: TreatGame | null) => void (treat.current = game), []);
   const getBall = useCallback((game: BallGame | null) => void (ball.current = game), []);
@@ -410,7 +412,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   /** Explore: the sound of a hoof: it crunches in the snow, thuds on the road and knocks on the barn's floor. */
   function stepSound(hard: number) {
     const { x, z } = drive.current.at;
-    sound.step(hard, farmland.current?.inBarn(x, z) ? "barn" : offRoad(x, z) < 0.75 ? "road" : "snow");
+    sound.step(hard, onBoards(x, z) ? "barn" : offRoad(x, z) < 0.75 ? "road" : "snow");
   }
 
   function setTankUp() {
@@ -850,12 +852,13 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
           <Words file={urls.words} shadeFile={urls.shade} write={write} />
           <Naji drive={drive} file={urls.naji} feet={feet} nose={nose} />
           {level > 0 && !calm && <Vapors nose={nose} ground={drive} inside={underRoof} />}
-          <Kicks feet={feet} ground={drive} onStep={explore || visit ? stepSound : undefined} press={press} inside={underRoof} />
+          <Kicks feet={feet} ground={drive} onStep={explore || visit ? stepSound : undefined} press={press} inside={onBoards} />
         </group>
       </group>
       <group ref={extra} visible={false}>
         {strong && <primitive object={hay.mesh} />}
         <Barrow barrow={barrow} land={getLand} />
+        {scene.trailer && <Trailer spot={scene.trailer} />}
         {strong && <IceSheet file={urls.farm} />}
         {scene.icicles && <Icicles list={scene.icicles} land={getLand} bits={bits} drive={drive} nose={nose} free={explore} />}
         {level > 0 && <Prints land={getLand} pressRef={press} />}

@@ -6,7 +6,10 @@ import { LAPS, TIME } from "./show";
 type V3 = [number, number, number];
 type Path = { length: number; step: number; points: V3[]; lean: number[] };
 
+export type TrailerSpot = { at: number[]; turn: number; lean: number[]; long: number; wide: number; deck: number; ramp: number };
 export type SceneData = {
+  /** The little trailer: its middle on the ground, the way its ramp points, how the hill under it climbs (toward the ramp, and across), and its sizes in meters (tools/trailer.mjs). */
+  trailer?: TrailerSpot;
   /** Where they hang, how long and how thick (tools/icicles.mjs). */
   icicles?: [number, number, number, number, number][];
   fps: number;

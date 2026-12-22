@@ -106,7 +106,7 @@ function makePrints(land: () => Farmland | null) {
     },
     press(hoof: Vector3, yaw: number) {
       const ground = land();
-      if (!ground || ground.inBarn(hoof.x, hoof.z)) return; // no snow in there
+      if (!ground || ground.inBarn(hoof.x, hoof.z) || ground.onTrailer(hoof.x, hoof.z)) return; // no snow there
       const y = ground.height(hoof.x, hoof.z);
       const e = 0.12;
       const sx = ground.height(hoof.x + e, hoof.z) - ground.height(hoof.x - e, hoof.z);

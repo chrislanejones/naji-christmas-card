@@ -19,6 +19,8 @@ export type Stance = { x: number; z: number; yaw: number };
 const WHOLE = [[1.2, 0.22], [0.7, 0.34], [-0.6, 0.34], [-1.1, 0.2]];
 
 export type Farmland = {
+  /** On the trailer or its ramp. */
+  onTrailer: (x: number, z: number) => boolean;
   /** In the barn: the step to where there is room to turn round. Null outside it. */
   roomy: (x: number, z: number) => { x: number; z: number } | null;
   /** The ground's height here, or NaN off the farm. */
@@ -93,7 +95,17 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     }
   }
   const cell = (i: number, j: number) => (i < 0 || j < 0 || i >= nx || j >= nz ? NaN : grid[j * nx + i]);
-  const height = (x: number, z: number) => {
+  // The trailer: how high he stands on its bed or its ramp, and null beside it.
+  const bed = data.trailer;
+  const onTrailer = (x: number, z: number) => {
+    if (!bed) return null;
+    const dx = x - bed.at[0], dz = z - bed.at[2];
+    const s = dx * Math.sin(bed.turn) + dz * Math.cos(bed.turn), w = dx * Math.cos(bed.turn) - dz * Math.sin(bed.turn);
+    if (Math.abs(w) > bed.wide / 2 || s < -bed.long / 2 || s > bed.long / 2 + bed.ramp) return null;
+    return bed.at[1] + bed.lean[0] * s + bed.lean[1] * w + 0.012 + bed.deck * Math.min(1, 1 - (s - bed.long / 2) / bed.ramp);
+  };
+  const height = (x: number, z: number) => Math.max(bare(x, z), onTrailer(x, z) ?? -Infinity);
+  const bare = (x: number, z: number) => {
     const fx = (x - minX) / CELL, fz = (z - minZ) / CELL;
     const i = Math.floor(fx), j = Math.floor(fz);
     const u = fx - i, v = fz - j;
@@ -145,6 +157,17 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   // Rails and the trough are thick lines: [x1, z1, x2, z2, half their thickness].
   const [tx, , tz] = data.spots.trough as number[];
   const lines = [...data.solid.rails.map((r) => [...r, 0.05]), [tx, tz - 0.32, tx, tz + 0.32, 0.42]];
+  if (bed) {
+    // Its two long sides, ramp and all, its front with the hitch, and the bales: he goes on from behind and comes off the same way.
+    const spot = (s: number, w: number) => [bed.at[0] + s * Math.sin(bed.turn) + w * Math.cos(bed.turn), bed.at[2] + s * Math.cos(bed.turn) - w * Math.sin(bed.turn)];
+    const L = bed.long / 2, W = bed.wide / 2, line = (s1: number, w1: number, s2: number, w2: number, r: number) => lines.unshift([...spot(s1, w1), ...spot(s2, w2), r]);
+    for (const w of [-1, 1]) {
+      line(-L, w * W, L + bed.ramp - 0.2, w * W, 0.03);
+      line(-0.42, w * (W + 0.17), 0.42, w * (W + 0.17), 0.13); // its wheels
+    }
+    line(-0.55, -0.4, -0.55, 0.4, 0.7); // the bales
+    line(-L - 0.2, 0, -2.3, 0, 0.12);
+  }
   const trough = lines[lines.length - 1];
   const moveTrough = (at = { x: tx, z: tz }, yaw = 0) => {
     const dx = Math.sin(yaw) * 0.32, dz = Math.cos(yaw) * 0.32;
@@ -344,5 +367,5 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     const du = Math.min(L - 1.35, Math.max(1.35 - L, u)) - u, dv = (W - aisle) / 2 - v;
     return { x: du * cos - dv * sin, z: -(du * sin + dv * cos) };
   };
-  return { height, allowed, roomy, inBarn, inTree, indoors, putDown, moveTrough, guide, keepOut, pushOut, hop };
+  return { height, allowed, roomy, onTrailer: (x: number, z: number) => onTrailer(x, z) !== null, inBarn, inTree, indoors, putDown, moveTrough, guide, keepOut, pushOut, hop };
 }

@@ -74,7 +74,7 @@ function makeDome(table: string) {
           at.x += uTime * 0.006;
           float wisps = drift(at * vec2(0.7, 2.6) + 1.7 * drift(at * 0.8));
           ${level > 0 ? "wisps = 0.6 * wisps + 0.27 * drift(at * vec2(1.9, 8.0) + 5.0) + 0.13 * drift(at * vec2(5.0, 19.0));" : ""}
-          c = mix(c, mix(vec3(0.95, 0.97, 0.99), vec3(1.0, 0.95, 0.88), warm), 0.62 * smoothstep(0.45, 0.8, wisps) * smoothstep(0.03, 0.22, up));
+          c = mix(c, mix(vec3(0.95, 0.97, 0.99), vec3(1.0, 0.95, 0.88), warm), 0.62 * smoothstep(${level > 0 ? "0.45, 0.8" : "0.3, 1.0"}, wisps) * smoothstep(0.03, 0.22, up));
           // The sun: small, soft, and only a little glow round it.
           float near = max(0.0, dot(way, SEEN));
           c += (1.0 - c) * (0.95 * smoothstep(0.99978, 0.99990, near) + 0.5 * pow(near, 900.0) + 0.22 * pow(near, 60.0)) * vec3(1.0, 0.96, 0.86);

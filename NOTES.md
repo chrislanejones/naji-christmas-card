@@ -112,6 +112,9 @@ bale by having over 300 triangles, and the new ones have about 170.
 `tools/icicles.mjs` (after yard.mjs) finds where icicles can hang and writes the list to `scene.json`.
 `tools/snow.mjs` (last of all) slims the snow on the trees and the barn, and the plain field round the farm.
 
+`tools/trailer.mjs` (after doors.mjs, once, on fresh copies) takes out the fir behind the hay, evens the slope there,
+swaps the fir's painted shadow for the trailer's shade, and writes `trailer` to `scene.json`: place, turn, lean and sizes.
+
 His mane and tail are drawn in `src/strands.ts`: whole tips from afar, uneven roots, shine along the strands and a
 breeze, at no extra triangles. The 3D view is opaque (`alpha: false`), or the page shows through the hair as pale specks.
 
@@ -317,6 +320,19 @@ Not checked yet:
 - A real iPhone and Android phone.
 - A real graphics card for the frame rate.
 - A real web host. The subfolder check ran on this laptop.
+
+### Winter sky, light, turns and the trailer (12-22-2026)
+
+- **The sky** (`src/Sky.tsx`, colors in `src/air.ts`) comes in when the camera is low or Naji is out. The green table stays
+  for the closed card, the opening, the greeting from above and About. The sun you see is painted lower than the real
+  light (`SEEN` and `SUN`), so the shadows didn't have to move. The lens flare is High only.
+- **The light** is late afternoon while he is out (`Light` in `src/World.tsx`). `src/glow.ts` gives Naji a sun rim, a bounce
+  off the snow, sky in his eyes and, on High, light off the tank's ice. `src/HoofShades.tsx`: soft shade under each hoof, High only.
+- **About faces**: down and a side turns him right round, a side alone is a tight turn, straight down backs him up
+  (`rideOn` in `src/Naji.tsx`). `roomy` in `src/explore.ts` finds him the open side by the barn.
+- **The trailer** (`src/Trailer.tsx`): 7 feet, one axle, open sides, ramp down, a hitch and no truck. It leans with the hill.
+  Its boards, tread plate and tires are pictures drawn as it loads. About 5,600 triangles on High. Naji can walk up the
+  ramp and back down (`onTrailer` in `src/explore.ts`); its sides, bales and hitch are solid, and nothing on it moves.
 
 ## Code notes
 
