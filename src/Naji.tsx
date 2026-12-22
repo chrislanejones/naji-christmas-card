@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, type RefObject } from "react";
 import {
   Euler,
   Matrix4,
+  Mesh,
   MeshStandardMaterial,
   Quaternion,
+  SphereGeometry,
   Vector3,
   type AnimationAction,
   type Group,
-  type Mesh,
   type Object3D,
 } from "three";
 
@@ -157,6 +158,20 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
       look.needsUpdate = true;
     });
     for (const action of Object.values(actions)) action?.play();
+    // He is a gelding: the sheath, a soft fold of dark skin under his belly in front of his hind legs.
+    const spine = scene.getObjectByName("Spine");
+    if (!spine) return;
+    const fold = new Mesh(new SphereGeometry(1, 10, 7), new MeshStandardMaterial({ color: "#2b1710", roughness: 0.9 }));
+    fold.scale.set(0.055, 0.13, 0.06); // seen from his spine: across, forward, down
+    fold.position.set(0, 0.185, 0.4);
+    fold.rotation.x = 0.36; // along the slope of his belly
+    fold.castShadow = true;
+    spine.add(fold);
+    return () => {
+      spine.remove(fold);
+      fold.geometry.dispose();
+      fold.material.dispose();
+    };
   }, [scene, actions]);
 
   useFrame((_, delta) => {
