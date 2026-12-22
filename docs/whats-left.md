@@ -1,7 +1,6 @@
 # What's left
 
-Updated 12-22-2026. `main` in `christmas-card` has everything up to the barn sign. Newer work is on
-`claude/peaceful-newton-qbafhx` first.
+Updated 12-22-2026. `main` in `christmas-card` has everything below.
 
 ## Left before it goes out
 
