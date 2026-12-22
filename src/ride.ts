@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import type { Heading } from "./Naji";
 
-export const ride: Heading = { x: 0, z: 0 };
+export const ride: Heading & { thumb: boolean } = { x: 0, z: 0, thumb: false }; // `thumb`: from the pad, where back means turn round
 /** The second pad, on touch screens: turns the view round him (x right) and up over him (z down is negative). */
 export const look: Heading = { x: 0, z: 0 };
 

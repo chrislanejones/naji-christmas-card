@@ -329,10 +329,13 @@ Not checked yet:
 - **The light** is late afternoon while he is out (`Light` in `src/World.tsx`). `src/glow.ts` gives Naji a sun rim, a bounce
   off the snow, sky in his eyes and, on High, light off the tank's ice. `src/HoofShades.tsx`: soft shade under each hoof, High only.
 - **About faces**: down and a side turns him right round, a side alone is a tight turn, straight down backs him up
-  (`rideOn` in `src/Naji.tsx`). `roomy` in `src/explore.ts` finds him the open side by the barn.
+  (`rideOn` in `src/World.tsx`). On the thumb pad any pull back turns him round, so there is no backing up there.
+  `roomy` in `src/explore.ts` steps him to where there is room, off a fence or to the barn's open side.
+- **Fences** and other solid things (`skirted` in `src/explore.ts`): he keeps about 85 cm off, less at gaps, trees and the
+  trailer, and eases out if he is closer. His turning builds up and eases off (`rate`), so nothing jerks.
 - **The trailer** (`src/Trailer.tsx`): 7 feet, one axle, open sides, ramp down, a hitch and no truck. It leans with the hill.
   Its boards, tread plate and tires are pictures drawn as it loads. About 5,600 triangles on High. Naji can walk up the
-  ramp and back down (`onTrailer` in `src/explore.ts`); its sides, bales and hitch are solid, and nothing on it moves.
+  ramp and back down (`onTrailer` in `src/explore.ts`); its sides, bales and hitch are solid, and nothing on it moves. On Low the ramp is closed to him.
 
 ## Code notes
 

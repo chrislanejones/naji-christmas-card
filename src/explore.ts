@@ -21,7 +21,7 @@ const WHOLE = [[1.2, 0.22], [0.7, 0.34], [-0.6, 0.34], [-1.1, 0.2]];
 export type Farmland = {
   /** On the trailer or its ramp. */
   onTrailer: (x: number, z: number) => boolean;
-  /** In the barn: the step to where there is room to turn round. Null outside it. */
+  /** The step to where there is room to turn round, by a fence or in the barn. Null where there is room already. */
   roomy: (x: number, z: number) => { x: number; z: number } | null;
   /** The ground's height here, or NaN off the farm. */
   height: (x: number, z: number) => number;
@@ -97,6 +97,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   const cell = (i: number, j: number) => (i < 0 || j < 0 || i >= nx || j >= nz ? NaN : grid[j * nx + i]);
   // The trailer: how high he stands on its bed or its ramp, and null beside it.
   const bed = data.trailer;
+  const bedSpot = (s: number, w: number) => (bed ? [bed.at[0] + s * Math.sin(bed.turn) + w * Math.cos(bed.turn), bed.at[2] + s * Math.cos(bed.turn) - w * Math.sin(bed.turn)] : [0, 0]);
   const onTrailer = (x: number, z: number) => {
     if (!bed) return null;
     const dx = x - bed.at[0], dz = z - bed.at[2];
@@ -159,14 +160,14 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   const lines = [...data.solid.rails.map((r) => [...r, 0.05]), [tx, tz - 0.32, tx, tz + 0.32, 0.42]];
   if (bed) {
     // Its two long sides, ramp and all, its front with the hitch, and the bales: he goes on from behind and comes off the same way.
-    const spot = (s: number, w: number) => [bed.at[0] + s * Math.sin(bed.turn) + w * Math.cos(bed.turn), bed.at[2] + s * Math.cos(bed.turn) - w * Math.sin(bed.turn)];
-    const L = bed.long / 2, W = bed.wide / 2, line = (s1: number, w1: number, s2: number, w2: number, r: number) => lines.unshift([...spot(s1, w1), ...spot(s2, w2), r]);
+    const L = bed.long / 2, W = bed.wide / 2, line = (s1: number, w1: number, s2: number, w2: number, r: number) => lines.unshift([...bedSpot(s1, w1), ...bedSpot(s2, w2), r]);
     for (const w of [-1, 1]) {
       line(-L, w * W, L + bed.ramp - 0.2, w * W, 0.03);
       line(-0.42, w * (W + 0.17), 0.42, w * (W + 0.17), 0.13); // its wheels
     }
     line(-0.55, -0.4, -0.55, 0.4, 0.7); // the bales
     line(-L - 0.2, 0, -2.3, 0, 0.12);
+    if (level === 0) line(L + bed.ramp - 0.2, -W, L + bed.ramp - 0.2, W, 0.03); // on slow devices it is only to look at
   }
   const trough = lines[lines.length - 1];
   const moveTrough = (at = { x: tx, z: tz }, yaw = 0) => {
@@ -233,25 +234,52 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     return false;
   };
   /**
-   * Near a fence (or a tree) he turns to go along it, a little more the closer he is, and curls round its end by himself.
+   * Near a fence (or a tree, the trailer, the barn's outside, the farm's edge) he turns to go along it, a little more the
+   * closer he is, and curls round its end by himself. Closer than he likes, he eases back out from it.
    * Only where he is counts, never what he bumped into a moment ago: that made him shake against the boards.
    */
-  const SIDE = 0.45, NOSE = 0.75; // how close his side may come, and how much further his chest reaches
-  // The fences, and as lines of no length the trees. Not the fence posts: the rails cover those.
+  const SIDE = 0.85, TIGHTER = 0.45, NOSE = 0.85; // how close his side comes (less at a gap or a tree), and how much further his chest reaches
   const circles = data.solid.circles.filter(([x, z]) => !isBush(x, z)); // he steps on those
-  const skirted = [...data.solid.rails.map((r) => [...r, 0]), ...circles.filter((c) => c[2] > 0.2).map(([x, z, r]) => [x, z, x, z, r - 0.05])];
+  type Skirt = { x1: number; z1: number; ex: number; ez: number; long: number; r: number; side: number; loose: [boolean, boolean]; what: "fence" | "barn" | "edge" };
+  const skirted: Skirt[] = [];
+  const skirt = ([x1, z1, x2, z2]: number[], r: number, side: number, what: Skirt["what"] = "fence", loose: [boolean, boolean] = [false, false]) =>
+    skirted.push({ x1, z1, ex: x2 - x1, ez: z2 - z1, long: Math.hypot(x2 - x1, z2 - z1), r, side, loose, what });
+  // The fences: not their posts, the rails cover those. A rail's end that joins nothing is the side of a gap.
+  const joins = (x: number, z: number, own: number) => data.solid.rails.some((r, i) => i !== own && Math.min(Math.hypot(r[0] - x, r[1] - z), Math.hypot(r[2] - x, r[3] - z)) < 0.3);
+  data.solid.rails.forEach((r, i) => skirt(r, 0, SIDE, "fence", [!joins(r[0], r[1], i), !joins(r[2], r[3], i)]));
+  for (const [x, z, r] of circles) if (r > 0.2) skirt([x, z, x, z], r - 0.05, TIGHTER + 0.1);
+  if (bed) {
+    const L = bed.long / 2, W = bed.wide / 2;
+    for (const w of [-W, W]) skirt([...bedSpot(-L, w), ...bedSpot(L + bed.ramp - 0.2, w)], 0, TIGHTER, "fence", [false, true]);
+    for (const w of [-W - 0.17, W + 0.17]) skirt([...bedSpot(-0.42, w), ...bedSpot(0.42, w)], 0.13, TIGHTER);
+    skirt([...bedSpot(-L, 0), ...bedSpot(-2.3, 0)], 0.12, TIGHTER);
+    if (level === 0) skirt([...bedSpot(L + bed.ramp - 0.2, -W), ...bedSpot(L + bed.ramp - 0.2, W)], 0, TIGHTER);
+  }
+  const out = (u: number, v: number) => [bx + u * cos - v * sin, bz - (u * sin + v * cos)];
+  for (const [u1, v1, u2, v2] of walls) if (Math.abs(v1) === W || v1 !== v2) skirt([...out(u1, v1), ...out(u2, v2)], 0.08, TIGHTER + 0.1, "barn", [Math.abs(v1) === aisle, Math.abs(v2) === aisle]);
+  for (const [x1, z1, x2, z2] of [[minX, minZ, maxX, minZ], [maxX, minZ, maxX, maxZ], [maxX, maxZ, minX, maxZ], [minX, maxZ, minX, minZ]]) skirt([x1, z1, x2, z2], EDGE, 0.1, "edge");
+  /** What is near him: which way it pushes, how far it is, and how squarely he may head into it (below zero: he has to head out). */
+  const around = (x: number, z: number, reach: number) => {
+    const inside = inBarn(x, z), behind = x < bx && inBarn(x, z, 2);
+    const near: { nx: number; nz: number; far: number; into: number; side: number }[] = [];
+    for (const s of skirted) {
+      if ((s.what === "barn" && inside) || (s.what === "edge" && behind)) continue;
+      const k = s.long ? Math.min(1, Math.max(0, ((x - s.x1) * s.ex + (z - s.z1) * s.ez) / s.long ** 2)) : 0;
+      const dx = x - s.x1 - s.ex * k, dz = z - s.z1 - s.ez * k, long = Math.hypot(dx, dz) || 1e-6, far = long - s.r;
+      const toEnd = Math.min(s.loose[0] ? k * s.long : 9, s.loose[1] ? (1 - k) * s.long : 9);
+      const side = Math.min(s.side, TIGHTER + toEnd * 0.5);
+      if (far < side + reach) near.push({ nx: dx / long, nz: dz / long, far, side, into: Math.max(-0.35, (far - side) / NOSE) });
+    }
+    // Something on both sides of him: straight on between them, no weaving.
+    for (const n of near) if (n.into < 0 && near.some((o) => o.nx * n.nx + o.nz * n.nz < -0.3)) n.into = 0;
+    return near.sort((a, b) => a.far - b.far);
+  };
   // Which way he went when he met it, and for how many more frames he sticks to that.
   let turnedTo = 0, sticks = 0;
   const alongFence = (at: Stance, goal: number) => {
     let gx = Math.sin(goal), gz = Math.cos(goal), met = false;
     const fx = Math.sin(at.yaw), fz = Math.cos(at.yaw);
-    const near = skirted.flatMap(([x1, z1, x2, z2, r]) => {
-      const ex = x2 - x1, ez = z2 - z1;
-      const k = Math.min(1, Math.max(0, ((at.x - x1) * ex + (at.z - z1) * ez) / (ex * ex + ez * ez || 1)));
-      const nx = at.x - x1 - ex * k, nz = at.z - z1 - ez * k, long = Math.hypot(nx, nz) || 1e-6, far = long - r;
-      if (far > SIDE + NOSE) return [];
-      return [{ nx: nx / long, nz: nz / long, far, into: Math.max(0, (far - SIDE) / NOSE) }];
-    }).sort((a, b) => a.far - b.far);
+    const near = around(at.x, at.z, NOSE);
     for (const n of near) {
       if (-(gx * n.nx + gz * n.nz) <= n.into) continue;
       const tx = -n.nz, tz = n.nx;
@@ -284,7 +312,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
       const du = Math.sign(out) * 1.5, dv = -v;
       return Math.atan2(du * cos - dv * sin, -(du * sin + dv * cos));
     }
-    if (wall.ago > 20) return alongFence(at, goal);
+    if (!inBarn(at.x, at.z, 0.2) || wall.ago > 20) return alongFence(at, goal);
     const into = Math.sin(goal) * wall.x + Math.cos(goal) * wall.z;
     if (into >= -0.05) return goal;
     // Along the wall, whichever way is nearer to where he was going (or already faces, if square on).
@@ -360,9 +388,19 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     return 0.62 * near * near * (3 - 2 * near);
   };
   const inTree = (x: number, z: number) => data.solid.trees.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r + 0.15);
-  /** In the barn: which way to step, and how far, to where there is room to turn round. */
+  /** Which way to step, and how far, to where there is room to turn round: off the fences, or in the barn to its open side. */
   const roomy = (x: number, z: number) => {
-    if (!inBarn(x, z, 0.4)) return null;
+    if (!inBarn(x, z, 0.4)) {
+      const step = { x: 0, z: 0 };
+      const near = around(x, z, 0.6);
+      // With something on both sides he stays in the middle of it.
+      for (const n of near) {
+        const room = Math.max(0, 1.2 - n.far) * (near.some((o) => o.nx * n.nx + o.nz * n.nz < -0.3) ? 0.5 : 1);
+        step.x += n.nx * room;
+        step.z += n.nz * room;
+      }
+      return Math.hypot(step.x, step.z) > 0.02 && onTrailer(x, z) === null ? step : null;
+    }
     const { u, v } = local(x, z);
     const du = Math.min(L - 1.35, Math.max(1.35 - L, u)) - u, dv = (W - aisle) / 2 - v;
     return { x: du * cos - dv * sin, z: -(du * sin + dv * cos) };

@@ -214,8 +214,9 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   const orbit = useRef<ComponentRef<typeof OrbitControls>>(null);
   const placedFor = useRef(0); // the card shape the settled camera was placed for
   // Explore: how he is going, where he may go, and whether the last frame was riding.
-  const riding = useRef<Riding>({ effort: 0, facing: 0, lean: 0, spin: 0 });
+  const riding = useRef<Riding>({ effort: 0, facing: 0, lean: 0, spin: 0, rate: 0 });
   /** An about face under way: which way round, and the heading it ends at. */
+  const tight = useRef(false); // turning tightly just now
   const about = useRef<{ way: number; goal: number; done: boolean; stuck: number } | null>(null);
   const farmland = useRef<Farmland | null>(null);
   const bits = useMemo(() => makeBits(), []);
@@ -251,6 +252,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   const away = useRef({ far: 6.5, aspect: 0, visit: false }); // how far behind him the camera rides, and the screen that was for
   const want = useMemo<Heading>(() => ({ x: 0, z: 0 }), []);
   const spare = useMemo(() => new Vector3(), []);
+  const spareEye = useMemo(() => new Vector3(), []);
   const { camera, size, gl, scene: world, invalidate } = useThree();
 
   // One clock for everything: the camera, Naji, the doors, the pen and the snow all read show.t.
@@ -506,7 +508,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       hay.reset();
       barrow.reset();
       bushes.reset();
-      Object.assign(me, { effort: 0, facing: d.yaw, lean: 0, spin: 0 });
+      Object.assign(me, { effort: 0, facing: d.yaw, lean: 0, spin: 0, rate: 0 });
       about.current = null;
       sprint.current = 0;
       jump.current = null;
@@ -525,16 +527,23 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     }
     const facedLast = me.facing;
     // Up, left and right mean the way you see them, and the view swings round behind him as he goes.
-    // Down backs him up slowly, still facing the same way, instead of spinning him round.
+    // Down backs him up slowly, still facing the same way. On the thumb pad there is no telling straight down from nearly so: there it turns him round.
     // Down and to a side is an about face: he wheels round that way, then goes on where he came from while it is held.
     // Left or right alone turns him tightly for as long as it is held. Neither minds a fence: it only pushes him off a little.
     let moved;
     const push = Math.hypot(ride.x, ride.z), low = ride.z > 0.3 * push;
     if (about.current && ride.z <= 0.1 * push) about.current = null;
-    if (!about.current && push > 0.3 && low && Math.abs(ride.x) > 0.5 * ride.z) about.current = { way: -Math.sign(ride.x), goal: me.facing - Math.sign(ride.x) * Math.PI, done: false, stuck: 0 };
+    if (!about.current && push > 0.3 && low && (ride.thumb || Math.abs(ride.x) > 0.5 * ride.z)) {
+      // Straight back: he turns to the side with more room.
+      const open = ride.x === 0 ? land.roomy(d.at.x, d.at.z) : null;
+      const way = -Math.sign(ride.x) || (open && open.x * Math.cos(me.facing) - open.z * Math.sin(me.facing) < 0 ? -1 : 1);
+      about.current = { way, goal: me.facing + way * Math.PI, done: false, stuck: 0 };
+    }
     const left = about.current ? about.current.goal - me.facing : 0;
     if (about.current && left * about.current.way < 0.05) about.current.done = true;
-    const wheeling = about.current ? !about.current.done : push > 0.3 && !low && Math.abs(ride.x) > 0.8 * push;
+    const wheeling = about.current ? !about.current.done : push > 0.3 && !low && Math.abs(ride.x) > (tight.current ? 0.65 : 0.85) * push; // a thumb wavers: once turning, he keeps at it
+    tight.current = wheeling;
+    if (wheeling) me.rate = 0;
     if (!wheeling) me.spin -= me.spin * Math.min(1, dt * 9);
     if (wheeling) {
       want.x = want.z = 0;
@@ -567,7 +576,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     const wayX = Math.sin(me.facing), wayZ = Math.cos(me.facing);
     let x = d.at.x + wayX * meters;
     let z = d.at.z + wayZ * meters;
-    // The barn's aisle is narrower than he is long: he steps over to its open side as he turns.
+    // The barn's aisle is narrower than he is long, and a fence stops his nose: he steps over to where there is room as he turns.
     const room = wheeling ? land.roomy(d.at.x, d.at.z) : null;
     if (room) {
       const far = Math.hypot(room.x, room.z), step = Math.min(far, 1.5 * dt) / (far || 1);
@@ -734,7 +743,24 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     const land = farmland.current, low = visit ? 0.25 : 0.6;
     if (land) {
       if (land.inBarn(d.at.x, d.at.z, -0.1)) land.indoors(cam.position);
-      else for (let k = 0; k < 24 && (land.inBarn(cam.position.x, cam.position.z, 0.3) || land.inTree(cam.position.x, cam.position.z)); k++) cam.position.lerp(controls.target, 0.1);
+      else {
+        // Just as far in as it needs to be: whole steps made the picture hop.
+        const from = spareEye.copy(cam.position), blocked = (k: number) => {
+          cam.position.lerpVectors(from, controls.target, k);
+          return land.inBarn(cam.position.x, cam.position.z, 0.3) || land.inTree(cam.position.x, cam.position.z);
+        };
+        let clear = 0;
+        while (clear < 0.95 && blocked(clear)) clear += 0.05;
+        if (clear > 0) {
+          let still = clear - 0.05;
+          for (let i = 0; i < 5; i++) {
+            const half = (still + clear) / 2;
+            if (blocked(half)) still = half;
+            else clear = half;
+          }
+        }
+        cam.position.lerpVectors(from, controls.target, clear);
+      }
       const ground = land.height(cam.position.x, cam.position.z);
       if (!Number.isNaN(ground) && cam.position.y < ground + low) cam.position.y = ground + low;
     }

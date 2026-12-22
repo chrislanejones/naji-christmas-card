@@ -69,6 +69,8 @@ export type Riding = {
   lean: number;
   /** How fast he is wheeling round on his hindquarters, radians a second (left is above zero). */
   spin: number;
+  /** How fast he is turning as he goes: it builds up and eases off, so nothing jerks. */
+  rate: number;
 };
 
 /**
@@ -78,12 +80,14 @@ export type Riding = {
  */
 export function steer(me: Riding, want: Heading, dt: number, slope = 0) {
   const going = want.x !== 0 || want.z !== 0;
-  let off = 0;
+  let off = 0, rate = 0;
   if (going) {
     const goal = Math.atan2(want.x, want.z);
     off = Math.atan2(Math.sin(goal - me.facing), Math.cos(goal - me.facing));
-    me.facing += Math.sign(off) * Math.min(Math.abs(off), TURN * dt);
+    rate = Math.sign(off) * Math.min(TURN, Math.abs(off) * 7);
   }
+  me.rate += Math.sign(rate - me.rate) * Math.min(Math.abs(rate - me.rate), 16 * dt);
+  me.facing += me.rate * dt;
   const hill = slope > 0 ? Math.max(0.85, 1 - 0.3 * slope) : 1;
   const effort = going ? Math.max(0.3, (1 - Math.abs(off) / 2.2) * hill) : 0;
   me.effort += Math.sign(effort - me.effort) * Math.min(Math.abs(effort - me.effort), dt * (going ? 1.1 : 0.8));
@@ -132,7 +136,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
   const lift = useRef<Group>(null);
   const { scene, animations } = useGLTF(file);
   const { actions, mixer } = useAnimations(animations, scene);
-  const now = useRef<Riding>({ effort: 0, facing: Math.PI / 2, lean: 0, spin: 0 });
+  const now = useRef<Riding>({ effort: 0, facing: Math.PI / 2, lean: 0, spin: 0, rate: 0 });
 
   const hooves = useMemo(() => {
     const found: Object3D[] = [];

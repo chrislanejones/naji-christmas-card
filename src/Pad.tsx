@@ -8,7 +8,7 @@ const DEAD = 0.25; // a little slack in the middle, so a resting thumb doesn't m
 const STRAIGHT = 0.26; // and this far off straight up, down or across (about 15 degrees) still counts as straight
 const straighten = (v: number) => (Math.sign(v) * Math.max(0, Math.abs(v) - STRAIGHT)) / (1 - STRAIGHT);
 
-const send = (view: boolean, x: number, z: number) => void Object.assign(view ? look : ride, { x, z });
+const send = (view: boolean, x: number, z: number) => void Object.assign(view ? look : ride, view ? { x, z } : { x, z, thumb: x !== 0 || z !== 0 });
 
 export function Pad({ view = false }: { view?: boolean }) {
   const knob = useRef<HTMLSpanElement>(null);
