@@ -24,7 +24,7 @@ export default function BarnSign({ scene }: { scene: SceneData }) {
     const map = picture.clone();
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 8;
-    const paint = popUp(new MeshBasicMaterial({ map, color: "#ffdcae", toneMapped: false }), "barn");
+    const paint = popUp(new MeshBasicMaterial({ map, color: "#d9d2c8", toneMapped: false }), "barn");
     const wood = popUp(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), "barn");
     const [x, , z] = scene.spots.barn as number[];
     const angle = scene.spots.barnAisle as number;

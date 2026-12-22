@@ -68,7 +68,7 @@ import { hear, mood } from "./mood";
 import { onHim } from "./settle";
 import { makeJug } from "./jug";
 import { barnUp, pop, popUp } from "./pop";
-import { Bulbs, YardLamp } from "./Bulbs";
+import { BarnLamps, Bulbs } from "./Bulbs";
 import { download, type Urls } from "./downloads";
 import { makeRoad, makeRun, smooth, smoother, type Bale, type SceneData } from "./scene";
 import { clear, PEEL, peel, show, TIME, WHITE, written } from "./show";
@@ -438,8 +438,8 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   const getLand = useCallback(() => farmland.current, []);
   const onBoards = useCallback((x: number, z: number) => (farmland.current?.inBarn(x, z) || farmland.current?.onTrailer(x, z)) ?? false, []); // the barn's floor, or the trailer
   const underRoof = useCallback((x: number, z: number) => farmland.current?.inBarn(x, z) ?? false, []);
-  /** How much of the barn's lamplight falls here: all of it inside, and less and less out past its walls. */
-  const lamplight = useCallback((x: number, z: number) => [0, 0.5, 1.1, 1.9].filter((out) => farmland.current?.inBarn(x, z, out)).length / 4, []);
+  /** How deep in the barn's shade this is: all of it inside, and less and less out past its walls. */
+  const shade = useCallback((x: number, z: number) => [0, 0.5, 1.1, 1.9].filter((out) => farmland.current?.inBarn(x, z, out)).length / 4, []);
   const getTreat = useCallback((game: TreatGame | null) => void (treat.current = game), []);
   const getBall = useCallback((game: BallGame | null) => void (ball.current = game), []);
 
@@ -957,13 +957,13 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       <group ref={land} visible={false}>
         <Land file={urls.farm} trees={scene.solid.trees} bales={scene.solid.bales} road={scene.road.points} barn={barnSpot} near={explore || visit} at={drive} />
         <Bulbs at={scene.bulbs} />
-        <YardLamp scene={scene} />
+        <BarnLamps scene={scene} />
       </group>
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>
           <Words file={urls.words} shadeFile={urls.shade} write={write} />
           <Naji drive={drive} calm={calm} file={urls.naji} feet={feet} nose={nose} />
-          {level > 0 && !calm && <Vapors nose={nose} ground={drive} inside={underRoof} lamplight={lamplight} />}
+          {level > 0 && !calm && <Vapors nose={nose} ground={drive} inside={underRoof} />}
           <Kicks feet={feet} ground={drive} onStep={explore || visit ? stepSound : undefined} press={press} inside={onBoards} />
         </group>
       </group>
@@ -995,7 +995,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
         <FlyingBits bits={bits} height={() => farmland.current?.height} />
       </group>
       <Sky table={TABLE} out={explore || visit} land={getLand} him={drive} />
-      <Light at={drive} inside={underRoof} lamplight={lamplight} bits={bits} />
+      <Light at={drive} inside={underRoof} shade={shade} bits={bits} />
       <Snow calm={calm} />
       <OrbitControls
         ref={orbit}
@@ -1233,25 +1233,25 @@ function shadeMaterial(map: Texture, write: { value: number }) {
 /** The light on Naji: with the card on its table, and out on the farm in the afternoon. */
 const NOON = { sun: new Color("#fff3e2"), sky: new Color("#e4eefa"), snow: new Color("#b9b2a6") };
 const LATE = { sun: new Color("#ffe2b5"), sky: new Color("#cfe0f0"), snow: new Color("#c6ccd6") };
-/** And in the barn, by its bulbs (Bulbs.tsx). */
-const LAMPS = { sun: new Color("#ffb468"), sky: new Color("#ffc78a"), snow: new Color("#a4683c") };
+/** And in the barn, where nothing is lit: what comes in at the doorway, and back off the red walls. */
+const BARN = { sun: new Color("#f0e2d0"), sky: new Color("#d6d6d8"), snow: new Color("#8f6a55") };
 
 /** Sunlight for Naji alone, from where Blender's sun is, with a tight shadow that follows him. */
-function Light({ at, inside, lamplight, bits }: { at: { current: Drive }; bits: Bits; inside: (x: number, z: number) => boolean; lamplight: (x: number, z: number) => number }) {
+function Light({ at, inside, shade, bits }: { at: { current: Drive }; bits: Bits; inside: (x: number, z: number) => boolean; shade: (x: number, z: number) => number }) {
   const sun = useRef<DirectionalLight>(null), sky = useRef<HemisphereLight>(null);
   const aim = useMemo(() => new Object3D(), []);
-  const odd = useRef(false), warm = useRef(0);
+  const odd = useRef(false), deep = useRef(0);
   useFrame((_, delta) => {
     const light = sun.current;
     if (!light || !sky.current) return;
-    // Out on the farm it is late afternoon: warmer sun, bluer sky, and more light back up off the snow.
+    // Out on the farm it is late afternoon: deeper sun, bluer sky, and more light back up off the snow.
     const { x, z } = at.current.at;
-    const lamps = (warm.current += (lamplight(x, z) - warm.current) * Math.min(1, delta * 4));
-    light.color.copy(NOON.sun).lerp(LATE.sun, air.value).lerp(LAMPS.sun, lamps);
-    light.intensity = 2.6 + 0.3 * air.value - 0.9 * lamps;
-    sky.current.intensity = 1.5 + 0.35 * air.value - 0.25 * lamps;
-    sky.current.color.copy(NOON.sky).lerp(LATE.sky, air.value).lerp(LAMPS.sky, lamps);
-    sky.current.groundColor.copy(NOON.snow).lerp(LATE.snow, air.value).lerp(LAMPS.snow, lamps);
+    const dim = (deep.current += (shade(x, z) - deep.current) * Math.min(1, delta * 4));
+    light.color.copy(NOON.sun).lerp(LATE.sun, air.value).lerp(BARN.sun, dim);
+    light.intensity = 2.6 + 0.3 * air.value - 1.3 * dim;
+    sky.current.intensity = 1.5 + 0.35 * air.value - 0.35 * dim;
+    sky.current.color.copy(NOON.sky).lerp(LATE.sky, air.value).lerp(BARN.sky, dim);
+    sky.current.groundColor.copy(NOON.snow).lerp(LATE.snow, air.value).lerp(BARN.snow, dim);
     glow.uOut.value += ((inside(x, z) ? 0 : 1) - glow.uOut.value) * Math.min(1, delta * 5);
     glow.uTime.value += Math.min(0.1, delta);
     // Snow gathers on his back in a minute or so, and is gone a few strides into a gallop.

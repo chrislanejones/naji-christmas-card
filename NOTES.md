@@ -107,10 +107,11 @@ bale by having over 300 triangles, and the new ones have about 170.
 `tools/tail.mjs` runs on `naji.glb` after naji-blender's make_web.sh: it swaps his tail for one made from photos of the real one
 (3,672 triangles, was 6,146).
 
-`tools/lamps.mjs` runs last of all, once, after `barn.mjs`, `stalls.mjs` and `trailer.mjs`. It lights the barn in paint: rays from its
-39 bulbs onto the boards and the floor, with shadows and the light off the walls. No live light, so it costs nothing to draw. It also takes
-out the bulbs (one dot each now, `src/Bulbs.tsx`), both sliding doors, and board faces nobody can see: about 2,500 triangles.
-To change the look, set `AMBER`, `POWER` and `DIM` at its top and run it on the `farm.glb` and `scene.json` from before it (commit 8fb2e00).
+`tools/lamps.mjs` runs last of all, once, after `barn.mjs`, `stalls.mjs` and `trailer.mjs`. It lights the barn's front in paint:
+rays from its 19 Christmas bulbs onto the boards, with shadows and the light off the walls. No live light, so it costs nothing to draw.
+Inside nothing is lit, so there is only the dimmed day. It also takes out the bulbs (one dot each now, `src/Bulbs.tsx`), the strings
+inside, both sliding doors, the crossed loft door, and board faces nobody can see: about 2,700 triangles.
+To change the look, set `KINDS` and `DIM` at its top and run it on the `farm.glb` and `scene.json` from before it (commit 8fb2e00).
 
 `tools/doors.mjs` runs before those and makes the barn doors plain boxes: 96 triangles each, was 768.
 
@@ -365,9 +366,9 @@ Not checked yet:
   spot up once, so they cost no triangles. Until the picture is there, and with `?extras=slow`, there are plain hills.
 - **The water tank**: bumped, it rocks on its edge in one piece, ice and jug with it (`rockTank` in `src/ice.ts`). Tipped over it
   is empty: the water's face goes, and `makeLining` in `src/Spill.tsx` shows its inside, with the line where the water stood.
-- **Five in the afternoon**: most of the neighbors' windows are dark, five are lit (`windows` in `src/house.ts`), and so are most bulbs
-  inside the barn. Along its front they are on, red, green, gold and blue, and the light on the boards has those colors too. `tools/lamps.mjs`
-  decides which are which and paints it. Over the doorway, where the crossed loft door was, hangs an old round barn lamp, off (`YardLamp` in `src/Bulbs.tsx`).
+- **Five in the afternoon**: most of the neighbors' windows are dark, five are lit (`windows` in `src/house.ts`), and nothing is
+  lit in the barn. Only the Christmas lights along its front are on. Two old green lamps are off (`BarnLamps` in `src/Bulbs.tsx`): a
+  gooseneck screwed to a square of white boards over the doorway, and one on a cord inside.
 - **The hat's ear holes** (`hole` in `src/cloth.ts`): the cloth is left out round each ear by its shader, with white fluff at the edge.
 - **The firs far off** are one surface for each tier now (`fir` in `src/house.ts`). Two cones nearly in the same place flickered.
 - **The hay bales** (`src/bale.ts`): straw drawn as the page loads (no download), slices, two strings of twine, loose straws and

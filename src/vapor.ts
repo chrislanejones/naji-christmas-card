@@ -5,21 +5,19 @@ type Look = { pool: number; life: number; small: number; big: number; thick: num
 
 export function makeVapor({ pool, life, small, big, thick, drag, rise }: Look) {
   const geometry = new BufferGeometry();
-  const start = new Float32Array(pool * 3), motion = new Float32Array(pool * 3), born = new Float32Array(pool).fill(-99), lamp = new Float32Array(pool);
+  const start = new Float32Array(pool * 3), motion = new Float32Array(pool * 3), born = new Float32Array(pool).fill(-99);
   geometry.setAttribute("position", new BufferAttribute(start, 3));
   geometry.setAttribute("motion", new BufferAttribute(motion, 3));
   geometry.setAttribute("born", new BufferAttribute(born, 1));
-  geometry.setAttribute("lamp", new BufferAttribute(lamp, 1));
   const n = (x: number) => x.toFixed(3);
   const material = new ShaderMaterial({
     uniforms: { uTime: { value: 0 }, uScale: { value: 400 } },
     vertexShader: /* glsl */ `
       attribute vec3 motion;
-      attribute float born, lamp;
+      attribute float born;
       uniform float uTime, uScale;
-      varying float vFade, vLamp;
+      varying float vFade;
       void main() {
-        vLamp = lamp;
         float age = uTime - born;
         float alive = step(0.0, age) * step(age, ${n(life)});
         float old = clamp(age / ${n(life)}, 0.0, 1.0);
@@ -32,11 +30,11 @@ export function makeVapor({ pool, life, small, big, thick, drag, rise }: Look) {
         gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: /* glsl */ `
-      varying float vFade, vLamp;
+      varying float vFade;
       void main() {
         float r = length(gl_PointCoord - 0.5) * 2.0;
         if (r > 1.0 || vFade <= 0.0) discard;
-        gl_FragColor = vec4(mix(vec3(0.95, 0.97, 1.0), vec3(1.0, 0.8, 0.5), vLamp), (1.0 - r) * (1.0 - r) * ${n(thick)} * (1.0 + 0.3 * vLamp) * vFade);
+        gl_FragColor = vec4(0.95, 0.97, 1.0, (1.0 - r) * (1.0 - r) * ${n(thick)} * vFade);
       }`,
     transparent: true,
     depthWrite: false,
@@ -47,15 +45,14 @@ export function makeVapor({ pool, life, small, big, thick, drag, rise }: Look) {
   let next = 0;
   return {
     points,
-    /** One puff from here, pushed this way (meters a second), at time t. `warm`: how much lamplight falls on it. */
-    puff(at: Vector3, push: Vector3, t: number, warm = 0) {
+    /** One puff from here, pushed this way (meters a second), at time t. */
+    puff(at: Vector3, push: Vector3, t: number) {
       const i = next;
       next = (next + 1) % pool;
       at.toArray(start, i * 3);
       push.toArray(motion, i * 3);
       born[i] = t;
-      lamp[i] = warm;
-      for (const name of ["position", "motion", "born", "lamp"]) geometry.getAttribute(name).needsUpdate = true;
+      for (const name of ["position", "motion", "born"]) geometry.getAttribute(name).needsUpdate = true;
     },
     clear() {
       born.fill(-99);

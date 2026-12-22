@@ -27,13 +27,13 @@ function makeRope() {
   return joined([painted(new TubeGeometry(new CatmullRomCurve3(spots), 12, 0.032, 6), lit), cap(a + 0.03), cap(b - 0.03)]);
 }
 
-/** The bulbs' warm light, on the straw and on the boards behind. */
+/** A little warm light of its own, on the straw and on the boards behind. */
 function glowPicture() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 64;
   const c = canvas.getContext("2d")!, g = c.createRadialGradient(32, 32, 2, 32, 32, 32);
-  g.addColorStop(0, "rgb(112 72 26)");
-  g.addColorStop(0.5, "rgb(48 29 9)");
+  g.addColorStop(0, "rgb(66 43 17)");
+  g.addColorStop(0.5, "rgb(28 17 6)");
   g.addColorStop(1, "rgb(0 0 0)");
   c.fillStyle = g;
   c.fillRect(0, 0, 64, 64);

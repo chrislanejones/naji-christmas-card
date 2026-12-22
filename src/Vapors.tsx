@@ -27,7 +27,7 @@ function makeVapors() {
   let blow = 0, ran = 0, wait = 6, breathing = false; // his snort: how much of it is left, how winded he is, and when the next one is due
   return {
     things: steam ? [breath.points, steam.points] : [breath.points],
-    step(t: number, scale: number, nose: Nose, { full, strides, at: here }: Drive, inside: (x: number, z: number) => boolean, lamplight: (x: number, z: number) => number) {
+    step(t: number, scale: number, nose: Nose, { full, strides, at: here }: Drive, inside: (x: number, z: number) => boolean) {
       breath.draw(t, scale);
       steam?.draw(t, scale);
       const dt = t - last;
@@ -84,12 +84,11 @@ function makeVapors() {
       due = out || blow > 0 ? due + dt : 0;
       if (due >= (blow > 0 ? EVERY / 2 : EVERY)) {
         due = 0;
-        const warm = lamplight(nose[0].at.x, nose[0].at.z);
         for (const from of nose) {
           n++;
           push.set(hash(n) - 0.5, hash(n + 0.3) - 0.5, hash(n + 0.6) - 0.5).multiplyScalar(0.4);
           // It leaves with his own speed and the air stops it, so at a gallop it streams back past his cheeks.
-          breath.puff(from.at, push.addScaledVector(from.way, blow > 0 ? 2.6 : run ? 2 : 0.9).add(going), t, warm);
+          breath.puff(from.at, push.addScaledVector(from.way, blow > 0 ? 2.6 : run ? 2 : 0.9).add(going), t);
         }
       }
 
@@ -117,12 +116,12 @@ function makeVapors() {
   };
 }
 
-export function Vapors({ nose, ground, inside, lamplight }: { nose: Nose; lamplight: (x: number, z: number) => number; ground: { current: Drive }; inside: (x: number, z: number) => boolean }) {
+export function Vapors({ nose, ground, inside }: { nose: Nose; ground: { current: Drive }; inside: (x: number, z: number) => boolean }) {
   const air = useMemo(() => makeVapors(), []);
   useEffect(() => () => air.drop(), [air]);
   useFrame(({ camera, size, viewport }) => {
     const fov = (camera as { fov?: number }).fov ?? 40;
-    air.step(show.t, (size.height * viewport.dpr) / (2 * Math.tan(fov * (Math.PI / 360))), nose, ground.current, inside, lamplight);
+    air.step(show.t, (size.height * viewport.dpr) / (2 * Math.tan(fov * (Math.PI / 360))), nose, ground.current, inside);
   });
   return air.things.map((thing) => <primitive key={thing.uuid} object={thing} />);
 }
