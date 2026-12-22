@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
 import { BufferAttribute, BufferGeometry, NormalBlending, ShaderMaterial, Vector3 } from "three";
+import type { Press } from "./Prints";
 import { show } from "./show";
 
 const POOL = 320; // flakes in flight at most
@@ -16,9 +17,11 @@ type Props = {
   ground: { current: { at: Vector3; full: number; yaw: number; slope: number; side: number } };
   /** A hoof has come down (for the sound of it). */
   onStep?: (hard: number) => void;
+  /** And for the print it leaves (Prints.tsx). */
+  press?: { current: Press | null };
 };
 
-export function Kicks({ feet, ground, onStep }: Props) {
+export function Kicks({ feet, ground, onStep, press }: Props) {
   const { geometry, material, start, motion, born } = useMemo(() => {
     const g = new BufferGeometry();
     const start = new Float32Array(POOL * 3);
@@ -82,7 +85,10 @@ export function Kicks({ feet, ground, onStep }: Props) {
     feet.forEach((hoof, h) => {
       const floor = g.at.y + gx * (hoof.x - g.at.x) + gz * (hoof.z - g.at.z);
       const down = hoof.y < floor + 0.09;
-      if (down && !state.down[h]) onStep?.(0.45 + 0.55 * g.full);
+      if (down && !state.down[h]) {
+        onStep?.(0.45 + 0.55 * g.full);
+        press?.current?.(hoof, g.yaw);
+      }
       if (down && !state.down[h] && g.full >= 0.5) {
         for (let k = 0; k < PER_STRIKE; k++) {
           const i = state.next;

@@ -25,6 +25,7 @@ import {
 } from "three";
 import { makeDirector, type Shot } from "./director";
 import { Kicks } from "./Kicks";
+import { Prints, type Press } from "./Prints";
 import { CardModel } from "./CardModel";
 import { INNER, madeView, PAGE, SPREAD, unfold, Y } from "./card";
 import { backUp, Naji, steer, type Drive, type Heading, type Riding } from "./Naji";
@@ -200,6 +201,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   const view = useRef<Shot>({ at: new Vector3(), look: new Vector3(), fov: 40 });
   const ahead = useMemo(() => new Vector3(), []);
   const feet = useMemo<Vector3[]>(() => [], []);
+  const press = useRef<Press | null>(null);
   const nose = useMemo<Nose>(() => [], []);
   const orbit = useRef<ComponentRef<typeof OrbitControls>>(null);
   const placedFor = useRef(0); // the card shape the settled camera was placed for
@@ -737,12 +739,13 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
           <Words file={urls.words} shadeFile={urls.shade} write={write} />
           <Naji drive={drive} file={urls.naji} feet={feet} nose={nose} />
           {level > 0 && !calm && <Vapors nose={nose} ground={drive} />}
-          <Kicks feet={feet} ground={drive} onStep={explore ? stepSound : undefined} />
+          <Kicks feet={feet} ground={drive} onStep={explore ? stepSound : undefined} press={press} />
         </group>
       </group>
       <group ref={extra} visible={false}>
         {strong && <primitive object={hay.mesh} />}
         {strong && <IceSheet file={urls.farm} />}
+        {level > 0 && <Prints land={getLand} pressRef={press} />}
         {strong && <Hens land={getLand} drive={drive} calm={calm} free={explore} />}
         {barn &&
           [
