@@ -55,8 +55,8 @@ export function rod(a: Vector3, b: Vector3, r: number, paint: string, sides = 7,
   const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), b.clone().sub(a).normalize());
   return painted(shape.applyQuaternion(turn).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2), paint);
 }
-/** A bent pipe through these spots. */
-export const pipe = (spots: Vector3[], r: number, paint: string) => painted(new TubeGeometry(new CatmullRomCurve3(spots, false, "catmullrom", 0.12), spots.length * 4, r, 6), paint);
+/** A bent pipe through these spots, in so many steps. */
+export const pipe = (spots: Vector3[], r: number, paint: string, steps = spots.length * 4, sides = 6) => painted(new TubeGeometry(new CatmullRomCurve3(spots, false, "catmullrom", 0.12), steps, r, sides), paint);
 
 /** Many shapes in one, for one draw. */
 export const joined = (parts: BufferGeometry[]) => {

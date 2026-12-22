@@ -28,7 +28,7 @@ const smooth = (rings: Ring[], each: number) => curved(rings.map((r) => ({ x: 0,
 
 /** One hen, facing +z, feet at 0. `bend`: how much of the neck's bend, which wing, which leg, and whether she is feathered there (else its own color).
  *  `quill`: where that spot is among her feathers, across them and along them toward the tail, and which kind: 0 body, 1 to 2 wing (shoulder to tip), 3 to 4 tail. */
-function henShape() {
+export function henShape() {
   const at: number[] = [], color: number[] = [], bend: number[] = [], quill: number[] = [], index: number[] = [], seams: [number, number][] = [];
   const point = (p: number[], c: number[], b: number[], q = [0, 0, 0]) => {
     at.push(...p);
@@ -37,8 +37,9 @@ function henShape() {
     quill.push(...q);
     return at.length / 3 - 1;
   };
-  /** A skin over rings, from her tail to her head: each has a middle (z, y), a half-width and half-height, and leans `tip` off upright. */
-  const tube = (rings: Required<Ring>[], sides: number, c: number[], b: (neck: number) => number[], wing = false) => {
+  /** A skin over rings, from her tail to her head: each has a middle (z, y), a half-width and half-height, and leans `tip` off upright.
+   *  `ends`: which end can be seen and is closed, "a" the first or "z" the last. Most are inside her, or come to a point. */
+  const tube = (rings: Required<Ring>[], sides: number, c: number[], b: (neck: number) => number[], wing = false, ends = "") => {
     const first = at.length / 3, wide = sides + 1;
     // How many rows of feathers lie between here and her head.
     const rows = rings.map(() => 0);
@@ -56,7 +57,7 @@ function henShape() {
       const p = first + i * wide + k;
       index.push(p, p + 1, p + wide, p + 1, p + wide + 1, p + wide);
     }
-    for (const [row, flip] of [[0, false], [rings.length - 1, true]] as const) for (let k = 1; k < sides - 1; k++) {
+    for (const [row, flip] of [[0, false], [rings.length - 1, true]] as const) for (let k = 1; k < sides - 1 && ends.includes(row ? "z" : "a"); k++) {
       const [p, q, s] = [first + row * wide, first + row * wide + k, first + row * wide + k + 1];
       index.push(p, ...(flip ? [q, s] : [s, q]));
     }
@@ -78,7 +79,7 @@ function henShape() {
     { z: 0.172, y: 0.413, w: 0.0335, h: 0.0385, tip: 1.4, neck: 1 },
     { z: 0.18, y: 0.437, w: 0.0285, h: 0.034, tip: 1.45, neck: 1 },
     { z: 0.18, y: 0.4545, w: 0.009, h: 0.012, tip: 1.5, neck: 1 },
-  ], 2), 16, WHITE, (neck) => [neck, 0, 0, 1]);
+  ], 2).filter((_, i) => i % 2 === 0 || i === 11 || i === 13), 12, WHITE, (neck) => [neck, 0, 0, 1], false, "a");
   /** A flat feather or a comb: strips from one edge to the other, seen from both sides. */
   const blade = (rows: number[][][], c: (row: number) => number[], b: number[], q?: (row: number, edge: number) => number[]) => {
     const all = rows.map((row, k) => row.map((p, e) => point(p, c(k), b, q?.(k, e))));
@@ -86,35 +87,35 @@ function henShape() {
   };
   // The tail: broad feathers with round ends in a tent, the longest in the middle, and shorter ones over their roots.
   for (const [many, size, high] of [[5, 1, 0], [4, 0.62, 0.012]]) for (let k = -many; k <= many; k++) {
-    const side = k / many, long = (0.185 - 0.05 * Math.abs(side) ** 1.5) * size, lean = 0.5 + 0.62 * Math.abs(side) + (size < 1 ? 0.12 : 0), T = [0, 0.3, 0.62, 0.86, 0.97, 1], wide = [0.012, 0.023, 0.028, 0.025, 0.014, 0.003];
+    const side = k / many, long = (0.185 - 0.05 * Math.abs(side) ** 1.5) * size, lean = 0.5 + 0.62 * Math.abs(side) + (size < 1 ? 0.12 : 0), T = size < 1 ? [0, 0.45, 0.88, 1] : [0, 0.4, 0.84, 0.965, 1], wide = size < 1 ? [0.012, 0.027, 0.024, 0.004] : [0.012, 0.026, 0.026, 0.015, 0.003];
     blade(T.map((t, i) => {
       const far = long * t, bow = lean + 0.42 * t * t, x = side * (0.03 + 0.05 * t * size), z = -0.158 - Math.sin(bow) * far, y = 0.305 + high + Math.cos(bow) * far;
-      return [-1, 1].map((e) => [x + e * 0.005 + 0.004 * side * i, y + e * wide[i] * size * Math.sin(bow), z - e * wide[i] * size * Math.cos(bow)]);
-    }), (row) => WHITE.map((v) => v * (0.62 + 0.07 * row) * (k % 2 ? 0.93 : 1)), [0, 0, 0, 1], (row, e) => [e * 2 - 1, k + 20, 3 + 0.98 * T[row]]);
+      return [-1, 1].map((e) => [x + e * 0.005 + 0.02 * side * t, y + e * wide[i] * size * Math.sin(bow), z - e * wide[i] * size * Math.cos(bow)]);
+    }), (row) => WHITE.map((v) => v * (0.62 + 0.35 * T[row]) * (k % 2 ? 0.93 : 1)), [0, 0, 0, 1], (row, e) => [e * 2 - 1, k + 20, 3 + 0.98 * T[row]]);
   }
   const head = () => [1, 0, 0, 0];
   // Her beak, a little hooked, in two halves.
-  tube(plain([{ z: 0.2, y: 0.411, w: 0.016, h: 0.013, tip: 0 }, { z: 0.228, y: 0.409, w: 0.011, h: 0.0095, tip: 0.1 }, { z: 0.25, y: 0.402, w: 0.0055, h: 0.006, tip: 0.3 }, { z: 0.26, y: 0.394, w: 0.0012, h: 0.002, tip: 0.5 }]), 6, HORN, head);
+  tube(plain([{ z: 0.2, y: 0.411, w: 0.016, h: 0.013, tip: 0 }, { z: 0.228, y: 0.409, w: 0.011, h: 0.0095, tip: 0.1 }, { z: 0.25, y: 0.402, w: 0.0055, h: 0.006, tip: 0.3 }, { z: 0.26, y: 0.394, w: 0.0012, h: 0.002, tip: 0.5 }]), 5, HORN, head);
   tube(plain([{ z: 0.2, y: 0.4, w: 0.012, h: 0.006, tip: 0 }, { z: 0.243, y: 0.396, w: 0.002, h: 0.0015, tip: 0 }]), 4, HORN.map((v) => v * 0.7), head);
   // Her comb: one thin red blade with five rounded points.
-  const comb = Array.from({ length: 21 }, (_, k) => {
-    const t = k / 20, z = 0.224 - 0.08 * t, base = 0.436 + 0.018 * Math.sin(Math.PI * Math.min(1, t * 1.15)), tall = 0.012 + 0.022 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
+  const comb = Array.from({ length: 16 }, (_, k) => {
+    const t = k / 15, z = 0.224 - 0.08 * t, base = 0.436 + 0.018 * Math.sin(Math.PI * Math.min(1, t * 1.15)), tall = 0.012 + 0.022 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95));
     return [z, base, base + tall * (0.42 + 0.58 * Math.abs(Math.sin(t * Math.PI * 5)) ** 0.7)];
   });
   for (const e of [-1, 1]) blade(comb.map(([z, lo, hi]) => [[e * 0.006, lo - 0.008, z], [e * 0.0016, hi, z]]), () => RED, [1, 0, 0, 0]);
   for (const s of [-1, 1]) {
     // A wattle hanging by her throat, and a small white ear.
-    tube(plain([{ x: s * 0.012, z: 0.196, y: 0.386, w: 0.004, h: 0.006, tip: 0 }, { x: s * 0.0145, z: 0.203, y: 0.374, w: 0.007, h: 0.016, tip: 0 }, { x: s * 0.015, z: 0.212, y: 0.367, w: 0.0075, h: 0.021, tip: 0 }, { x: s * 0.0145, z: 0.221, y: 0.369, w: 0.005, h: 0.015, tip: 0 }, { x: s * 0.013, z: 0.226, y: 0.374, w: 0.001, h: 0.003, tip: 0 }]), 6, RED, head);
+    tube(plain([{ x: s * 0.012, z: 0.196, y: 0.386, w: 0.004, h: 0.006, tip: 0 }, { x: s * 0.0145, z: 0.203, y: 0.374, w: 0.007, h: 0.016, tip: 0 }, { x: s * 0.015, z: 0.212, y: 0.367, w: 0.0075, h: 0.021, tip: 0 }, { x: s * 0.0135, z: 0.225, y: 0.372, w: 0.002, h: 0.007, tip: 0 }]), 5, RED, head);
     // Bare red skin round an amber eye with a black middle and a glint.
-    const round = (x: number, size: number, c: number[], y = 0.42, z = 0.198, N = 10) => {
+    const round = (x: number, size: number, c: number[], y = 0.42, z = 0.198, N = 8) => {
       const m = point([s * (x + 0.002), y, z], c, head()), rim = Array.from({ length: N }, (_, k) => point([s * x, y + Math.sin((k / N) * Math.PI * 2) * size, z + Math.cos((k / N) * Math.PI * 2) * size], c, head()));
       rim.forEach((v, k) => index.push(m, v, rim[(k + 1) % N]));
     };
     round(0.0315, 0.0155, RED.map((v) => v * 0.8));
     round(0.0342, 0.0074, [0.62, 0.22, 0.03]);
-    round(0.036, 0.0047, DARK);
-    round(0.0378, 0.0014, [1, 1, 1], 0.4222, 0.2, 5);
-    round(0.031, 0.007, [0.62, 0.5, 0.42], 0.403, 0.178, 7);
+    round(0.036, 0.0047, DARK, 0.42, 0.198, 6);
+    round(0.0378, 0.0014, [1, 1, 1], 0.4222, 0.2, 3);
+    round(0.031, 0.007, [0.62, 0.5, 0.42], 0.403, 0.178, 5);
     // Wings, folded tight to her sides: small feathers over the shoulder, long ones to the tip.
     tube(smooth([
       { x: s * 0.062, z: -0.205, y: 0.292, w: 0.003, h: 0.006, tip: -0.35, shade: 0.75 },
@@ -123,16 +124,16 @@ function henShape() {
       { x: s * 0.12, z: 0.0, y: 0.24, w: 0.02, h: 0.066, tip: 0.05 },
       { x: s * 0.112, z: 0.06, y: 0.246, w: 0.016, h: 0.052, tip: 0.25 },
       { x: s * 0.092, z: 0.1, y: 0.256, w: 0.004, h: 0.016, tip: 0.35 },
-    ], 2), 10, WHITE, () => [0, s, 0, 1], true);
+    ], 1), 7, WHITE, () => [0, s, 0, 1], true);
     // Thighs in soft feathers.
-    tube(plain([{ x: s * 0.052, z: -0.012, y: 0.17, w: 0.05, h: 0.055, tip: -Math.PI / 2, shade: 0.84 }, { x: s * 0.05, z: -0.006, y: 0.128, w: 0.038, h: 0.042, tip: -Math.PI / 2, shade: 0.78 }, { x: s * 0.047, z: 0, y: 0.1, w: 0.021, h: 0.023, tip: -Math.PI / 2, shade: 0.72 }, { x: s * 0.045, z: 0.002, y: 0.088, w: 0.009, h: 0.009, tip: -Math.PI / 2, shade: 0.68 }]), 8, WHITE, () => [0, 0, s, 1]);
+    tube(plain([{ x: s * 0.052, z: -0.012, y: 0.17, w: 0.05, h: 0.055, tip: -Math.PI / 2, shade: 0.84 }, { x: s * 0.05, z: -0.006, y: 0.128, w: 0.038, h: 0.042, tip: -Math.PI / 2, shade: 0.78 }, { x: s * 0.045, z: 0.002, y: 0.09, w: 0.012, h: 0.013, tip: -Math.PI / 2, shade: 0.7 }]), 6, WHITE, () => [0, 0, s, 1]);
     // Scaly shanks, and toes with claws: three in front and one behind.
     const leg = () => [0, 0, s, 0];
-    tube(plain([{ x: s * 0.045, z: 0, y: 0.105, w: 0.0088, h: 0.0095, tip: -Math.PI / 2 }, { x: s * 0.045, z: 0.002, y: 0.05, w: 0.0072, h: 0.0078, tip: -Math.PI / 2, shade: 0.9 }, { x: s * 0.045, z: 0.004, y: 0.008, w: 0.0095, h: 0.01, tip: -Math.PI / 2 }]), 6, YELLOW, leg);
+    tube(plain([{ x: s * 0.045, z: 0, y: 0.105, w: 0.0088, h: 0.0095, tip: -Math.PI / 2 }, { x: s * 0.045, z: 0.002, y: 0.05, w: 0.0072, h: 0.0078, tip: -Math.PI / 2, shade: 0.9 }, { x: s * 0.045, z: 0.004, y: 0.008, w: 0.0095, h: 0.01, tip: -Math.PI / 2 }]), 5, YELLOW, leg);
     for (const [a, long] of [[-0.5, 0.054], [0, 0.064], [0.5, 0.054], [Math.PI + 0.25 * s, 0.03]]) {
-      const [dx, dz] = [Math.sin(a), Math.cos(a)], rows = [[0, 0.0078, 0.011], [0.45, 0.0066, 0.0095], [0.8, 0.0056, 0.0075], [1, 0.0008, 0.002]].map(([t, w, y], i) =>
-        [[-1, 0], [0, 1], [1, 0]].map(([across, up]) => point([s * 0.045 + dx * long * t + dz * w * across, 0.002 + (y - 0.002) * up, 0.004 + dz * long * t - dx * w * across], (i > 2 ? HORN.map((v) => v * 0.35) : YELLOW).map((v) => v * (0.75 + 0.25 * up)), leg())));
-      for (let i = 0; i < 3; i++) for (let k = 0; k < 2; k++) index.push(rows[i][k], rows[i][k + 1], rows[i + 1][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]);
+      const [dx, dz] = [Math.sin(a), Math.cos(a)], rows = [[0, 0.0078, 0.011], [0.78, 0.0058, 0.0078], [1, 0.0008, 0.002]].map(([t, w, y], i) =>
+        [[-1, 0], [0, 1], [1, 0]].map(([across, up]) => point([s * 0.045 + dx * long * t + dz * w * across, 0.002 + (y - 0.002) * up, 0.004 + dz * long * t - dx * w * across], (i > 1 ? HORN.map((v) => v * 0.35) : YELLOW).map((v) => v * (0.75 + 0.25 * up)), leg())));
+      for (let i = 0; i < 2; i++) for (let k = 0; k < 2; k++) index.push(rows[i][k], rows[i][k + 1], rows[i + 1][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]);
     }
   }
   const shape = new BufferGeometry();

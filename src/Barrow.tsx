@@ -1,9 +1,9 @@
-// The muck barrow's looks (muck.ts is what it does): a green tray on one wheel, the heap, and the shovel. About 6,100
-// triangles in four draws, for everyone.
+// The muck barrow's looks (muck.ts is what it does): a green tray on one wheel, the heap, and the shovel. Just under
+// 3,000 triangles in four draws, for everyone.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {
-  BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderMaterial, TorusGeometry, Vector2, Vector3,
+  BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, LatheGeometry, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderMaterial, Vector2, Vector3,
 } from "three";
 import { V, joined, maker, painted, pipe, rod, rough } from "./shapes";
 import { LUMPS, type MuckBarrow } from "./muck";
@@ -41,13 +41,14 @@ function skin(rings: Vector3[][], bottom: boolean) {
 
 /** The wheel: a fat rubber tire with a tread, on a dished steel rim. Its middle is at 0, rolling along z. */
 function wheelShapes() {
-  // A true ring, so its outline is round, and rounder still where there is power to spare.
-  const N = level === 0 ? 32 : 56, SMALL = level === 0 ? 8 : 12, FAR = 0.176, FAT = 0.07;
-  const tire = new TorusGeometry(FAR, FAT, SMALL, N);
+  // Many steps round, so its outline is round, and few across. Its inner side is behind the rim, so it isn't there.
+  const N = level === 0 ? 32 : 48, ACROSS = 7, FAR = 0.176, FAT = 0.07;
+  const round = Array.from({ length: ACROSS + 1 }, (_, i) => (i / ACROSS - 0.5) * 4.6);
+  const tire = new LatheGeometry(round.map((a) => new Vector2(FAR + Math.cos(a) * FAT, Math.sin(a) * FAT)), N).rotateX(Math.PI / 2);
   const rubber = new Color("#1c1e1f"), mud = new Color("#6a5743");
   painted(tire, (p, i) => {
     const edge = (Math.hypot(p.x, p.y) - FAR) / FAT;
-    return rubber.clone().lerp(mud, edge > 0.1 ? 0.22 * rough(Math.floor((i % (N + 1) % N) / 2)) : 0);
+    return rubber.clone().lerp(mud, edge > 0.1 ? 0.22 * rough(Math.floor((Math.floor(i / (ACROSS + 1)) % N) / 2)) : 0);
   });
   // The tread: small slanted lugs, left and right by turns, that stand 4 mm out of it.
   const lugs = maker(), LUGS = level === 0 ? 0 : 34;
@@ -58,19 +59,15 @@ function wheelShapes() {
   for (let k = 0; k < LUGS; k++) for (const s of [-1, 1]) {
     const wide = (Math.PI * 2) / LUGS, a = (k + (s > 0 ? 0.5 : 0)) * wide, b = a + wide * 0.58, lean = wide * 0.45;
     const edge = (turn: number, out: number) => [0.06, 0.5, 0.95].map((over, n) => spot(turn + (lean * n) / 2, s * over, out));
-    const [p, q, p0, q0] = [edge(a, 0.004), edge(b, 0.004), edge(a, -0.001), edge(b, -0.001)];
-    for (const n of [0, 1]) {
-      lugs.quad([p[n], q[n], q[n + 1], p[n + 1]], "#303435");
-      lugs.quad([p0[n], p[n], p[n + 1], p0[n + 1]], "#0c0d0e");
-      lugs.quad([q[n], q0[n], q0[n + 1], q[n + 1]], "#0c0d0e");
-    }
+    const [p, q] = [edge(a, 0.004), edge(b, 0.004)];
+    for (const n of [0, 1]) lugs.quad([p[n], q[n], q[n + 1], p[n + 1]], "#303435");
   }
   const parts: BufferGeometry[] = LUGS ? [tire, lugs.done()] : [tire];
   const red = new Color("#b5322a"), steel = new Color("#8f979c");
   for (const s of [-1, 1]) {
     // From its middle out: the axle's nut, the hub, the deep dish, and the rolled edge that holds the tire.
-    const profile = [[0, 0.088], [0.013, 0.088], [0.014, 0.076], [0.028, 0.074], [0.031, 0.05], [0.045, 0.034], [0.085, 0.018], [0.1, 0.024], [0.108, 0.046], [0.117, 0.052], [0.124, 0.044]];
-    const dish = new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), level === 0 ? 20 : 36);
+    const profile = [[0, 0.088], [0.014, 0.08], [0.029, 0.072], [0.045, 0.034], [0.098, 0.02], [0.113, 0.052], [0.124, 0.044]];
+    const dish = new LatheGeometry(profile.map(([r, y]) => new Vector2(r, y)), level === 0 ? 18 : 26);
     dish.rotateX((s * Math.PI) / 2);
     parts.push(painted(dish, (p) => {
       const r = Math.hypot(p.x, p.y);
@@ -78,19 +75,18 @@ function wheelShapes() {
       return red.clone().multiplyScalar(r > 0.035 && r < 0.105 ? 0.72 : 1.05); // darker down in the dish
     }));
   }
-  parts.push(rod(V(0.098, 0.02, 0.03), V(0.108, 0.022, 0.062), 0.005, "#15181a", 6)); // the valve
+  parts.push(rod(V(0.098, 0.02, 0.03), V(0.108, 0.022, 0.062), 0.005, "#15181a", 4)); // the valve
   return parts.map((shape) => shape.rotateY(Math.PI / 2));
 }
 
 /** Its wheel is ahead (+z), its handles behind, its foot at 0. */
-function barrowShape() {
+export function barrowShape() {
   const parts: BufferGeometry[] = wheelShapes().map((shape) => shape.translate(0, 0.25, 0.86));
   // The tray: pressed steel, deep, higher in front, with a rolled lip. Muck has dried on low down.
   const slope = (high: number) => (z: number) => high + 0.06 * (z + 0.5) * Math.max(0, (high - 0.4) / 0.4);
   const lip = ring(0.445, -0.585, 0.7, 0.16, slope(0.806));
   const tray = skin([
     ring(0.17, -0.27, 0.2, 0.1, slope(0.4)),
-    ring(0.225, -0.33, 0.29, 0.12, slope(0.425)),
     ring(0.27, -0.38, 0.37, 0.14, slope(0.49)),
     ring(0.35, -0.48, 0.52, 0.15, slope(0.65)),
     ring(0.42, -0.56, 0.665, 0.16, slope(0.8)),
@@ -100,7 +96,7 @@ function barrowShape() {
   const green = new Color(GREEN), rust = new Color("#7b4b2c"), muck = new Color("#4a3a29");
   parts.push(painted(tray, (p, i) => {
     const low = Math.max(0, 1 - (p.y - 0.4) / 0.2);
-    return green.clone().multiplyScalar(0.88 + 0.2 * rough(i)).lerp(muck, low * 0.5 * rough(i + 9)).lerp(rust, i >= 120 && rough(i + 3) > 0.78 ? 0.6 : 0);
+    return green.clone().multiplyScalar(0.88 + 0.2 * rough(i)).lerp(muck, low * 0.5 * rough(i + 9)).lerp(rust, i >= 96 && rough(i + 3) > 0.78 ? 0.6 : 0);
   }));
   // Snow lies along the lip, thicker here and there, and has slid off where he was last loaded.
   const snowy = Array.from({ length: 24 }, (_, i) => i).filter((i) => i !== 14 && i !== 15 && i !== 5);
@@ -115,15 +111,15 @@ function barrowShape() {
   for (const s of [-1, 1]) {
     m.stick(V(s * 0.115, 0.262, 0.93), V(s * 0.262, 0.385, -0.3), 0.044, WOOD);
     m.stick(V(s * 0.262, 0.385, -0.3), V(s * 0.297, 0.592, -1.02), 0.044, WOOD);
-    parts.push(rod(V(s * 0.296, 0.588, -1.005), V(s * 0.307, 0.645, -1.22), 0.0325, DARK, 8, 0.029));
+    parts.push(rod(V(s * 0.296, 0.588, -1.005), V(s * 0.307, 0.645, -1.22), 0.0325, DARK, 7, 0.029));
     // Bent steel legs, braced to the tray, and the plate that holds the axle.
-    parts.push(pipe([V(s * 0.215, 0.39, 0.02), V(s * 0.255, 0.05, -0.22), V(s * 0.255, 0.016, -0.3), V(s * 0.255, 0.05, -0.38), V(s * 0.262, 0.4, -0.42)], 0.016, DARK));
+    parts.push(pipe([V(s * 0.215, 0.39, 0.02), V(s * 0.255, 0.05, -0.22), V(s * 0.255, 0.016, -0.3), V(s * 0.255, 0.05, -0.38), V(s * 0.262, 0.4, -0.42)], 0.016, DARK, 8, 5));
     m.quad([V(s * 0.098, 0.2, 0.82), V(s * 0.098, 0.2, 0.9), V(s * 0.12, 0.31, 0.92), V(s * 0.12, 0.31, 0.8)], DARK);
-    parts.push(rod(V(s * 0.185, 0.35, 0.36), V(s * 0.215, 0.5, 0.33), 0.012, DARK, 6)); // from the handle up to the tray
+    parts.push(rod(V(s * 0.185, 0.35, 0.36), V(s * 0.215, 0.5, 0.33), 0.012, DARK, 4)); // from the handle up to the tray
   }
-  parts.push(rod(V(-0.255, 0.1, -0.24), V(0.255, 0.1, -0.24), 0.013, DARK, 6), rod(V(-0.14, 0.25, 0.86), V(0.14, 0.25, 0.86), 0.014, STEEL, 7));
+  parts.push(rod(V(-0.255, 0.1, -0.24), V(0.255, 0.1, -0.24), 0.013, DARK, 5), rod(V(-0.14, 0.25, 0.86), V(0.14, 0.25, 0.86), 0.014, STEEL, 5));
   // The guard round the front of the wheel, to tip it over.
-  parts.push(pipe([V(-0.13, 0.28, 0.9), V(-0.12, 0.34, 1.12), V(0, 0.35, 1.18), V(0.12, 0.34, 1.12), V(0.13, 0.28, 0.9)], 0.013, DARK));
+  parts.push(pipe([V(-0.13, 0.28, 0.9), V(-0.12, 0.34, 1.12), V(0, 0.35, 1.18), V(0.12, 0.34, 1.12), V(0.13, 0.28, 0.9)], 0.013, DARK, 8, 5));
   parts.push(m.done());
   return joined(parts);
 }
@@ -145,7 +141,7 @@ function sheet(across: number, along: number, at: (u: number, v: number) => Vect
 }
 
 /** A stable scoop, lying along z with its blade in front and snow in it. */
-function shovelShape() {
+export function shovelShape() {
   const steel = new Color("#8d969b"), worn = new Color("#cdd3d6"), muck = new Color("#4a3a29"), snow = new Color(SNOW);
   const [from, to] = [0.38, 0.84];
   // The blade: round shoulders, sides that curl up, a cupped back, and a worn, slightly round edge in front.
@@ -155,26 +151,26 @@ function shovelShape() {
     return V(u * wide(v), -0.03 + 0.062 * Math.abs(u) ** 2.6 * (1 - 0.55 * v) + 0.045 * back - 0.012 * v, from + (to - from) * v - 0.035 * u * u * v);
   };
   const parts = [
-    sheet(10, 9, blade, (u, v) => steel.clone().multiplyScalar(0.78 + 0.3 * Math.abs(u)).lerp(worn, v > 0.85 ? 0.85 : 0).lerp(muck, v > 0.4 && v < 0.85 ? 0.45 * rough(Math.round(u * 5) + v * 90) : 0)),
+    sheet(8, 6, blade, (u, v) => steel.clone().multiplyScalar(0.78 + 0.3 * Math.abs(u)).lerp(worn, v > 0.85 ? 0.85 : 0).lerp(muck, v > 0.4 && v < 0.85 ? 0.45 * rough(Math.round(u * 5) + v * 90) : 0)),
     // The snow in it: a low heap, thin at its edges.
-    sheet(8, 6, (u, v) => {
-      const p = blade(u * 0.8, 0.12 + 0.66 * v), heap = (1 - u * u) * Math.sin(Math.PI * v);
-      return p.setY(p.y + 0.003 + 0.04 * heap * (0.75 + 0.5 * rough(Math.round(u * 4) + v * 60)));
+    sheet(6, 4, (u, v) => {
+      const p = blade(u * 0.8, 0.17 + 0.61 * v), heap = (1 - u * u) * Math.sin(Math.PI * v);
+      return p.setY(p.y + 0.006 + 0.04 * heap * (0.75 + 0.5 * rough(Math.round(u * 4) + v * 60)));
     }, () => snow),
     // The socket runs down onto the blade, with two rivets through it.
-    rod(V(0, 0.012, 0.2), V(0, 0.012, 0.36), 0.0235, "#7d868b", 12, 0.026),
-    rod(V(0, 0.012, 0.36), V(0, -0.016, 0.56), 0.026, "#7d868b", 12, 0.004),
-    ...[0.235, 0.3].map((z) => rod(V(0, 0.03, z), V(0, 0.041, z), 0.007, "#d5dadd", 6, 0.004)),
+    rod(V(0, 0.012, 0.2), V(0, 0.012, 0.36), 0.0235, "#7d868b", 8, 0.026),
+    rod(V(0, 0.012, 0.36), V(0, -0.016, 0.56), 0.026, "#7d868b", 8, 0.004),
+    ...[0.235, 0.3].map((z) => rod(V(0, 0.03, z), V(0, 0.041, z), 0.007, "#d5dadd", 4, 0.004)),
     // The handle, a little thicker in the middle, as ash ones are.
-    rod(V(0, 0.004, -0.62), V(0, 0.012, -0.2), 0.0165, WOOD, 10, 0.0205),
-    rod(V(0, 0.012, -0.2), V(0, 0.012, 0.21), 0.0205, WOOD, 10, 0.019),
+    rod(V(0, 0.004, -0.62), V(0, 0.012, -0.2), 0.0165, WOOD, 7, 0.0205),
+    rod(V(0, 0.012, -0.2), V(0, 0.012, 0.21), 0.0205, WOOD, 7, 0.019),
     // The D: a steel collar, two bent arms, and a wooden bar to hold.
-    rod(V(0, 0.003, -0.67), V(0, 0.004, -0.58), 0.019, DARK, 10, 0.021),
-    ...[-1, 1].map((s) => pipe([V(0, 0.003, -0.655), V(s * 0.032, 0.002, -0.69), V(s * 0.057, 0, -0.735), V(s * 0.06, 0, -0.8)], 0.0095, DARK)),
-    rod(V(-0.068, 0, -0.795), V(0.068, 0, -0.795), 0.0155, WOOD, 10),
+    rod(V(0, 0.003, -0.67), V(0, 0.004, -0.58), 0.019, DARK, 7, 0.021),
+    ...[-1, 1].map((s) => pipe([V(0, 0.003, -0.655), V(s * 0.032, 0.002, -0.69), V(s * 0.057, 0, -0.735), V(s * 0.06, 0, -0.8)], 0.0095, DARK, 6, 5)),
+    rod(V(-0.068, 0, -0.795), V(0.068, 0, -0.795), 0.0155, WOOD, 7),
   ];
   // A dusting of snow along the top of the handle.
-  parts.push(sheet(2, 9, (u, v) => V(u * 0.013, (Math.abs(u) > 0.5 ? 0.02 : 0.031 + 0.007 * rough(Math.round(v * 9))), -0.5 + 0.66 * v), () => snow));
+  parts.push(sheet(2, 5, (u, v) => V(u * 0.013, (Math.abs(u) > 0.5 ? 0.02 : 0.031 + 0.007 * rough(Math.round(v * 9))), -0.5 + 0.66 * v), () => snow));
   return joined(parts);
 }
 
