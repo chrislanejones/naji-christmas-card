@@ -1,10 +1,12 @@
 // The thumb pads for a touch screen: the left one rides him, push the knob the way you want him to go. The
 // right one looks around. They write straight into `ride` or `look` (x right, z toward you), no React updates.
 import { useRef, type PointerEvent } from "react";
-import { Eye } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Eye } from "lucide-react";
 import { look, ride } from "./ride";
 
 const DEAD = 0.25; // a little slack in the middle, so a resting thumb doesn't move him
+const STRAIGHT = 0.26; // and this far off straight up, down or across (about 15 degrees) still counts as straight
+const straighten = (v: number) => (Math.sign(v) * Math.max(0, Math.abs(v) - STRAIGHT)) / (1 - STRAIGHT);
 
 const send = (view: boolean, x: number, z: number) => void Object.assign(view ? look : ride, { x, z });
 
@@ -25,8 +27,11 @@ export function Pad({ view = false }: { view?: boolean }) {
     }
     if (knob.current) knob.current.style.translate = `${x * r * 0.6}px ${z * r * 0.6}px`;
     const on = far > DEAD;
-    // Riding is all or nothing. Looking is slow near the middle and quick at the rim.
-    const push = !on ? 0 : view ? (Math.min(1, far) - DEAD) / (1 - DEAD) : 1;
+    // Riding is all or nothing. Looking is very slow near the middle and quicker at the rim.
+    const push = !on ? 0 : view ? ((Math.min(1, far) - DEAD) / (1 - DEAD)) ** 1.6 : 1;
+    const thumbs = Math.max(Math.hypot(x, z), 1e-6);
+    x = straighten(x / thumbs);
+    z = straighten(z / thumbs);
     const long = Math.max(Math.hypot(x, z), 1e-6);
     send(view, (x / long) * push, (z / long) * push);
   };
@@ -56,6 +61,7 @@ export function Pad({ view = false }: { view?: boolean }) {
       onPointerCancel={end}
       onLostPointerCapture={end}
     >
+      {!view && [ChevronUp, ChevronRight, ChevronDown, ChevronLeft].map((Arrow, i) => <Arrow key={i} className="pad-arrow" />)}
       <span ref={knob}>{view && <Eye />}</span>
     </div>
   );

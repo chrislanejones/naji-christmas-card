@@ -857,7 +857,7 @@ button {
   position: absolute;
   left: 22px;
   bottom: 58px;
-  width: 116px;
+  width: 128px;
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -883,6 +883,14 @@ button {
   }
 }
 
+/* A phone on its side is too short for that: beside the buttons instead. */
+@media (orientation: landscape) and (max-height: 420px) and (not ((hover: hover) and (pointer: fine))) {
+  .hint-ride {
+    top: 12px;
+    max-width: min(20rem, calc(100% - 290px));
+  }
+}
+
 /* Upright phones have nothing at the top now, so the hint goes there, and the pad keeps clear of the buttons. */
 @media (orientation: portrait) and (max-width: 700px) and (not ((hover: hover) and (pointer: fine))) {
   .hint-ride {
@@ -898,7 +906,7 @@ button {
   }
   /* The squares go on top of the view pad. */
   .bar:has(.back-to-card) {
-    bottom: 144px;
+    bottom: 156px;
   }
 }
 
@@ -913,7 +921,31 @@ button {
   color: var(--pine-deep);
 }
 
+.pad .pad-arrow {
+  position: absolute;
+  width: 28px;
+  height: 28px;
+  stroke-width: 3;
+}
+
+.pad-arrow:nth-of-type(1) {
+  top: 3px;
+}
+
+.pad-arrow:nth-of-type(2) {
+  right: 3px;
+}
+
+.pad-arrow:nth-of-type(3) {
+  bottom: 3px;
+}
+
+.pad-arrow:nth-of-type(4) {
+  left: 3px;
+}
+
 .pad span {
+  position: relative; /* over the arrows */
   display: grid;
   place-items: center;
   width: 46px;

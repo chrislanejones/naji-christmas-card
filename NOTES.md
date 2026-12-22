@@ -263,7 +263,9 @@ flying bits and new ice bumps stop.
   the old chiptune plays instead. A song plays once, then the button says Play again. Turning it off sticks for the
   visit. The hoof, hay, bump and ice sounds are made in code, with their own button in Explore, off to begin with.
   Fast and medium devices get sound. The icons are Lucide's.
-- **Touch screens** have two pads in Explore (`src/Pad.tsx`): left rides, right turns the view.
+- **Touch screens** have two pads in Explore (`src/Pad.tsx`): left (with the arrows) rides, right (the eye)
+  turns the view, slowly near its middle. On an upright phone the camera rides 9.7 m behind him, not 6.5 (`away` in
+  `src/World.tsx`), and goes back there after the barn or a tree has pushed it in.
 - **The water tank**, once tipped and empty, slides, spins and tumbles when he hits it (`kickTank` in `src/ice.ts`).
 - Replay goes back to the closed card, which opens again by itself.
 - Hills: `seat()` in `src/World.tsx` stands his front and back feet on the ground and eases the bumps.

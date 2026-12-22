@@ -63,6 +63,7 @@ export function forgetDownloads() {
 }
 
 // Where the sun is in Blender, so Naji's live light matches the farm's painted light.
+const THUMBS = window.matchMedia("(pointer: coarse)").matches; // a touch screen: looking around is calmer
 const SUN = new Vector3(0.453, -0.665, -0.593).normalize();
 
 /** His shadow is drawn at half the size on phones: a little softer, and a quarter of the work. */
@@ -234,6 +235,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   const probe = useMemo(() => ({ x: 0, z: 0 }), []);
   const rodeLast = useRef(false);
   const aimedLast = useRef(false);
+  const away = useRef({ far: 6.5, aspect: 0 }); // how far behind him the camera rides, and the screen that was for
   const want = useMemo<Heading>(() => ({ x: 0, z: 0 }), []);
   const spare = useMemo(() => new Vector3(), []);
   const { camera, size, gl, scene: world, invalidate } = useThree();
@@ -602,14 +604,19 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   }
 
   /** Explore: the camera rides along behind him; drag to look around him. */
-  function follow(cam: PerspectiveCamera, dt: number) {
+  function follow(cam: PerspectiveCamera, dt: number, aspect: number) {
     const controls = orbit.current;
     const d = drive.current;
-    spare.copy(d.at).y += 1.1;
+    spare.copy(d.at).y += aspect < 0.75 && THUMBS ? 0.45 : 1.1; // an upright phone's buttons are low, so he stands higher
     if (!controls) return;
+    if (away.current.aspect !== aspect) {
+      // An upright phone is narrow, so there he is further off. A pinch or the wheel changes it.
+      away.current = { far: 6.5 * Math.min(1.5, Math.max(1, 0.75 / aspect)), aspect };
+    }
+    const { far: wanted } = away.current;
     if (!aimedLast.current) {
       aimedLast.current = true;
-      cam.position.set(d.at.x - Math.sin(d.yaw) * 6.5, d.at.y + 2.8, d.at.z - Math.cos(d.yaw) * 6.5);
+      cam.position.set(d.at.x - Math.sin(d.yaw) * wanted * 0.97, d.at.y + 1.1 + wanted * 0.25, d.at.z - Math.cos(d.yaw) * wanted * 0.97);
       controls.target.copy(spare);
       cam.fov = 45;
       cam.updateProjectionMatrix();
@@ -625,13 +632,18 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       cam.position.y += dy;
       cam.position.z += dz;
     }
+    // The barn and the trees push the camera in close (below). Out of there, it drops back again.
+    if (!dragging.current) {
+      const now = cam.position.distanceTo(controls.target);
+      if (now > 0.1) cam.position.sub(controls.target).multiplyScalar(1 + (wanted / now - 1) * (1 - Math.exp(-dt * 1.6))).add(controls.target);
+    }
     // The second thumb pad: round him, and up over his back or down beside him.
     if (look.x !== 0 || look.z !== 0) {
       draggedAt.current = performance.now() - 900; // once let go, it swings back behind him sooner than after a drag
       const from = cam.position.sub(controls.target);
       const far = from.length();
-      const round = Math.atan2(from.x, from.z) - look.x * 2.4 * dt;
-      const up = Math.min(1.25, Math.max(0.08, Math.asin(from.y / far) - look.z * 1.2 * dt));
+      const round = Math.atan2(from.x, from.z) - look.x * 1.5 * dt;
+      const up = Math.min(1.25, Math.max(0.08, Math.asin(from.y / far) - look.z * 0.7 * dt));
       from.set(Math.sin(round) * Math.cos(up), Math.sin(up), Math.cos(round) * Math.cos(up)).multiplyScalar(far).add(controls.target);
     }
     // Swing round behind him while he goes forward, unless you are looking around yourself.
@@ -660,7 +672,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     const aspect = size.width / Math.max(1, size.height);
     const controls = orbit.current;
     if (explore) {
-      follow(cam, Math.min(delta, 0.05));
+      follow(cam, Math.min(delta, 0.05), aspect);
       placedFor.current = 0; // back to the card: the greeting view is placed again
       return;
     }
@@ -770,13 +782,16 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
         onEnd={() => {
           dragging.current = false;
           draggedAt.current = performance.now();
+          const o = orbit.current;
+          if (explore && o) away.current.far = o.object.position.distanceTo(o.target);
         }}
+        rotateSpeed={explore && THUMBS ? 0.5 : 1}
         enabled={(done || explore) && !made}
         enablePan={false}
         enableDamping={false}
         // Riding: close behind him, all the way round. The greeting: a little drag either way.
         minDistance={explore ? 2.5 : 6}
-        maxDistance={explore ? 11 : 18}
+        maxDistance={explore ? 13 : 18}
         minPolarAngle={explore ? 0.25 : 0.05}
         maxPolarAngle={explore ? 1.4 : 0.95}
         minAzimuthAngle={explore ? -Infinity : -0.7}
