@@ -348,6 +348,23 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       puff(effects, at, "bandpass", 2600, 0.5, 0.09 * hard, 0.7, 0.12);
       for (let i = 0; i < 7; i++) puff(effects, at + some(0.25, 0.8), "lowpass", some(380, 700), 0.7, some(0.1, 0.22) * hard, 0.09, 0.008);
     },
+    /** The outhouse door on its dry hinges, on its way open. */
+    creak(at: number, hard: number) {
+      const long = some(0.5, 0.65), own = some(0.9, 1.1);
+      const o = new OscillatorNode(ctx, { type: "sawtooth", frequency: 60 }), all = new GainNode(ctx, { gain: 0 });
+      o.frequency.setValueAtTime(38 * own, at).linearRampToValueAtTime(72 * own, at + long * 0.6).linearRampToValueAtTime(46 * own, at + long);
+      for (const [hz, loud] of [[780, 1], [1430, 0.7], [2350, 0.35]]) o.connect(new BiquadFilterNode(ctx, { type: "bandpass", frequency: hz * own, Q: 11 })).connect(new GainNode(ctx, { gain: loud })).connect(all);
+      all.connect(yard);
+      all.gain.setValueAtTime(0, at).linearRampToValueAtTime(0.32 * hard, at + 0.08).setValueAtTime(0.32 * hard, at + long * 0.6).linearRampToValueAtTime(0, at + long);
+      o.start(at);
+      o.stop(at + long + 0.05);
+    },
+    /** And clapping shut: wood on wood, and the latch. */
+    clap(at: number, hard: number) {
+      tone(yard, at, 190, 0.26 * hard, 0.1, "sine", 95);
+      puff(yard, at, "bandpass", 1100, 1.6, 0.24 * hard, 0.05);
+      puff(yard, at + 0.05, "bandpass", 2700, 4, 0.1 * hard, 0.025);
+    },
     /** A bush under his feet: twigs, leaves, and the snow coming off. */
     bush(at: number, hard: number) {
       puff(effects, at, "bandpass", 1500, 0.6, 0.26 * hard, 0.25, 0.03);
@@ -606,6 +623,8 @@ export const sound = {
   whinny: (near: number) => play("whinny", (b, t) => b.whinny(t, near), 1),
   answer: () => play("answer", (b, t) => b.whinny(t, 1.5, true), 1.5),
   martins: (hard: number) => play("martins", (b, t) => b.martins(t, hard), 1),
+  creak: (hard: number) => play("creak", (b, t) => b.creak(t, hard), 0.8),
+  clap: (hard: number) => play("clap", (b, t) => b.clap(t, hard), 0.12),
   flit: () => play("flit", (b, t) => b.flit(t), 2),
   slide: (hard: number) => play("slide", (b, t) => b.slide(t, hard), 0.8),
   bush: (hard: number) => play("bush", (b, t) => b.bush(t, hard), 0.3),

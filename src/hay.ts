@@ -5,6 +5,7 @@
 // ones they are solid and stay put (`block`). See strong.ts.
 // No physics engine: a few numbers for each piece, and still pieces cost nothing.
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
+import { onEnd, onSide, PAPER, strawPicture } from "./bale";
 import type { Farmland } from "./explore";
 import { loaded } from "./load";
 import { baleMoves, baleSnow } from "./pop";
@@ -61,7 +62,7 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
   const flakes: Flake[] = bales.flatMap((b) =>
     Array.from({ length: FLAKES }, () => ({ ...body(new Vector3(), 0, b.half.clone().setZ(b.half.z / FLAKES)), ways: b.ways, out: false, slot: 0 })),
   );
-  const mesh = new InstancedMesh(flakeShape(), new MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: DoubleSide }), flakes.length);
+  const mesh = new InstancedMesh(flakeShape(), new MeshBasicMaterial({ map: strawPicture(), vertexColors: true, toneMapped: false, side: DoubleSide }), flakes.length);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.visible = false;
@@ -269,13 +270,16 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
 
 /** One flake, 1 by 1 by 1: a lumpy slab with straws sticking out all round it. */
 function flakeShape() {
-  const at: number[] = [], color: number[] = [];
+  const at: number[] = [], color: number[] = [], uv: number[] = [];
   // The same lump every time, so a reload looks the same.
   let seed = 7;
   const rand = (a: number, b: number) => a + ((seed = (seed * 16807) % 2147483647) / 2147483647) * (b - a);
-  const corner = (p: number[], shade: number) => {
+  // `on`: its place in the picture of straw. The loose straws are plain gold.
+  const corner = (p: number[], shade: number, on?: number[]) => {
     at.push(...p);
-    color.push(0.8 * shade, 0.59 * shade, 0.27 * shade);
+    uv.push(...(on ?? PAPER));
+    if (on) color.push(shade, shade, shade);
+    else color.push(0.8 * shade, 0.59 * shade, 0.27 * shade);
   };
   const N = 5;
   const lump = new Map<string, number[]>();
@@ -299,7 +303,10 @@ function flakeShape() {
           });
           for (let t = 0; t < 6; t += 3) {
             const shade = rand(0.74, 0.92);
-            for (let k = 0; k < 3; k++) corner(p[t + k], shade);
+            for (let k = 0; k < 3; k++) {
+              const q = p[t + k].map((n) => Math.min(1, Math.max(0, n + 0.5)));
+              corner(p[t + k], shade, axis === 2 ? onEnd(q[0], q[1]) : onSide(0.4 + 0.1 * q[2], q[axis ? 0 : 1]));
+            }
           }
         }
       }
@@ -329,5 +336,6 @@ function flakeShape() {
   const shape = new BufferGeometry();
   shape.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
   shape.setAttribute("color", new BufferAttribute(new Float32Array(color), 3));
+  shape.setAttribute("uv", new BufferAttribute(new Float32Array(uv), 2));
   return shape;
 }

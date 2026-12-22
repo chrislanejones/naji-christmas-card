@@ -7,6 +7,7 @@ import {
   BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Matrix4, Mesh, MeshDepthMaterial, MeshStandardMaterial, RepeatWrapping,
   RGBADepthPacking, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, type Vector3,
 } from "three";
+import { baleCap, baleShape, strawPicture } from "./bale";
 import { HALF, LOAD, leaning } from "./load";
 import { BALES, baleMoves, baleSnow, barnUp, pop } from "./pop";
 import type { Farmland } from "./explore";
@@ -16,7 +17,7 @@ import { V, joined, maker, painted, pipe, rod, rough } from "./shapes";
 import { level, strong } from "./strong";
 import { settles } from "./settle";
 
-const BLACK = "#2a2e32", EDGE = "#363b40", SILVER = "#b4bbc0", SNOW = "#f4f8fc", RED = "#c4161c", STRAW = "#c79a4c", STRAP = "#5a3524";
+const BLACK = "#2a2e32", EDGE = "#363b40", SILVER = "#b4bbc0", SNOW = "#f4f8fc", RED = "#c4161c";
 const TIRE = 0.33, HUB = 0.322, OUT = 0.9; // the tire's radius, the axle's height, and how far out the wheels stand
 
 // ---------------------------------------------------------------- pictures
@@ -283,25 +284,11 @@ const snow = (m: ReturnType<typeof maker>, x0: number, x1: number, z0: number, z
   }
 };
 
-/** One of the bales on it, tied with twine, and its snow. */
-function bale(b: number, { deck }: TrailerSpot) {
-  const m = maker(), cap = maker();
-  const { x, z, turn } = LOAD[b], [hw, h, hl] = [HALF.x, HALF.y * 2, HALF.z], c = Math.cos(turn), n = Math.sin(turn), cut = 0.035;
-  const at = (u: number, y: number, v: number) => V(x + u * c + v * n, deck + y, z - u * n + v * c);
-  // Along it in steps, so the twine can pull it in.
-  const rows = [-1, -0.5, -0.45, -0.4, 0.4, 0.45, 0.5, 1];
-  const round = (t: number) => {
-    const tight = Math.abs(Math.abs(t) - 0.45) < 0.01 ? 0.018 : 0, w = hw - tight, y0 = tight / 2, y1 = h - tight;
-    return [[-w, y0 + cut], [-w + cut, y0], [w - cut, y0], [w, y0 + cut], [w, y1 - cut], [w - cut, y1], [-w + cut, y1], [-w, y1 - cut]].map(([u, y]) => at(u, y, t * hl));
-  };
-  rows.slice(1).forEach((t, i) => {
-    const [p, q] = [round(rows[i]), round(t)], tied = Math.abs(Math.abs((t + rows[i]) / 2) - 0.45) < 0.04;
-    for (let k = 0; k < 8; k++) m.quad([p[k], q[k], q[(k + 1) % 8], p[(k + 1) % 8]], tied ? STRAP : STRAW, tied ? 1 : 0.88 + 0.2 * rough(b * 40 + i * 9 + k));
-  });
-  for (const t of [-1, 1]) { const p = round(t); m.quad([p[7], p[0], p[3], p[4]], STRAW, 0.94); m.quad([p[0], p[1], p[2], p[3]], STRAW, 0.9); m.quad([p[4], p[5], p[6], p[7]], STRAW); }
-  snow(cap, x - hw + 0.005, x + hw - 0.005, z - hl + 0.01, z + hl - 0.01, deck + h, 0.075, b * 31);
-  return [m.done(), cap.done()];
-}
+/** One of the bales on it, and its snow (bale.ts). */
+const bale = (b: number, { deck }: TrailerSpot) => {
+  const { x, z, turn } = LOAD[b], stands = new Matrix4().makeRotationY(turn).setPosition(x, deck + HALF.y, z);
+  return [baleShape(HALF, 20 + b), baleCap(HALF, 20 + b)].map((shape) => shape.applyMatrix4(stands));
+};
 
 /** Everything of one plain color: the frame, the hitch, the lights and the snow. */
 function frame({ long, wide, deck, ramp }: TrailerSpot) {
@@ -430,7 +417,7 @@ function makeTrailer(spot: TrailerSpot) {
   group.position.fromArray(spot.at);
   group.rotation.copy(leaning(spot));
   // The bales are on their own, for when he sends them flying: where each has got to, on top of where it was loaded.
-  const straw = new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: DoubleSide });
+  const straw = new MeshStandardMaterial({ map: strawPicture(), vertexColors: true, roughness: 0.9, side: DoubleSide });
   const load = LOAD.map((_, b) => bale(b, spot).map((shape) => {
     const mesh = new Mesh(shape, straw);
     mesh.castShadow = mesh.receiveShadow = true;

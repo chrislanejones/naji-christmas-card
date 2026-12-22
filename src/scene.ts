@@ -33,7 +33,7 @@ export type SceneData = {
    * bales, and how far each tree's branches reach (for the camera). A bale's `turn`
    * is the way its narrow side faces.
    */
-  solid: { circles: number[][]; rails: number[][]; trees: number[][]; bales: { at: V3; wide: number; long: number; tall: number; turn: number }[] };
+  solid: { circles: number[][]; rails: number[][]; trees: number[][]; bales: Bale[] };
   greeting: { lines: Record<"top" | "low", { outline: V3[] }> };
 };
 
@@ -204,3 +204,6 @@ export const smoother = (x: number) => {
   const c = Math.min(1, Math.max(0, x));
   return c * c * c * (c * (c * 6 - 15) + 10);
 };
+
+/** Where a bale of hay lies, and its size. */
+export type Bale = { at: V3; wide: number; long: number; tall: number; turn: number };

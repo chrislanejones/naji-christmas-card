@@ -262,7 +262,7 @@ function useCoverPicture(name: string, from: string) {
   useEffect(() => {
     let live = true;
     const img = new Image();
-    img.src = `${import.meta.env.BASE_URL}naji-hat.jpg`;
+    img.src = `${import.meta.env.BASE_URL}naji-hat.webp`;
     Promise.all([img.decode().catch(() => {}), document.fonts.load('110px "Pacifico"').catch(() => {})]).then(() => {
       if (!live) return;
       drawCover(state.canvas, img, name, from);

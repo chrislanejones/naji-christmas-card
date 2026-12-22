@@ -23,6 +23,7 @@ import {
   Vector3,
   type Mesh,
   type Texture,
+  DoubleSide, FrontSide,
 } from "three";
 import { air, SUN } from "./air";
 import { glow } from "./glow";
@@ -39,7 +40,8 @@ import type { TreatGame } from "./Treat";
 import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
 import { Barrow } from "./Barrow";
-import { Outhouse } from "./Outhouse";
+import { restack, strawPicture } from "./bale";
+import { knockOuthouse, Outhouse, passOuthouse } from "./Outhouse";
 import { Trailer } from "./Trailer";
 import { makeBarrow } from "./muck";
 import { makeBushes } from "./bushes";
@@ -59,7 +61,7 @@ import { offRoad, upClose } from "./road";
 import { plantFirs } from "./firs";
 import { knockPole, Martins } from "./Martins";
 import { knockTree, stepTrees } from "./trees";
-import { MARTINS } from "./privy";
+import { MARTINS, OUTHOUSE } from "./privy";
 import { growLeaves } from "./leaves";
 import { Friend } from "./Friend";
 import { hear, mood } from "./mood";
@@ -67,7 +69,7 @@ import { onHim } from "./settle";
 import { makeJug } from "./jug";
 import { barnUp, pop, popUp } from "./pop";
 import { download, type Urls } from "./downloads";
-import { makeRoad, makeRun, smooth, smoother, type SceneData } from "./scene";
+import { makeRoad, makeRun, smooth, smoother, type Bale, type SceneData } from "./scene";
 import { clear, PEEL, peel, show, TIME, WHITE, written } from "./show";
 
 // The files are built in Blender (./make_card.sh in the Naji folder, web_farm.py --card) and
@@ -649,6 +651,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       const touched = land.pushOut(probe, 0.34) || ((stack || muck === "solid") && "solid");
       if (!touched) continue;
       solid = true;
+      if (!calm && Math.hypot(probe.x - OUTHOUSE.x, probe.z - OUTHOUSE.z) < OUTHOUSE.r + 0.36) knockOuthouse(probe.x, probe.z, vx, vz);
       const tree = calm ? null : knockTree(scene.solid.trees, probe.x, probe.z, vx, vz);
       if (tree) treeSnow(tree, vx, vz);
       if (Math.hypot(probe.x - MARTINS.x, probe.z - MARTINS.z) < MARTINS.r + 0.36) {
@@ -683,6 +686,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     // One knock as he runs into something, not a rattle all along the fence.
     if (solid && !leaning.current && pace > 0.8) sound.thud(Math.min(1, pace * 0.22));
     leaning.current = solid;
+    if (!calm) passOuthouse(d.at.x, d.at.z, pace);
     stepTrees(dt);
     hay.step(dt, land);
     const thump = barrow.step(dt, land);
@@ -948,7 +952,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   return (
     <>
       <group ref={land} visible={false}>
-        <Land file={urls.farm} doors={scene.doors} trees={scene.solid.trees} road={scene.road.points} explore={explore} near={explore || visit} at={drive} />
+        <Land file={urls.farm} doors={scene.doors} trees={scene.solid.trees} bales={scene.solid.bales} road={scene.road.points} explore={explore} near={explore || visit} at={drive} />
       </group>
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>
@@ -1059,7 +1063,7 @@ function nearGround(ground: Mesh) {
   };
 }
 
-function Land({ file, doors, trees, road, explore, near, at }: { file: string; doors: SceneData["doors"]; trees: number[][]; road: number[][]; explore: boolean; near: boolean; at: { current: Drive } }) {
+function Land({ file, doors, trees, bales, road, explore, near, at }: { file: string; doors: SceneData["doors"]; trees: number[][]; bales: Bale[]; road: number[][]; explore: boolean; near: boolean; at: { current: Drive } }) {
   const shade = useRef<ReturnType<typeof nearGround> | null>(null);
   const { scene } = useGLTF(file);
   const catcher = useMemo(() => popUp(new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -16, clippingPlanes: EDGES }), "ground"), []);
@@ -1096,8 +1100,10 @@ function Land({ file, doors, trees, road, explore, near, at }: { file: string; d
       if (!mesh.isMesh || mesh.userData.painted) return;
       const old = mesh.material as MeshBasicMaterial;
       const kind = /ground/i.test(mesh.name) ? "ground" : /snow_?field/i.test(mesh.name) ? "field" : /hay/i.test(mesh.name) ? "hay" : /\bice\b|_ice/i.test(mesh.name) ? "ice" : /door/i.test(mesh.name) ? "barn" : "tagged";
+      if (kind === "hay") restack(mesh, bales);
       mesh.material = popUp(new MeshBasicMaterial({
-        map: old.map ?? null,
+        map: kind === "hay" ? strawPicture() : (old.map ?? null),
+        side: kind === "hay" ? DoubleSide : FrontSide,
         vertexColors: Boolean(mesh.geometry.getAttribute("color")),
         toneMapped: false,
         fog: false,
@@ -1128,7 +1134,7 @@ function Land({ file, doors, trees, road, explore, near, at }: { file: string; d
       ground.userData.near = shade.current;
       ground.parent?.add(copy);
     }
-  }, [scene, catcher, road, trees]);
+  }, [scene, catcher, road, trees, bales]);
   return <primitive object={scene} />;
 }
 

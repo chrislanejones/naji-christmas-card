@@ -19,7 +19,6 @@ const SIZES = {
   photo: [520, 693],
   blender: [520, 693],
   refs: [900, 450],
-  "toy-first": [520, 520],
   toy: [520, 520],
   stitches: [800, 640],
   bones: [420, 280], // one of 16 side by side: a stride (style.css)
@@ -52,17 +51,12 @@ const PAGES: Page[] = [
   },
   {
     title: "First he was a toy",
-    words: ["The first Naji I built in Blender was a stuffed toy made of felt, with sewn seams, a Santa hat and a candy cane he could pick up."],
+    words: ["The first Naji I built in Blender was a stuffed toy made of felt, with a Santa hat and a candy cane he could pick up. Every stitch in his seams is its own piece of thread."],
     pics: [
-      ["toy-first", "The first toy Naji, orange felt with dotted seams, holding a candy cane."],
-      ["toy", "The later toy Naji in a Santa hat, with a boot on one front leg."],
+      ["stitches", "Close-up of the toy's big brown eye, with thread stitches running through fuzzy felt."],
+      ["toy", "The toy Naji in a Santa hat, holding a candy cane, with a boot on one front leg."],
     ],
     under: "The boot is real too: he wears one some years to keep the flies off an old injury.",
-  },
-  {
-    title: "All that thread",
-    pics: [["stitches", "Close-up of the toy's big brown eye, with thread stitches running through fuzzy felt."]],
-    under: "Every stitch is its own piece of thread.",
   },
   {
     title: "Then he got real",
@@ -107,7 +101,7 @@ const PAGES: Page[] = [
   },
   {
     title: "He had to fit on a phone",
-    words: ["Millions of hairs won’t load on a phone. So his fur became a painting, his mane and tail became flat ribbons, and he came down to 35,000 triangles. All the 3D files add up to about 1.2 MB."],
+    words: ["Millions of hairs won’t load on a phone. So his fur became a painting, his mane and tail became flat ribbons, and he came down to 35,000 triangles. All the 3D files add up to about 1.1 MB."],
     pics: [
       ["solid", "Naji galloping uphill in the card."],
       ["wire", "The same moment drawn as a net of triangles."],
@@ -136,7 +130,8 @@ const PAGES: Page[] = [
   {
     title: "About Naji",
     words: [
-      "Naji is a chestnut Arabian gelding. His name means “survivor.” We met him in Virginia, where he saw plenty of snow. Last week he moved down to Princess Place Preserve, Florida, so this may be his last snow for a while.",
+      "Naji is a chestnut Arabian gelding. His name means “survivor,” and he earned it. Before we met him, when he was still a stallion, his whole herd died. He was the only one who lived.",
+      "He lived in Louisa County, Virginia, where he saw plenty of snow. Last week he moved down to Princess Place Preserve, Florida, so this may be his last snow for a while.",
       "The Santa hat and the red blanket are new. He’s putting up with them.",
     ],
     pics: [["solid", "Naji in his Santa hat and red blanket, galloping uphill in the card."]],

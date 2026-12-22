@@ -127,7 +127,7 @@ four, and thins the letters: 10,000 triangles for the longer line, was 13,300.
 
 | Other file | What | Size |
 |---|---|---|
-| `naji-hat.jpg`, `reveal-*.jpg` | Cover art, the fallback greeting | 23 to 78 KB each |
+| `naji-hat.webp`, `reveal-*.webp` | Cover art, the fallback greeting | 11 to 27 KB each |
 
 To change the words, see the top of `card_naji.py` in the Naji folder. The cover uses the same
 font, Pacifico.
@@ -303,7 +303,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
   `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he goes a little slower up
   hills and at full speed down. On fast devices each leg also reaches the ground under its own hoof (`reach`).
 - The riding hint goes away after 20 seconds, or with its x.
-- The story pictures are in `public/made/` (16 webp files, about 800 KB). Each is fetched as
+- The story pictures are in `public/made/` (17 webp files, about 730 KB). Each is fetched as
   its page in About comes up, one page ahead. They come from the photos and renders in `naji-blender`, and from the card.
 - He can walk into the barn's empty side, and the camera stays inside the walls with him (`indoors` in
   `src/explore.ts`).
@@ -349,7 +349,15 @@ Not checked yet:
 - **The nativity** (`src/Nativity.tsx`, `public/nativity.glb`): the lit plastic one from Grandma's yard, in the stall without
   Naji's portrait. `tools/nativity.mjs` took it from 9,800 triangles to 3,466 and from four draws to one. It is fetched (135 KB)
   only once Explore is pressed. Naji can put his head in over the manger, but not walk through it.
-- Reduced motion: no tree snow, and no bird takes off as he goes by.
+- **The outhouse** (`src/Outhouse.tsx`): when he bumps into it, or goes by close in front (the fence keeps him off it there), it rocks, the door creaks open a little and claps shut. From the
+  hens' side you can see the toilet in there. It is drawn only while the door is open. The house itself has about 430
+  triangles, was about 630.
+- **The hay bales** (`src/bale.ts`): straw drawn as the page loads (no download), slices, two strings of twine, loose straws and
+  a soft pillow of snow. The farm's bales, the two on the trailer and the slices of a broken bale all use it. The plain boxes
+  in `farm.glb` are swapped out when it loads; only their tags (`_POP`, `_CAP`) are still used.
+- **Pictures**: all WebP, squeezed as far as you can't see it, also the ones inside the `.glb` files. Only `preview.jpg` is a
+  JPEG, because some messaging apps don't show a WebP in a link preview.
+- Reduced motion: no tree snow, the outhouse stays shut, and no bird takes off as he goes by.
 
 ### Naji feels alive, the stalls are open, and the trailer gives (12-22-2026, earlier)
 

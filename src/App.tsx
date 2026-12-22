@@ -261,7 +261,7 @@ export function App({ name, from }: { name: string; from: string }) {
       <div className="closed" data-gone={open && (takeover || failed)}>
         <div className="under" aria-hidden="true" />
         <button ref={cover} className="cover" data-open={open} data-named={name.length > 22 ? "long" : Boolean(name)} inert={open} onClick={openCard}>
-          <img className="art" src={`${BASE}naji-hat.jpg`} alt="" width={400} height={400} />
+          <img className="art" src={`${BASE}naji-hat.webp`} alt="" width={400} height={400} />
           <span className="greeting">Merry Christmas{name && `, ${name}`}</span>
           {from && <span className="from">from {from}</span>}
           <span className="hint">
@@ -469,8 +469,8 @@ function Fallback({ canRetry, onRetry }: { canRetry: boolean; onRetry: () => voi
   return (
     <div className="fallback">
       <picture>
-        <source media="(max-aspect-ratio: 1/1)" srcSet={`${BASE}reveal-tall.jpg`} />
-        <img src={`${BASE}reveal-wide.jpg`} alt="“Merry Christmas from Chris, Becky, Naji and the cats” in red felt letters on a snowy hill." />
+        <source media="(max-aspect-ratio: 1/1)" srcSet={`${BASE}reveal-tall.webp`} />
+        <img src={`${BASE}reveal-wide.webp`} alt="“Merry Christmas from Chris, Becky, Naji and the cats” in red felt letters on a snowy hill." />
       </picture>
       <p className="fallback-words">
         Merry Christmas <span>from Chris, Becky, Naji and the cats</span>
