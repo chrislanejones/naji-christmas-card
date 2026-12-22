@@ -64,3 +64,17 @@ export const joined = (parts: BufferGeometry[]) => {
   for (const p of parts) p.dispose();
   return shape;
 };
+
+/** More steps between the ones given, each number on a smooth curve through them (Catmull-Rom). */
+export function curved<T extends Record<string, number>>(steps: T[], each: number): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < steps.length - 1; i++) for (let k = 0; k < each; k++) {
+    const t = k / each, all = [steps[Math.max(0, i - 1)], steps[i], steps[i + 1], steps[Math.min(steps.length - 1, i + 2)]];
+    out.push(Object.fromEntries(Object.keys(steps[i]).map((key) => {
+      const [a, b, c, d] = all.map((s) => s[key]);
+      return [key, b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))];
+    })) as T);
+  }
+  out.push(steps[steps.length - 1]);
+  return out;
+}

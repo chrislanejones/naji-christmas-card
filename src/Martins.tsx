@@ -4,14 +4,14 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {
-  BufferGeometry, CircleGeometry, Color, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3,
+  BufferGeometry, CircleGeometry, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh,
+  MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { Farmland } from "./explore";
 import { MARTINS } from "./privy";
 import { barnUp, pop } from "./pop";
 import { settles } from "./settle";
-import { joined, maker, painted, rod, V } from "./shapes";
+import { curved, joined, maker, painted, rod, V } from "./shapes";
 import { level } from "./strong";
 
 const TALL = 3.5, FLOOR = 0.4, W = 0.6, IN = 0.27, OUT = 0.46; // the pole, one floor, half its width, and the walls and porches from the middle
@@ -67,29 +67,180 @@ function build() {
   return joined(parts.map((p) => (p.deleteAttribute("uv"), p)));
 }
 
-/** One bird, facing +z, feet at 0. `wing`: which side's wing a point is on, 0 the body. */
+const SIDES = 12;
+/** Her middle and thickness from tail to beak, lying flat as in flight. */
+const RINGS = curved([
+  { z: -0.112, y: 0.079, w: 0.007, h: 0.004 }, { z: -0.085, y: 0.078, w: 0.015, h: 0.012 }, { z: -0.045, y: 0.076, w: 0.0255, h: 0.0265 }, { z: 0, y: 0.077, w: 0.0325, h: 0.035 },
+  { z: 0.038, y: 0.082, w: 0.0325, h: 0.034 }, { z: 0.064, y: 0.092, w: 0.026, h: 0.028 }, { z: 0.084, y: 0.101, w: 0.0225, h: 0.0245 }, { z: 0.104, y: 0.104, w: 0.021, h: 0.0215 },
+  { z: 0.119, y: 0.102, w: 0.0135, h: 0.0135 }, { z: 0.1235, y: 0.101, w: 0.007, h: 0.006 },
+], 2);
+
+/** One purple martin, facing +z, feet at 0, lying flat with its wings out: the shader folds them and sits it up.
+ *  `part`: across its feathers, along them, and what it is: 0 body, 1 wing, 2 tail, 3 its own color, 4 a foot. `folded`: where a wing's point lies when folded. */
 function birdShape() {
-  const at: number[] = [], color: number[] = [], wing: number[] = [], index: number[] = [];
-  const point = (x: number, y: number, z: number, shade: number, w = 0) => {
-    at.push(x, y, z);
-    color.push(shade, shade, shade);
-    return wing.push(w) - 1;
+  const at: number[] = [], color: number[] = [], part: number[] = [], folded: number[] = [], side: number[] = [], index: number[] = [], seams: number[][] = [];
+  const point = (p: number[], q: number[], c = [1, 1, 1], f = p, w = 0) => {
+    at.push(...p);
+    color.push(...c);
+    part.push(...q);
+    folded.push(...f);
+    return side.push(w) - 1;
   };
-  const RINGS = [[-0.1, 0.075, 0.008, 0.006], [-0.055, 0.075, 0.022, 0.022], [0, 0.078, 0.031, 0.034], [0.045, 0.09, 0.028, 0.032], [0.07, 0.112, 0.022, 0.024], [0.09, 0.122, 0.022, 0.022], [0.108, 0.12, 0.012, 0.012], [0.135, 0.114, 0.001, 0.001]];
-  const rows = RINGS.map(([z, y, w, h]) => Array.from({ length: 6 }, (_, k) => point(Math.cos((k / 6) * 6.283) * w, y + Math.sin((k / 6) * 6.283) * h, z, z > 0.11 ? 0.25 : 1 + 0.35 * Math.sin((k / 6) * 6.283))));
-  for (let i = 1; i < rows.length; i++) for (let k = 0; k < 6; k++) {
-    const n = (k + 1) % 6;
-    index.push(rows[i - 1][k], rows[i - 1][n], rows[i][k], rows[i - 1][n], rows[i][n], rows[i][k]);
-  }
+  const grid = (rows: number[][], flip = false) => {
+    for (let i = 1; i < rows.length; i++) for (let k = 0; k < rows[i].length - 1; k++) {
+      const [a, b, c, d] = [rows[i - 1][k], rows[i - 1][k + 1], rows[i][k], rows[i][k + 1]];
+      index.push(...(flip ? [a, c, b, b, c, d] : [a, b, c, b, d, c]));
+    }
+  };
+  // `part.x` on the body: how far up its side, -1 under it to 1 along its back, so the hen's pale belly has an edge.
+  grid(RINGS.map((r) => {
+    const row = Array.from({ length: SIDES + 1 }, (_, k) => {
+      const a = (k / SIDES) * Math.PI * 2 - Math.PI / 2;
+      return point([Math.cos(a) * r.w, r.y + Math.sin(a) * r.h, r.z], [k / SIDES, r.z, 0]);
+    });
+    seams.push([row[0], row[SIDES]]);
+    return row;
+  }));
+  const round = (z: number) => {
+    let i = 1;
+    while (i < RINGS.length - 1 && RINGS[i].z < z) i++;
+    const [a, b] = [RINGS[i - 1], RINGS[i]], t = Math.min(1, Math.max(0, (z - a.z) / (b.z - a.z)));
+    return { y: a.y + (b.y - a.y) * t, w: a.w + (b.w - a.w) * t, h: a.h + (b.h - a.h) * t };
+  };
+  const BEAK = [0.02, 0.019, 0.022];
+  // A short wide beak, hooked a little.
+  grid([[0.118, 0.0105, 0.0065, 0.1], [0.131, 0.0055, 0.0045, 0.0985], [0.1405, 0.0006, 0.0008, 0.0955]].map(([z, w, h, y]) => Array.from({ length: 7 }, (_, k) => point([Math.cos((k / 6) * 6.2832) * w, y + Math.sin((k / 6) * 6.2832) * h, z], [0, 0, 3], BEAK))));
   for (const s of [-1, 1]) {
-    // A forked tail, and long pointed wings held straight out: the shader folds them.
-    const [a, b, c, d] = [point(0, 0.078, -0.08, 0.8), point(s * 0.014, 0.076, -0.09, 0.8), point(s * 0.036, 0.066, -0.2, 0.55), point(s * 0.004, 0.07, -0.15, 0.6)];
-    index.push(a, b, c, a, c, d);
-    const w = [[0.02, 0.035], [0.02, -0.045], [0.1, -0.05], [0.105, 0.045], [0.24, -0.06]].map(([x, z], i) => point(s * x, 0.1, z, [1.1, 0.7, 0.6, 1, 0.5][i], s));
-    index.push(w[0], w[1], w[2], w[0], w[2], w[3], w[3], w[2], w[4]);
+    // A big dark eye with a glint, set into the side of its head.
+    for (const [size, out, c, dy, dz] of [[0.0052, 0.0006, [0.004, 0.004, 0.005], 0, 0], [0.0014, 0.0026, [0.9, 0.93, 1], 0.0017, 0.0015]] as const) {
+      const x = 0.0192 + out, m = point([s * (x + size * 0.35), 0.1075 + dy, 0.1075 + dz], [0, 0, 3], [...c]);
+      const rim = Array.from({ length: 8 }, (_, k) => point([s * x, 0.1075 + dy + Math.sin((k / 8) * 6.2832) * size, 0.1075 + dz + Math.cos((k / 8) * 6.2832) * size], [0, 0, 3], [...c]));
+      rim.forEach((v, k) => index.push(m, ...(s > 0 ? [rim[(k + 1) % 8], v] : [v, rim[(k + 1) % 8]])));
+    }
+    // A forked tail: six feathers a side, the outer ones longest.
+    const T = [0, 0.4, 0.8, 1];
+    for (let k = 0; k < 6; k++) {
+      const far = k / 5, long = 0.088 + 0.034 * far ** 1.6, spread = (0.02 + 0.2 * far) * s, wide = [0.0035, 0.0055, 0.0055, 0.0022];
+      grid(T.map((t, i) => [-1, 1].map((e) => point([Math.sin(spread) * long * t + s * 0.004 * far + e * wide[i], 0.081 - 0.0012 * k, -0.092 - Math.cos(spread) * long * t], [e, t, 2], [1, 1, 1]))));
+    }
+    // A long wing: broad by the body, bent at the wrist and swept back to a point. Its back edge is cut into feathers.
+    const N = 18, rows: number[][] = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, front = 0.046 + 0.05 * t - 0.17 * t ** 2.1, chord = 0.084 * (1 - t ** 2.6) ** 0.9 * (1 - 0.32 * t) + 0.002, cut = t > 0.12 && i % 2 ? 0.007 : 0;
+      const row: number[] = [];
+      for (let k = 0; k <= 3; k++) {
+        const c = k / 3, z = front - (chord - (k === 3 ? cut : 0)) * c;
+        const open = [s * (0.022 + 0.232 * t), 0.094 + 0.006 * Math.sin(c * Math.PI) * (1 - t), z];
+        // Folded: along its side, the front edge low and the back edge over its back, the points crossing past its tail.
+        const fz = 0.062 - 0.262 * t ** 0.86, r = round(fz), up = (-0.5 + 1.5 * c) * (1 - t) ** 0.7 + 0.62 * (1 - (1 - t) ** 0.7);
+        const w = Math.max(r.w, 0.012) + 0.004, h = Math.max(r.h, 0.01) + 0.003;
+        row.push(point(open, [c, t, 1], [1, 1, 1], [s * Math.cos(up) * w * (1 - 0.35 * t), r.y + Math.sin(up) * h + 0.004 * t, fz], s));
+      }
+      rows.push(row);
+    }
+    grid(rows, s > 0);
+    // Short legs, and toes round the rail.
+    const FOOT = [0.045, 0.036, 0.034];
+    const leg = (a: number[], b: number[], w: number) => grid([a, b].map((p) => [-1, 0, 1].map((e) => point([p[0] + e * w, p[1], p[2] + (e ? 0 : w)], [0, 0, 4], FOOT))));
+    leg([s * 0.012, 0.045, -0.004], [s * 0.013, 0.004, 0], 0.0026);
+    for (const a of [-0.4, 0, 0.4, Math.PI]) leg([s * 0.013, 0.005, 0], [s * 0.013 + Math.sin(a) * 0.018, 0.0005, Math.cos(a) * 0.018], 0.0018);
   }
-  return { at, color, wing, index };
+  const shape = new BufferGeometry();
+  for (const [name, list, size] of [["position", at, 3], ["color", color, 3], ["part", part, 3], ["folded", folded, 3], ["wing", side, 1]] as const) shape.setAttribute(name, new Float32BufferAttribute(list, size));
+  shape.setIndex(index);
+  shape.computeVertexNormals();
+  const n = shape.getAttribute("normal"), va = V(0, 0, 0), vb = V(0, 0, 0);
+  for (const [a, b] of seams) {
+    va.fromBufferAttribute(n, a).add(vb.fromBufferAttribute(n, b)).normalize();
+    for (const i of [a, b]) n.setXYZ(i, va.x, va.y, va.z);
+  }
+  return shape;
 }
+
+/** Folds or beats its wings, sits it up, turns its head, and paints its feathers: a male glossy violet-blue all over, a hen
+ *  gray and brown with a pale belly. */
+const plumage = (shader: WebGLProgramParametersWithUniforms) => {
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", /* glsl */ `#include <common>
+      attribute float wing; attribute vec3 part; attribute vec3 folded; attribute vec4 pose; // pose: the wings' beat (below -1 folded), its head's turn, its nod, and whether it is a hen
+      varying vec3 vPart; varying float vHen; varying float vShut;
+      vec3 turned(vec3 p, float real) {
+        float head = part.z > 3.5 || part.z == 1.0 || part.z == 2.0 ? 0.0 : smoothstep(0.05, 0.085, position.z);
+        vec3 nape = vec3(0.0, 0.092, 0.07) * real;
+        float a = pose.y * head, n = pose.z * head;
+        vec3 q = p - nape;
+        q.yz = vec2(q.y * cos(n) - q.z * sin(n), q.y * sin(n) + q.z * cos(n));
+        p = vec3(q.x * cos(a) + q.z * sin(a), q.y, q.z * cos(a) - q.x * sin(a)) + nape;
+        if (pose.x < -1.0 && part.z < 3.5) { // it sits up, but its feet stay flat
+          vec3 hip = vec3(0.0, 0.055, 0.0) * real;
+          q = p - hip;
+          float t = -0.62 + 0.42 * head * (1.0 - real); // its face looks ahead, not up
+          p = vec3(q.x, q.y * cos(t) - q.z * sin(t), q.y * sin(t) + q.z * cos(t)) + hip;
+        }
+        return p;
+      }`)
+    .replace("#include <beginnormal_vertex>", /* glsl */ `#include <beginnormal_vertex>
+      if (abs(wing) > 0.5 && pose.x < -1.0) objectNormal = normalize(vec3(wing * 0.75, 0.62, 0.12));
+      objectNormal = turned(objectNormal, 0.0);`)
+    .replace("#include <begin_vertex>", /* glsl */ `#include <begin_vertex>
+      vPart = part; vHen = pose.w; vShut = step(pose.x, -1.0);
+      if (abs(wing) > 0.5) {
+        if (pose.x < -1.0) transformed = folded;
+        else {
+          float far = abs(position.x) - 0.022;
+          transformed.y += (sin(pose.x) * 0.8 + 0.12) * far + sin(pose.x - 0.9) * 4.2 * far * far * 0.9; // the tip trails the beat
+          transformed.x -= wing * abs(sin(pose.x)) * far * 0.22;
+        }
+      }
+      if (part.z > 3.5 && pose.x > -1.0) transformed = vec3(0.0, 0.06, -0.02); // feet tucked away in the air
+      transformed = turned(transformed, 1.0);`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", /* glsl */ `#include <common>
+      varying vec3 vPart; varying float vHen; varying float vShut;
+      float own(vec2 c) { return fract(sin(dot(c, vec2(12.99, 78.23))) * 43758.5); }
+      float gloss = 0.0;`)
+    .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
+      if (vPart.z < 2.5) {
+        vec3 he, she;
+        float lit = 0.0;
+        if (vPart.z < 0.5) { // small round feathers in rows, tail to head
+          vec2 q = vec2(vPart.x * 22.0, -vPart.y * 95.0);
+          float soft = clamp(1.4 - 2.0 * max(fwidth(q.x), fwidth(q.y)), 0.0, 1.0);
+          float row = floor(q.y), x = fract(q.x + 0.5 * mod(row, 2.0)) - 0.5, end = 0.4 + 0.6 * sqrt(max(0.0, 1.0 - 3.9 * x * x)), v = fract(q.y);
+          float id = own(vec2(mod(floor(q.x + 0.5 * mod(row, 2.0)), 22.0), row));
+          lit = soft * (0.3 * smoothstep(0.55, 1.0, v / end) * step(v, end) - 0.32 * step(end, v) + 0.22 * (id - 0.5));
+          float back = 0.5 - 0.5 * cos(vPart.x * 6.283); // 0 under it, 1 on its back
+          he = vec3(0.011, 0.012, 0.062);
+          gloss = 0.7 + 0.6 * id;
+          float breast = smoothstep(0.0, 0.06, vPart.y);
+          vec3 under = mix(vec3(0.5, 0.48, 0.45), vec3(0.2, 0.185, 0.18), breast) * (1.0 - soft * 0.35 * step(0.55, id) * smoothstep(0.3, 0.7, v));
+          she = mix(under, mix(vec3(0.062, 0.058, 0.066), vec3(0.15, 0.14, 0.14), smoothstep(0.1, 0.118, vPart.y)), smoothstep(0.42, 0.62, back + 0.12 * (id - 0.5)));
+        } else { // long feathers, each edged a little paler
+          bool wing = vPart.z < 1.5;
+          // Open, a wing's quills fan out behind it; shut, they lie lengthwise, one under the other.
+          float lane = wing ? mix(vPart.y * 9.0 + 0.5 + vPart.x * 0.35, vPart.x * 4.5 + vPart.y * 3.2, vShut) : vPart.x * 0.5, f = fract(lane), soft = clamp(1.4 - 3.0 * fwidth(lane), 0.0, 1.0);
+          float quills = wing ? mix(smoothstep(0.3, 0.42, vPart.x), smoothstep(0.2, 0.32, vPart.y), vShut) : 1.0;
+          lit = soft * quills * (0.55 * smoothstep(0.8, 0.95, f) - 0.45 * (1.0 - smoothstep(0.0, 0.25, f)));
+          float cover = mix(vPart.x * 9.0, vPart.y * 26.0 + 0.5 * step(0.5, fract(vPart.x * 3.0)), vShut);
+          lit += wing ? soft * (1.0 - quills) * 0.3 * (smoothstep(0.5, 0.9, fract(cover)) - 0.4) : 0.0;
+          he = mix(vec3(0.012, 0.012, 0.045), vec3(0.016, 0.014, 0.02), quills);
+          she = vec3(0.05, 0.043, 0.042);
+          gloss = 1.0 - 0.8 * quills;
+        }
+        diffuseColor.rgb = mix(he, she, vHen) * (1.0 + lit);
+        gloss *= (1.0 - 0.88 * vHen) * (1.0 + lit);
+      }`)
+    .replace("#include <opaque_fragment>", /* glsl */ `
+      { // The shine turns from blue to violet as it turns from you.
+        float turn = saturate(dot(normal, normalize(vViewPosition)));
+        vec3 sheen = mix(vec3(0.09, 0.03, 0.2), vec3(0.02, 0.055, 0.25), smoothstep(0.25, 0.85, turn));
+        outgoingLight += gloss * sheen * (0.22 + 0.5 * saturate(normalize(vNormal).y * 0.6 + 0.4)) * 0.5;
+      }
+      #include <opaque_fragment>`);
+};
+
+/** From one side to the other, quickly but not at once. */
+const quick = (v: number, soft: number) => Math.max(-1, Math.min(1, v / soft));
 
 type Bird = { home: Vector3; turn: number; at: Vector3; speed: Vector3; mode: "sits" | "goes" | "gone" | "back"; clock: number; from: Vector3 };
 /** Where each sits (from the pole's foot), which way it faces, and whether it is a hen: those are gray and brown. */
@@ -109,29 +260,15 @@ function makeMartins() {
   shade.scale(0.5, 0.36, 1).rotateX(-Math.PI / 2).rotateY(0.92).translate(0.2, 0.025, -0.22);
   const soft = new Mesh(shade, new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }));
 
-  const { at, color, wing, index } = birdShape(), shape = new BufferGeometry();
-  shape.setAttribute("position", new Float32BufferAttribute(at, 3));
-  shape.setAttribute("color", new Float32BufferAttribute(color, 3));
-  shape.setAttribute("wing", new Float32BufferAttribute(wing, 1));
-  shape.setIndex(index);
-  shape.computeVertexNormals();
-  // Below 0 a wing is folded along its back; from 0 up it beats.
-  const flaps = new InstancedBufferAttribute(new Float32Array(SEATS.length).fill(-9), 1).setUsage(DynamicDrawUsage);
-  shape.setAttribute("flap", flaps);
-  const feathers = new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: DoubleSide });
-  feathers.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nattribute float wing; attribute float flap;")
-      .replace("#include <begin_vertex>", /* glsl */ `#include <begin_vertex>
-        if (abs(wing) > 0.5) {
-          vec3 q = transformed - vec3(wing * 0.02, 0.1, 0.02);
-          if (flap < -1.0) transformed = vec3(wing * (0.03 + 0.12 * abs(q.z)), 0.105 - 0.16 * abs(q.x), 0.02 - abs(q.x) * 0.95 + q.z * 0.35);
-          else transformed.y += sin(flap) * abs(q.x) * (0.75 + 1.2 * abs(q.x));
-        }`);
-  };
+  const shape = birdShape();
+  // Below -1 its wings are folded; from 0 up they beat.
+  const poses = new InstancedBufferAttribute(new Float32Array(SEATS.flatMap((s) => [-9, 0, 0, s[4] ? 1 : 0])), 4).setUsage(DynamicDrawUsage);
+  shape.setAttribute("pose", poses);
+  const feathers = new MeshStandardMaterial({ vertexColors: true, roughness: 0.42, side: DoubleSide });
+  feathers.onBeforeCompile = plumage;
+  feathers.customProgramCacheKey = () => "martins";
   const birds = new InstancedMesh(shape, feathers, SEATS.length);
   birds.frustumCulled = false;
-  SEATS.forEach((s, i) => birds.setColorAt(i, new Color(s[4] ? "#7c7674" : "#1d2857")));
   const flock: Bird[] = SEATS.map(([x, y, z, turn]) => ({ home: V(x, y, z), turn, at: V(x, y, z), speed: V(0, 0, 0), from: V(0, 0, 0), mode: "sits", clock: 0 }));
 
   const top = new Group(), group = new Group();
@@ -181,7 +318,7 @@ function makeMartins() {
       group.rotation.set(sway.z, 0, -sway.x);
       flock.forEach((b, i) => {
         b.clock += dt;
-        let turn = b.turn, tip = 0, flap = -9, scale = 1.25;
+        let turn = b.turn, tip = 0, flap = -9, scale = 1.3, look = 0, nod = 0;
         if (b.mode === "goes" && b.clock > 0) {
           // Up and away in a wide curve, faster and faster.
           const way = Math.atan2(b.speed.x, b.speed.z) + (i % 2 ? 0.55 : -0.45) * dt, fast = Math.min(9, 2.5 + b.clock * 3);
@@ -207,8 +344,13 @@ function makeMartins() {
             b.at.copy(b.home);
           }
         } else if (b.mode === "sits") { // now and then it looks the other way
-          tip = 0.04 * Math.sin(b.clock * 0.9 + i * 2);
-          turn += 0.35 * Math.sign(Math.sin(b.clock * 0.37 + i * 1.9));
+          tip = 0.03 * Math.sin(b.clock * 0.9 + i * 2);
+          turn += 0.35 * quick(Math.sin(b.clock * 0.37 + i * 1.9), 0.06);
+          // Its head goes in quick little turns, and now and then it reaches down to its breast to tidy a feather.
+          const at = b.clock * 0.55 + i * 3.7, step = Math.floor(at), ease = Math.min(1, (at - step) * 9), away = (k: number) => Math.sin((k + i * 5) * 12.9898) * 0.95;
+          const tidy = (b.clock + i * 4.3) % 23, down = Math.min(1, Math.max(0, tidy * 4)) * Math.min(1, Math.max(0, (2.6 - tidy) * 4));
+          look = (away(step - 1) + (away(step) - away(step - 1)) * ease * ease * (3 - 2 * ease)) * (1 - down) + down * (0.9 + 0.12 * Math.sin(tidy * 17));
+          nod = down * (0.75 + 0.1 * Math.sin(tidy * 21));
         }
         if (b.mode === "goes" || b.mode === "back") {
           const flat = Math.hypot(b.speed.x, b.speed.z);
@@ -216,10 +358,10 @@ function makeMartins() {
           tip = flat > 1e-6 ? -Math.atan2(b.speed.y, flat) * 0.7 : 0;
           flap = (b.clock * 34) % (Math.PI * 2);
         }
-        flaps.setX(i, flap);
+        poses.setXYZ(i, flap, look, nod);
         birds.setMatrixAt(i, m.compose(b.at, q.setFromEuler(e.set(tip, turn, 0)), size.setScalar(Math.max(0.0001, scale))));
       });
-      flaps.needsUpdate = birds.instanceMatrix.needsUpdate = true;
+      poses.needsUpdate = birds.instanceMatrix.needsUpdate = true;
     },
     drop() {
       for (const mesh of [house, soft, birds]) {
