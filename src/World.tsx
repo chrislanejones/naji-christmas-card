@@ -1,6 +1,6 @@
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { lazy, Suspense, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode } from "react";
+import { lazy, Suspense, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from "react";
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -153,10 +153,11 @@ type WorldProps = Props & {
 };
 
 export default function World({ calm, made = false, still = false, explore = false, visit = false, barn = false, open, name, from, loader, onShown, onReady, onSettled, onPeeled, onFound }: WorldProps) {
+  const [sharp, setSharp] = useState(() => Math.min(2, Math.max(1, window.devicePixelRatio))); // pixels drawn for each one on the page
   return (
     <Canvas
       shadows="percentage"
-      dpr={[1, 2]}
+      dpr={sharp}
       gl={{ alpha: false }} // or the page shows through the soft edges of his hair, as pale specks
       camera={{ fov: 30, near: 0.1, far: 400, position: [9.5, 60, -4] }}
       frameloop={!open ? "never" : still ? "demand" : "always"}
@@ -177,6 +178,7 @@ export default function World({ calm, made = false, still = false, explore = fal
       />
       <Suspense fallback={null}>
         <Depth />
+        <Ease sharp={sharp} onEase={setSharp} />
         <Farm calm={calm} made={made} explore={explore} visit={visit} barn={barn} onReady={onReady} onSettled={onSettled} onPeeled={onPeeled} onFound={onFound} />
       </Suspense>
     </Canvas>
@@ -1221,6 +1223,25 @@ function Light({ at, inside, bits }: { at: { current: Drive }; bits: Bits; insid
       <hemisphereLight ref={sky} />
     </>
   );
+}
+
+/** When a device can't keep up, it draws a little less sharp, step by step, before anything looks jerky. It never goes back up: that would flicker. */
+function Ease({ sharp, onEase }: { sharp: number; onEase: (sharp: number) => void }) {
+  const seen = useRef({ time: 0, frames: 0, wait: 2 });
+  useFrame((_, delta) => {
+    const s = seen.current;
+    if (delta > 0.4 || show.state === "closed" || show.state === "opening") return; // back from another tab, or still loading
+    if ((s.wait -= delta) > 0) return;
+    s.time += delta;
+    s.frames++;
+    if (s.time < 1.5) return;
+    if (s.time / s.frames > 1 / 38 && sharp > 1) {
+      onEase(Math.max(1, sharp - (s.time / s.frames > 1 / 22 ? 0.5 : 0.25)));
+      s.wait = 1;
+    }
+    s.time = s.frames = 0;
+  });
+  return null;
 }
 
 /** Snow falling over the farm's board, like a snow globe: none over the table. */

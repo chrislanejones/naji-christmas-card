@@ -350,12 +350,17 @@ All of it is drawn by code as the farm loads. No new picture or model is downloa
 - **The milk jug** (`src/jug.ts`) replaces the one in `farm.glb`.
 - **The other horse** (`src/Friend.tsx`), High only: after six minutes of riding, a dark shape of 96 triangles slides out in the
   yard of the far red barn, calls for about ten seconds and then stands there. It never leaves its fence.
-- **Neighbors**: a square fence round the far barn, the water tower further off, and no windows in the shed.
+- **Neighbors**: a square fence round the far barn, the water tower further off, and a smaller shed, further off, with no windows.
+- **One place in every scene** (`src/Sky.tsx`): once the farm has popped up, the snow and the neighbors stay for every view after
+  it, the greeting from above and About too. Only the closed card lies on the green table.
+- **The martin house** (`src/Martins.tsx`, place in `src/privy.ts`): on a tall pole in the near corner on the right. Naji can run
+  into the pole but not knock it down. It shivers, and two of its six birds fly off and come back about 20 seconds later.
+- **Slower devices** (`Ease` in `src/World.tsx`): when frames take too long, the card draws a little less sharp, in steps.
 
 ### Winter sky, light, turns and the trailer (12-22-2026)
 
 - **The sky** (`src/Sky.tsx`, colors in `src/air.ts`) comes in when the camera is low or Naji is out. The green table stays
-  for the closed card, the opening, the greeting from above and About. The sun you see is painted lower than the real
+  for the closed card and the opening. The sun you see is painted lower than the real
   light (`SEEN` and `SUN`), so the shadows didn't have to move. The lens flare is High only.
 - **The light** is late afternoon while he is out (`Light` in `src/World.tsx`). `src/glow.ts` gives Naji a sun rim, a bounce
   off the snow, sky in his eyes and, on High, light off the tank's ice. `src/HoofShades.tsx`: soft shade under each hoof, High only.
