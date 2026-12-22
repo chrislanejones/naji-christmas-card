@@ -13,10 +13,12 @@ type Props = {
   /** His four hooves in the world (Naji writes them every frame). */
   feet: Vector3[];
   /** The ground under him and how hard he is galloping (0 standing, 1 full). */
-  ground: { current: { at: Vector3; full: number } };
+  ground: { current: { at: Vector3; full: number; yaw: number; slope: number; side: number } };
+  /** A hoof has come down (for the sound of it). */
+  onStep?: (hard: number) => void;
 };
 
-export function Kicks({ feet, ground }: Props) {
+export function Kicks({ feet, ground, onStep }: Props) {
   const { geometry, material, start, motion, born } = useMemo(() => {
     const g = new BufferGeometry();
     const start = new Float32Array(POOL * 3);
@@ -72,11 +74,16 @@ export function Kicks({ feet, ground }: Props) {
     }
     state.last = t;
     const g = ground.current;
-    if (g.full < 0.5 || feet.length < 4) return;
+    if (g.full < 0.1 || feet.length < 4) return;
+    // The ground under each hoof, on a hill as Naji is set on it (Naji.tsx).
+    const gx = g.slope * Math.sin(g.yaw) + g.side * Math.cos(g.yaw);
+    const gz = g.slope * Math.cos(g.yaw) - g.side * Math.sin(g.yaw);
     let added = false;
     feet.forEach((hoof, h) => {
-      const down = hoof.y < g.at.y + 0.09;
-      if (down && !state.down[h]) {
+      const floor = g.at.y + gx * (hoof.x - g.at.x) + gz * (hoof.z - g.at.z);
+      const down = hoof.y < floor + 0.09;
+      if (down && !state.down[h]) onStep?.(0.45 + 0.55 * g.full);
+      if (down && !state.down[h] && g.full >= 0.5) {
         for (let k = 0; k < PER_STRIKE; k++) {
           const i = state.next;
           state.next = (state.next + 1) % POOL;
@@ -84,7 +91,7 @@ export function Kicks({ feet, ground }: Props) {
           const a = hash(i * 3.1 + h) * Math.PI * 2;
           const out = 0.25 + 0.55 * hash(i * 7.7 + 1);
           start[i * 3] = hoof.x + Math.cos(a) * 0.05;
-          start[i * 3 + 1] = Math.max(g.at.y, hoof.y - 0.04);
+          start[i * 3 + 1] = Math.max(floor, hoof.y - 0.04);
           start[i * 3 + 2] = hoof.z + Math.sin(a) * 0.05;
           motion[i * 3] = Math.cos(a) * out;
           motion[i * 3 + 1] = 0.6 + 0.9 * hash(i * 1.3 + 5);

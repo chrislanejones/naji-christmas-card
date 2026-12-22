@@ -1,7 +1,8 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
-import { strong } from "./strong";
+import { canPlay, sound } from "./sound";
+import { level } from "./strong";
 import { Pad } from "./Pad";
 import { useRideKeys } from "./ride";
 import { peel, show, TIME, unfold } from "./show";
@@ -52,6 +53,7 @@ export function App() {
   const [flipped, setFlipped] = useState(false); // "How this was made" is open
   const [still, setStill] = useState(false); // the board has turned over and lies still
   const [exploring, setExploring] = useState(false); // riding Naji around the farm
+  const [loud, setLoud] = useState(false); // the sound is on: only ever by its button
   const [hint, setHint] = useState(true); // how to ride, until it is closed or times out
   const [fading, setFading] = useState(false); // Replay: the farm is fading out
   const [takeover, setTakeover] = useState(false); // the 3D card has taken over from the page's closed card
@@ -61,6 +63,12 @@ export function App() {
   const opener = useRef<HTMLButtonElement | null>(null);
   const naji = useRef<HTMLDialogElement>(null);
   const backToCard = useRef<HTMLButtonElement>(null);
+
+  const hearIt = (on: boolean) => {
+    setLoud(on);
+    if (on) sound.on();
+    else sound.off();
+  };
 
   const openCard = () => {
     if (open) return;
@@ -75,6 +83,7 @@ export function App() {
   };
 
   const closeCard = () => {
+    hearIt(false); // opened again, it starts quiet again
     setOpen(false);
     setExploring(false);
     setFlipped(false);
@@ -289,6 +298,15 @@ export function App() {
         )}
       </div>
 
+      {open && canPlay && (
+        <button className="sound" aria-pressed={loud} aria-label="Music and sound" title={loud ? "Turn the sound off" : "Play Jingle Bells"} onClick={() => hearIt(!loud)}>
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor" />
+            {loud ? <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.3a8 8 0 0 1 0 11.4" /> : <path d="m16 9.5 5 5m0-5-5 5" />}
+          </svg>
+        </button>
+      )}
+
       {/* The words on the page under the farm, once its board has turned over. */}
       {done && !failed && <Made back={false} shown={flipped && still} onBack={turnBack} />}
 
@@ -329,7 +347,7 @@ function RideHint({ onGone }: { onGone: (byHand: boolean) => void }) {
     const timer = setTimeout(() => gone.current(false), 30_000);
     return () => clearTimeout(timer);
   }, []);
-  const hay = strong ? " Go knock over the hay, then look in the barn!" : "";
+  const hay = ["", " Go knock the hay around!", " Go knock the hay around, then look in the barn!"][level];
   return (
     <div className="hint-ride">
       <p>

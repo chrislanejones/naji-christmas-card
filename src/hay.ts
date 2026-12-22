@@ -1,7 +1,8 @@
 // The hay in Explore. Each bale is a point with a spin: he bumps it, it hops away, tumbles, and comes
-// to rest flat on one of its sides. A bale on top of one that has gone drops down. Hit at a gallop, or
-// dropped hard, it breaks into flakes, the thick slices a real bale is made of, and he can kick those
-// about too. Fast devices only (strong.ts): elsewhere the bales are solid and stay put (`block`).
+// to rest flat on one of its sides, ready to be knocked again. A bale on top of one that has gone drops
+// down. On fast devices the third or fourth good knock breaks it into flakes, the thick slices a real
+// bale is made of, and he can kick those about too. On medium ones a bale never breaks, and on slow
+// ones they are solid and stay put (`block`). See strong.ts.
 // No physics engine: a few numbers for each piece, and still pieces cost nothing.
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 import type { Farmland } from "./explore";
@@ -11,7 +12,9 @@ import type { SceneData } from "./scene";
 const GRAVITY = 9.8;
 const REACH = 0.42; // a bale's half-width on the ground, near enough
 const FLAKES = 6; // to a bale
-const BREAKS = 2; // he breaks a bale going faster than this, meters a second
+const TOUGH = [3, 4]; // knocks a bale takes: every other one is tougher
+const KNOCK = 1.2; // slower than this is a nudge and doesn't count, meters a second
+const BETWEEN = 0.7; // seconds before the next knock counts, so one charge is one knock
 const UP = new Vector3(0, 1, 0);
 
 type Body = {
@@ -25,13 +28,13 @@ type Body = {
   half: Vector3;
   moving: boolean;
 };
-type Bale = Body & { home: Vector3; under: number[]; gone: boolean; split: boolean; brittle: boolean };
+type Bale = Body & { home: Vector3; under: number[]; gone: boolean; split: boolean; knocks: number; wait: number };
 type Flake = Body & { out: boolean };
 
 export type Hay = ReturnType<typeof makeHay>;
 const some = (a: number, b: number) => a + Math.random() * (b - a);
 
-export function makeHay(data: SceneData, onSplit?: (at: Vector3, vx: number, vz: number) => void) {
+export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3, vx: number, vz: number) => void) {
   const list = data.solid.bales;
   const body = (at: Vector3, turn: number, half: Vector3): Body => ({
     at,
@@ -49,7 +52,8 @@ export function makeHay(data: SceneData, onSplit?: (at: Vector3, vx: number, vz:
     under: list.flatMap((o, k) => (k !== i && b.at[1] - o.at[1] > 0.3 && Math.hypot(b.at[0] - o.at[0], b.at[2] - o.at[2]) < 0.95 ? [k] : [])),
     gone: false,
     split: false,
-    brittle: false,
+    knocks: 0,
+    wait: 0,
   }));
   const flakes: Flake[] = list.flatMap((b) =>
     Array.from({ length: FLAKES }, () => ({ ...body(new Vector3(), b.turn, new Vector3(b.wide / 2, b.tall / 2, b.long / 2 / FLAKES)), out: false })),
@@ -96,7 +100,7 @@ export function makeHay(data: SceneData, onSplit?: (at: Vector3, vx: number, vz:
     return false;
   };
 
-  /** One step of flying, bouncing and coming to rest. Returns how hard it landed. */
+  /** One step of flying, bouncing and coming to rest. */
   const tumble = (b: Body, dt: number, land: Farmland) => {
     b.speed.y -= GRAVITY * dt;
     const x = b.at.x + b.speed.x * dt, z = b.at.z + b.speed.z * dt;
@@ -110,13 +114,12 @@ export function makeHay(data: SceneData, onSplit?: (at: Vector3, vx: number, vz:
     b.at.y += b.speed.y * dt;
     b.turn.premultiply(step.setFromAxisAngle(b.axis, b.spin * dt)).normalize();
     const floor = (land.height(b.at.x, b.at.z) || 0) + reachDown(b);
-    if (b.at.y > floor) return 0;
+    if (b.at.y > floor) return;
     b.at.y = floor;
     if (b.speed.y < -1.2) {
-      const landed = -b.speed.y;
       b.speed.y *= -0.25;
       b.spin *= 0.6;
-      return landed;
+      return;
     }
     b.speed.y = 0;
     const drag = Math.exp(-dt * 5);
@@ -126,7 +129,6 @@ export function makeHay(data: SceneData, onSplit?: (at: Vector3, vx: number, vz:
     const flat = Math.abs(b.spin) < 0.8 && settle(b, dt);
     b.at.y = (land.height(b.at.x, b.at.z) || 0) + reachDown(b);
     if (flat && Math.hypot(b.speed.x, b.speed.z) < 0.05) b.moving = false;
-    return 0;
   };
 
   /** Breaks a bale: it vanishes and its flakes fan out from where it was, still going its way. */
@@ -164,7 +166,8 @@ export function makeHay(data: SceneData, onSplit?: (at: Vector3, vx: number, vz:
         b.speed.set(0, 0, 0);
         b.turn.identity();
         b.spin = 0;
-        b.moving = b.gone = b.split = b.brittle = false;
+        b.moving = b.gone = b.split = false;
+        b.knocks = b.wait = 0;
         baleMoves[i].identity();
       });
       flakes.forEach((f, i) => {
@@ -175,13 +178,13 @@ export function makeHay(data: SceneData, onSplit?: (at: Vector3, vx: number, vz:
     },
     /** Anything still tumbling. */
     busy: () => bales.some((b) => b.moving) || flakes.some((f) => f.moving),
-    /** Sends one bale off this way, in meters a second (for the show). It breaks where it lands. */
+    /** Sends one bale off this way, in meters a second (for the show).. */
     knock(i: number, vx: number, vy: number, vz: number) {
       const b = bales[i];
       b.speed.set(vx, vy, vz);
       b.axis.set(vz, 0, -vx).normalize();
       b.spin = 4;
-      b.moving = b.gone = b.brittle = true;
+      b.moving = b.gone = true;
     },
     /** Slower devices: the bales are solid. Pushes a circle of him out of them. True if it touched. */
     block(spot: { x: number; z: number }, y: number, radius: number) {
@@ -219,25 +222,27 @@ export function makeHay(data: SceneData, onSplit?: (at: Vector3, vx: number, vz:
       bales.forEach((b, i) => {
         if (b.split || !send(b, REACH, 0.8 + speed * 0.95, 0.8 + speed * 0.7)) return;
         hit = b.gone = true;
-        b.brittle = true; // knocked about once: the next hard landing breaks it
-        if (speed > BREAKS) split(b, i);
+        if (speed < KNOCK || b.wait > 0) return;
+        b.wait = BETWEEN;
+        b.knocks++;
+        if (breaks && b.knocks >= TOUGH[i % 2]) split(b, i);
       });
       if (speed > 0.3) for (const f of flakes) if (f.out) send(f, 0.2, 0.4 + speed * 0.5, 0.4 + speed * 0.35);
       return hit;
     },
     step(dt: number, land: Farmland) {
       bales.forEach((b, i) => {
+        b.wait = Math.max(0, b.wait - dt);
         // What it stood on has gone: down it comes.
         if (!b.moving && !b.gone && b.under.length && b.under.some((k) => bales[k].gone)) {
-          b.moving = b.gone = b.brittle = true;
+          b.moving = b.gone = true;
           const k = b.under.find((u) => bales[u].gone)!;
           b.axis.set(bales[k].home.z - b.home.z, 0, b.home.x - bales[k].home.x).normalize();
           b.spin = 1.6;
         }
         if (!b.moving) return;
-        const landed = tumble(b, dt, land);
-        if (b.brittle && landed > 2.2) split(b, i);
-        else place(b, i);
+        tumble(b, dt, land);
+        place(b, i);
       });
       if (!mesh.visible) return;
       flakes.forEach((f, i) => {

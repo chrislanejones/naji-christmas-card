@@ -1,20 +1,24 @@
-// A quick guess at whether this device has power to spare, for the extras that only fast ones get
-// (the fold-up farm, hay that breaks apart, ice that rocks in the trough, bits that fly). Nothing you'd miss is behind this.
-const quick = () => {
-  if (window.matchMedia("(pointer: coarse)").matches) return false; // phones and tablets
-  if ((navigator.hardwareConcurrency ?? 4) < 6) return false;
-  if (((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 8) return false;
-  return true;
+// A quick guess at how much power this device has to spare, for the extras that not everyone gets.
+//   fast    the fold-up farm, hay that breaks apart, ice that rocks in the trough, bits that fly, the barn sign
+//   medium  (good phones too) hay he can knock about, and sound
+//   slow    neither. Nothing you'd miss is behind this.
+const cores = navigator.hardwareConcurrency ?? 4;
+const memory = (navigator as { deviceMemory?: number }).deviceMemory; // Chrome says, Safari doesn't
+const guess = () => {
+  const touch = window.matchMedia("(pointer: coarse)").matches; // phones and tablets
+  if (!touch && cores >= 6 && (memory ?? 8) >= 8) return 2;
+  return cores >= 4 && (memory ?? 4) >= 4 ? 1 : 0;
 };
 
-/** ?extras=1 or ?extras=0 on the link decides it by hand. */
+/** ?extras=fast, medium or slow on the link decides it by hand (1 and 0 are fast and slow). */
 const asked = new URLSearchParams(window.location.search).get("extras");
-/** Decided once, as the page opens. */
-export const strong = asked ? asked !== "0" : quick();
+/** 2 fast, 1 medium, 0 slow. Decided once, as the page opens. */
+export const level = asked === null ? guess() : ({ "0": 0, slow: 0, medium: 1 }[asked] ?? 2);
+export const strong = level === 2;
 
 /** How smoothly it has been drawing, in seconds a frame. Slow frames turn the extras off. */
 const pace = { frame: 1 / 60 };
 export function timeFrame(delta: number) {
   pace.frame += (Math.min(delta, 0.2) - pace.frame) * 0.02;
 }
-export const extras = () => strong && (asked === "1" || pace.frame < 1 / 35);
+export const extras = () => strong && (asked !== null || pace.frame < 1 / 35);

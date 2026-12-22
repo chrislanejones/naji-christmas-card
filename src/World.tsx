@@ -34,7 +34,8 @@ import { bumpIce, stepIce, stillIce } from "./ice";
 import { FlyingBits, makeBits } from "./Bits";
 import { BarnSign } from "./BarnSign";
 import { Quiet } from "./Quiet";
-import { extras, strong, timeFrame } from "./strong";
+import { sound } from "./sound";
+import { extras, level, strong, timeFrame } from "./strong";
 import { ride } from "./ride";
 import { barnUp, pop, popUp } from "./pop";
 import { download, type Urls } from "./downloads";
@@ -158,7 +159,7 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
   const bits = useMemo(() => makeBits(), []);
   const hay = useMemo(
     () =>
-      makeHay(scene, (at, vx, vz) => {
+      makeHay(scene, strong, (at, vx, vz) => {
         if (!extras()) return;
         bits.burst("straw", at.x, at.y, at.z, 0.4, 0.4, 70, vx, vz);
         bits.burst("snow", at.x, at.y + 0.3, at.z, 0.3, 0.3, 14, vx, vz);
@@ -167,6 +168,7 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
   );
   const lastT = useRef(0);
   const lastPop = useRef(0);
+  const leaning = useRef(false); // touching something solid
   const seated = useRef({ x: 1e9, z: 0, base: 0, slope: 0, side: 0, air: 0, tip: 0 });
   const dragging = useRef(false);
   const draggedAt = useRef(-Infinity); // when you last let go of the view, so it doesn't swing back at once
@@ -279,7 +281,7 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
     const before = lastT.current;
     lastT.current = t;
     if (t < before) hay.reset();
-    if (calm || !strong) return; // elsewhere the stack stays put
+    if (calm || level === 0) return; // on slow devices the stack stays put
     for (const [bale, late] of TOPPLE) {
       const when = passesHay + late;
       if (before >= when || t < when || t - before > 0.5) continue; // Skip jumps past it
@@ -292,6 +294,12 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
       hay.knock(bale, vx, 2.2, vz);
     }
     if (hay.busy() && farmland.current) hay.step(dt, farmland.current);
+  }
+
+  /** Explore: the sound of a hoof, duller in the snow than on the barn's floor. */
+  function stepSound(hard: number) {
+    const { x, z } = drive.current.at;
+    sound.step(hard, farmland.current?.inBarn(x, z) ?? false);
   }
 
   /** Explore: steer him with the keys or the pad, on the farm's ground, around the barn walls. */
@@ -324,15 +332,22 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
     // He is two circles, chest and hindquarters. Anything solid pushes them out, so he slides along
     // a fence and stops at a tree. Hay goes flying and slows him down.
     let bumped = false;
+    let solid = false;
+    const pace = Math.abs(meters) / dt;
     for (const along of BODY) {
       const vx = (wayX * meters) / dt, vz = (wayZ * meters) / dt;
-      if (strong && hay.bump(x + wayX * along, y, z + wayZ * along, 0.42, vx, vz)) me.effort *= 0.8;
+      if (level > 0 && hay.bump(x + wayX * along, y, z + wayZ * along, 0.42, vx, vz)) {
+        me.effort *= 0.8;
+        sound.hay(Math.min(1, 0.35 + pace * 0.15));
+      }
       probe.x = x + wayX * along;
       probe.z = z + wayZ * along;
-      const stack = !strong && hay.block(probe, y, 0.34);
+      const stack = level === 0 && hay.block(probe, y, 0.34);
       const touched = land.pushOut(probe, 0.34) || (stack && "solid");
       if (!touched) continue;
+      solid = true;
       if (touched === "trough" && extras() && bumpIce(vx, vz)) {
+        sound.ice(Math.min(1, 0.4 + pace * 0.15));
         const [tx, , tz] = scene.spots.trough as number[];
         bits.burst("ice", tx, 0.56, tz, 0.25, 0.5, Math.round(14 + 14 * Math.hypot(vx, vz)), vx, vz);
       }
@@ -340,6 +355,9 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
       z = probe.z - wayZ * along;
       bumped = true;
     }
+    // One knock as he runs into something, not a rattle all along the fence.
+    if (solid && !leaning.current && pace > 0.8) sound.thud(Math.min(1, pace * 0.22));
+    leaning.current = solid;
     hay.step(dt, land);
     stepIce(dt);
     // Slide along the barn or the farm's edge; head-on, he pulls up.
@@ -496,7 +514,7 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
         <group position-y={-Y.inner}>
           <Words file={urls.words} shadeFile={urls.shade} write={write} />
           <Naji drive={drive} file={urls.naji} feet={feet} />
-          <Kicks feet={feet} ground={drive} />
+          <Kicks feet={feet} ground={drive} onStep={explore ? stepSound : undefined} />
         </group>
       </group>
       {strong && <primitive object={hay.mesh} />}

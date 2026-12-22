@@ -152,6 +152,32 @@ dialog button {
   top: 16px;
 }
 
+/* The volume button sits in the corner whatever else is open, and Close the card moves over for it. */
+.sound {
+  position: fixed;
+  right: 16px;
+  top: 16px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 6px;
+  color: var(--pine-deep);
+  background: var(--thread);
+  box-shadow: 0 2px 8px rgb(23 58 44 / 0.18);
+}
+
+.sound[aria-pressed="true"] {
+  color: var(--thread);
+  background: var(--cranberry);
+}
+
+.overlay:has(~ .sound) .close {
+  right: 68px;
+}
+
 .skip {
   position: absolute;
   right: 16px;
