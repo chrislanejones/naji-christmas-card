@@ -36,7 +36,7 @@ export const baleMoves = Array.from({ length: BALES }, () => new Matrix4());
 export type Part = "ground" | "field" | "tagged" | "barn" | "hay" | "ice";
 
 /** Makes a material fold its shape flat by pop.value. */
-export function popUp(material: Material, part: Part) {
+export function popUp<M extends Material>(material: M, part: Part) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPop = pop;
     if (part === "hay") shader.uniforms.uBales = { value: baleMoves };

@@ -17,6 +17,8 @@ export type Farmland = {
   allowed: (x: number, z: number) => boolean;
   /** Inside the barn's walls (for keeping the camera out). */
   inBarn: (x: number, z: number, margin?: number) => boolean;
+  /** Brings the camera inside the barn walls (or its open doorway), for when he is in there. */
+  indoors: (eye: { x: number; y: number; z: number }) => void;
   /** In among a tree's branches (for the camera too). */
   inTree: (x: number, z: number) => boolean;
   /**
@@ -93,9 +95,20 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
       if (Number.isNaN(height(x + dx, z + dz))) return false;
     }
     if (!inBarn(x, z, BODY)) return true;
-    // In the barn only along the aisle, in through the big doors at its front.
+    // In through the big doors at its front. Inside, the aisle and the empty side (no stalls there).
     const { u, v } = local(x, z);
-    return Math.abs(v) < aisle - BODY && u > -length / 2 + 0.6;
+    const right = u < length / 2 - 0.9 ? width / 2 - 0.9 : aisle - BODY;
+    return v > BODY - aisle && v < right && u > -length / 2 + 0.6;
+  };
+  const indoors = (eye: { x: number; y: number; z: number }) => {
+    const { u, v } = local(eye.x, eye.z);
+    // Straight behind him through the open doors is fine. Otherwise stay inside the walls.
+    const door = u > length / 2 - 0.3 && Math.abs(v) < aisle - 0.25;
+    const nu = door ? u : Math.min(length / 2 - 0.3, Math.max(0.35 - length / 2, u));
+    const nv = Math.min(width / 2 - 0.35, Math.max(0.35 - width / 2, v));
+    eye.x = bx + nu * cos - nv * sin;
+    eye.z = bz - (nu * sin + nv * cos);
+    eye.y = Math.min(2.3, eye.y);
   };
 
   // Rails and the trough are thick lines: [x1, z1, x2, z2, half their thickness].
@@ -128,5 +141,5 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     return 0.62 * near * near * (3 - 2 * near);
   };
   const inTree = (x: number, z: number) => data.solid.trees.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r + 0.15);
-  return { height, allowed, inBarn, inTree, pushOut, hop };
+  return { height, allowed, inBarn, inTree, indoors, pushOut, hop };
 }

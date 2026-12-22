@@ -211,6 +211,7 @@ flying bits and new ice bumps stop.
 |---|---|---|
 | Pop-up | The barn folds up like a box, trees swing up from flat, snow shakes off | Each part grows up |
 | Hay | Bales tumble, break into 6 flakes each, and he can kick those about. Two topple in the show | Solid: he bumps into it |
+| Barn | A framed Naji and the "Horses > Reindeer" sign on the empty wall (`src/BarnSign.tsx`, `public/barn-sign.webp`, 45 KB) | Plain wall, picture not downloaded |
 | Water tank | Ice and jug slosh, chips fly | Still |
 
 - Replay goes back to the closed card, which opens again by itself.
@@ -219,6 +220,8 @@ flying bits and new ice bumps stop.
 - The riding hint goes away after 30 seconds, or with its x.
 - The story pictures are in `public/made/` (15 webp files, about 700 KB), fetched only when
   "How this was made" opens. They come from the photos and renders in `naji-blender`, and from the card.
+- He can walk into the barn's empty side, and the camera stays inside the walls with him (`indoors` in
+  `src/explore.ts`).
 - `slim.mjs` turns the tank's water the right way up. Blender exports it facing down.
 
 Checked again after the pop-up, bumping, peel-back and slimming, the same day and the same way (no real

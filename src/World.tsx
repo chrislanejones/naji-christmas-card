@@ -32,6 +32,8 @@ import { makeFarmland, type Farmland } from "./explore";
 import { makeHay } from "./hay";
 import { bumpIce, stepIce, stillIce } from "./ice";
 import { FlyingBits, makeBits } from "./Bits";
+import { BarnSign } from "./BarnSign";
+import { Quiet } from "./Quiet";
 import { extras, strong, timeFrame } from "./strong";
 import { ride } from "./ride";
 import { barnUp, pop, popUp } from "./pop";
@@ -395,7 +397,8 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
     // Keep the camera out of the snow, the barn and the trees.
     const land = farmland.current;
     if (land) {
-      for (let k = 0; k < 24 && (land.inBarn(cam.position.x, cam.position.z, 0.3) || land.inTree(cam.position.x, cam.position.z)); k++) cam.position.lerp(controls.target, 0.1);
+      if (land.inBarn(d.at.x, d.at.z, -0.1)) land.indoors(cam.position);
+      else for (let k = 0; k < 24 && (land.inBarn(cam.position.x, cam.position.z, 0.3) || land.inTree(cam.position.x, cam.position.z)); k++) cam.position.lerp(controls.target, 0.1);
       const ground = land.height(cam.position.x, cam.position.z);
       if (!Number.isNaN(ground) && cam.position.y < ground + 0.6) cam.position.y = ground + 0.6;
     }
@@ -497,6 +500,13 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
         </group>
       </group>
       {strong && <primitive object={hay.mesh} />}
+      {strong && (
+        <Quiet>
+          <Suspense fallback={null}>
+            <BarnSign scene={scene} />
+          </Suspense>
+        </Quiet>
+      )}
       <FlyingBits bits={bits} height={() => farmland.current?.height} />
       <Sun at={drive} />
       <hemisphereLight args={["#e4eefa", "#b9b2a6", 1.5]} />

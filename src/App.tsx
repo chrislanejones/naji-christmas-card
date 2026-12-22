@@ -329,7 +329,7 @@ function RideHint({ onGone }: { onGone: (byHand: boolean) => void }) {
     const timer = setTimeout(() => gone.current(false), 30_000);
     return () => clearTimeout(timer);
   }, []);
-  const hay = strong ? " Go knock over the hay!" : "";
+  const hay = strong ? " Go knock over the hay, then look in the barn!" : "";
   return (
     <div className="hint-ride">
       <p>

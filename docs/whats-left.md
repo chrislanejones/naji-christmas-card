@@ -45,7 +45,7 @@ christmas-card-c9hs.vercel.app is the ChatGPT version, not this one.
 
 ## Ideas for later
 
-- Let him go further into the barn. He can walk up the aisle now. The two stalls on the left are kept for this.
+- Let him into the two stalls on the left. He can use the rest of the barn now, and fast devices have a sign on its wall.
 - A short message per person in the link.
 - Naji's hair (13,500 triangles) and the ground (15,000) are the next biggest things to thin.
 - `make_card.sh` in `naji-blender` could run `tools/slim.mjs` itself, so a new bake can't skip it.
