@@ -315,8 +315,9 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
 - The riding hint goes away after 20 seconds, or with its x.
 - The story pictures are in `public/made/` (20 webp files, about 900 KB). Each is fetched as
   its page in About comes up, one page ahead. They come from the photos and renders in `naji-blender`, and from the card.
-- He can walk into the barn's empty side, and the camera stays inside the walls with him (`indoors` in
-  `src/explore.ts`).
+- **In the barn** the camera stays behind him too, a little closer and higher. The barn opens like a doll's house: whatever part of it is
+  between the camera and him isn't drawn (`src/cut.ts`, a clipping plane that all the barn's materials share). It opens the same way when he is
+  behind the barn. On the left pad he only walks in there. Looking up at the rafters, the camera comes in under them (`indoors` in `src/explore.ts`).
 - **Fences, trees and bushes** (`alongFence` in `src/explore.ts`) turn him along them before he touches, and round the end.
   He keeps to the side he picked, so he doesn't shake.
 - **His tail** (`TAIL` in `src/Naji.tsx`) is let down a little at each joint, on top of the run from Blender, which held it

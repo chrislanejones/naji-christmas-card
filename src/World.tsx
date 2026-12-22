@@ -70,6 +70,7 @@ import { hear, mood } from "./mood";
 import { onHim } from "./settle";
 import { makeJug } from "./jug";
 import { barnUp, pop, popUp } from "./pop";
+import { cut } from "./cut";
 import { Barn } from "./Barn";
 import { LONG, WIDE } from "./barn";
 import { download, type Urls } from "./downloads";
@@ -276,6 +277,8 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
   const tipped = useRef(0); // in the barn: how far the view is tipped up, to see the rafters and up into the tower
   /** Touch screens: how far you look away from where the view would be by itself (round, and up), and where it was last. */
   const glance = useRef({ round: 0, up: 0, lastRound: 0, lastUp: 0 });
+  const room = useRef({ in: 0, open: 0, clear: 9 }); // how much the view is the barn's own, how far the barn is cut open, and seconds since it was in the way
+  const rodeAt = useRef(0); // when he last moved: the view goes on round behind him after that, unless you have dragged it since
   const draggedAt = useRef(-Infinity); // when you last let go of the view, so it doesn't swing back at once
   const probe = useMemo(() => ({ x: 0, z: 0 }), []);
   const rodeLast = useRef(false);
@@ -641,7 +644,7 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
     if (!wheeling) me.spin -= me.spin * Math.min(1, dt * 9);
     if (wheeling) {
       want.x = want.z = 0;
-      moved = about.current ? wheel(me, about.current.way * 4.4, dt, left) : corner ? wheel(me, Math.sign(short) * 3.6, dt, short) : wheel(me, -ride.x * 2.9, dt);
+      moved = about.current ? wheel(me, about.current.way * 4.4, dt, left) : corner ? wheel(me, Math.sign(short) * 3.6, dt, short) : wheel(me, -ride.x * (inside && ride.thumb ? 1.8 : 2.9), dt); // in the barn a thumb needs time to stop him where you want
     } else if (!about.current && ride.z > 0.2 && low) moved = backUp(me, ride.x, dt);
     else {
       want.x = ride.x * Math.cos(seen) + ride.z * Math.sin(seen);
@@ -656,7 +659,7 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
         want.x = Math.sin(goal) * push;
         want.z = Math.cos(goal) * push;
       }
-      moved = steer(me, want, dt, d.slope, ride.pace);
+      moved = steer(me, want, dt, d.slope, inside && ride.thumb ? Math.min(0.55, ride.pace) : ride.pace); // and there is no room to gallop
     }
     let { strides, meters } = moved;
     if (strong) {
@@ -805,7 +808,12 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
       // An upright phone is narrow, so there he is further off. A pinch or the wheel changes it.
       away.current = { far: (visit ? 4.4 : 6.5) * Math.min(1.5, Math.max(1, 0.75 / aspect)), aspect, visit };
     }
-    const { far: wanted } = away.current;
+    // In the barn the view comes closer and looks down more. Looking up at the rafters it comes in under them, right behind him.
+    const inside = !visit && !!farmland.current?.inBarn(d.at.x, d.at.z, -0.1), r = room.current, soon = calm || !aimedLast.current;
+    r.in += ((inside ? 1 : 0) - r.in) * (soon ? 1 : 1 - Math.exp(-dt * 3));
+    const under = inside ? Math.min(1, (tipped.current / TIPS) * 2.5) : 0;
+    const { far: outside } = away.current, near = Math.min(outside, aspect < 0.75 ? 6.6 : 5.2);
+    const wanted = (outside + (near - outside) * r.in) * (1 - under) + 1.5 * under;
     if (!aimedLast.current) {
       aimedLast.current = true;
       turning.current = visit && !calm;
@@ -841,9 +849,9 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
     // The barn and the trees push the camera in close (below). Out of there, it drops back again.
     if (!dragging.current) {
       const now = cam.position.distanceTo(controls.target);
-      if (now > 0.1) cam.position.sub(controls.target).multiplyScalar(1 + (wanted / now - 1) * (1 - Math.exp(-dt * 1.6))).add(controls.target);
+      if (now > 0.1) cam.position.sub(controls.target).multiplyScalar(1 + (wanted / now - 1) * (1 - Math.exp(-dt * (r.in > 0.05 ? 4 : 1.6)))).add(controls.target);
     }
-    const goal = Math.atan2(1.1 + wanted * 0.25 - (spare.y - d.at.y), wanted * 0.97); // how high up behind him it starts
+    const usual = Math.atan2(1.1 + outside * 0.25 - (spare.y - d.at.y), outside * 0.97), goal = usual + (0.5 - usual) * r.in; // how high up behind him it starts
     // The button between the pads: back round behind him, at the height and distance it started from.
     if (look.reset) {
       look.reset = false;
@@ -871,7 +879,9 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
     }
     // Swing round behind him while he goes forward, unless you are looking around yourself.
     const effort = visit ? 0 : riding.current.effort;
-    if (effort > 0.05 && (THUMBS || (!dragging.current && performance.now() - draggedAt.current > 1500))) {
+    if (effort > 0.05) rodeAt.current = performance.now();
+    const settles = THUMBS && !visit && !dragging.current && draggedAt.current < rodeAt.current;
+    if (settles || (effort > 0.05 && (THUMBS || (!dragging.current && performance.now() - draggedAt.current > 1500)))) {
       // On touch screens it does all of it by itself: close behind him all the time, and back to its height.
       if (THUMBS && !calm) {
         const { far, up } = lookFrom(spareEye.subVectors(cam.position, controls.target));
@@ -881,7 +891,7 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
       const dx = cam.position.x - controls.target.x, dz = cam.position.z - controls.target.z;
       const off = Math.atan2(-Math.sin(d.yaw), -Math.cos(d.yaw)) - Math.atan2(dx, dz);
       const spin = Math.abs(riding.current.spin), most = THUMBS ? (2 + 0.3 * spin) * dt : Infinity; // never so fast that it makes you dizzy
-      const quick = THUMBS ? 2.6 * Math.min(1, effort * 2.5) : 1.1 * effort;
+      const quick = THUMBS ? Math.max(settles ? 1.6 : 0, 2.6 * Math.min(1, effort * 2.5)) : 1.1 * effort;
       const a = Math.max(-most, Math.min(most, Math.atan2(Math.sin(off), Math.cos(off)) * (1 - Math.exp(-dt * (quick + 0.7 * spin)))));
       cam.position.x = controls.target.x + dx * Math.cos(a) + dz * Math.sin(a);
       cam.position.z = controls.target.z - dx * Math.sin(a) + dz * Math.cos(a);
@@ -890,12 +900,16 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
     // Keep the camera out of the snow, the barn and the trees.
     const land = farmland.current, low = visit ? 0.25 : 0.6;
     if (land) {
-      if (land.inBarn(d.at.x, d.at.z, -0.1)) land.indoors(cam.position);
+      if (visit && land.inBarn(d.at.x, d.at.z, -0.1)) land.indoors(cam.position);
       else {
+        if (under > 0) {
+          land.indoors(spareEye.copy(cam.position));
+          cam.position.lerp(spareEye, under);
+        }
         // Just as far in as it needs to be: whole steps made the picture hop.
         const from = spareEye.copy(cam.position), blocked = (k: number) => {
           cam.position.lerpVectors(from, controls.target, k);
-          return land.inBarn(cam.position.x, cam.position.z, 0.3) || land.inTree(cam.position.x, cam.position.z);
+          return (visit && land.inBarn(cam.position.x, cam.position.z, 0.3)) || land.inTree(cam.position.x, cam.position.z);
         };
         let clear = 0;
         while (clear < 0.95 && blocked(clear)) clear += 0.05;
@@ -913,6 +927,14 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
       if (!Number.isNaN(ground) && cam.position.y < ground + low) cam.position.y = ground + low;
     }
     controls.update();
+    if (land && !visit) {
+      // The barn opens where it is in the way, whether he is in it or behind it.
+      const { x, z } = cam.position, between = inside || Array.from({ length: 12 }, (_, i) => i / 12).some((k) => land.inBarn(x + (d.at.x - x) * k, z + (d.at.z - z) * k, 0.4));
+      r.clear = between ? 0 : r.clear + dt;
+      r.open = Math.min(1, Math.max(0, soon && between ? 1 : r.open + (r.clear < 0.25 ? dt : -dt) / 0.45));
+      const w = smoother(r.open), all = Math.hypot(d.at.x - x, d.at.z - z) + 0.5;
+      cut(cam.position, d.at, w > 0 ? all + (0.45 + 3 * under - all) * w : undefined);
+    } else cut(cam.position, d.at);
     if (THUMBS) {
       const { round, up } = lookFrom(spareEye.subVectors(cam.position, controls.target));
       Object.assign(glance.current, { lastRound: round, lastUp: up });
@@ -1005,6 +1027,8 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
         if (ride.x === 0 && ride.z === 0 && look.x === 0 && look.z === 0 && !look.reset && !dragging.current) {
           if (!glide.current) hush.current = 0;
           overTheRope(cam, dt, aspect);
+          cut(cam.position, drive.current.at);
+          room.current.open = 0;
           glide.current = { k: 0, at: cam.position.clone(), turn: cam.quaternion.clone(), fov: cam.fov, own: new Vector3(), ownTurn: new Quaternion() };
           aimedLast.current = false;
           return;
@@ -1034,6 +1058,8 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
     }
     aimedLast.current = false;
     glide.current = null;
+    cut(cam.position, drive.current.at);
+    room.current.open = 0;
     if (peel.u >= WHITE) {
       // About: it cuts to the whole card, seen at an angle, while everything is white. As the board turns over, it pans,
       // tilts and zooms in on the page beside it, so that a phone can show the words big enough.
@@ -1152,7 +1178,7 @@ function Farm({ calm, made = false, explore = false, visit = false, looking = fa
           dragging.current = false;
           draggedAt.current = performance.now();
           const o = orbit.current;
-          if ((explore || visit) && o) away.current.far = o.object.position.distanceTo(o.target);
+          if ((explore || visit) && o && room.current.in < 0.1) away.current.far = o.object.position.distanceTo(o.target);
         }}
         rotateSpeed={explore && THUMBS ? 0.5 : 1}
         enabled={(done || explore || visit) && !made}

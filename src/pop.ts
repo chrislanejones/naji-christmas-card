@@ -3,6 +3,7 @@
 // the order (the _POP attribute), so the whole farm still draws in the same few pieces.
 // Fast devices get a real pop-up book: everything swings up from lying flat, the barn as a folding
 // box, and rocks a little before it stands still. Elsewhere each part just grows up.
+import { CUT } from "./cut";
 import { Matrix4, type Material } from "three";
 import { bent, BUSH_ORDER } from "./bushes";
 import { air } from "./air";
@@ -45,6 +46,7 @@ export type Part = "ground" | "field" | "tagged" | "barn" | "hay" | "ice";
 
 /** Makes a material fold its shape flat by pop.value. */
 export function popUp<M extends Material>(material: M, part: Part) {
+  if (part === "barn") material.clippingPlanes = [CUT];
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPop = pop;
     // Out on the farm the afternoon warms what the sun is on, and cools the shade.
