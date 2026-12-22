@@ -245,7 +245,7 @@ high again. Take it off before the card goes out.
   `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he goes a little slower up
   hills and at full speed down. On fast devices each leg also reaches the ground under its own hoof (`reach`).
 - The riding hint goes away after 30 seconds, or with its x.
-- The story pictures are in `public/made/` (15 webp files, about 700 KB). Each is fetched as
+- The story pictures are in `public/made/` (16 webp files, about 800 KB). Each is fetched as
   its page in About comes up, one page ahead. They come from the photos and renders in `naji-blender`, and from the card.
 - He can walk into the barn's empty side, and the camera stays inside the walls with him (`indoors` in
   `src/explore.ts`).

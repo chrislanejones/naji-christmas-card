@@ -1,4 +1,4 @@
-// About: how the card was made, then Naji himself, a page at a time. In the 3D card the board's right half
+// About: Chris and Becky, how the card was made, then Naji himself, a page at a time. In the 3D card the board's right half
 // turns over and shows the card's insides (CardModel), and these words lie on the bare page it leaves.
 // Where there is no 3D, the picture card turns over instead: the insides on one half of its back, the words
 // on the other.
@@ -17,6 +17,7 @@ type Props = {
 
 /** The pictures, in public/made: name, width, height. Each is fetched as its page comes up, and the next page's with it. */
 const SIZES = {
+  us: [900, 713],
   naji: [760, 1013],
   photo: [520, 693],
   blender: [520, 693],
@@ -39,6 +40,12 @@ type Name = keyof typeof SIZES;
 type Page = { title: string; words?: string[]; pics?: [Name, string][]; under?: string; joke?: string };
 
 const PAGES: Page[] = [
+  {
+    title: "From Chris and Becky",
+    words: ["Merry Christmas! After eight years in Virginia, we traded the mountains for beaches. We’re back in Florida, and this card is from the two of us and our horse, Naji."],
+    pics: [["us", "Becky and Chris smiling together, with the white houses and blue domes of Santorini behind them."]],
+    under: "Us in Santorini. No snow there either.",
+  },
   {
     title: "How it was made",
     pics: [["naji", "A chestnut horse with a white star looks into the camera under a wooden shelter, with a stem of hay in his mouth."]],
