@@ -7,7 +7,7 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | # | Task | Why | Size |
 |---|---|---|---|
 | 1 | Try it on a real iPhone and a real Android phone | Every check so far ran on a computer with no graphics card | Your phone, 10 min |
-| 2 | Choose where it lives | On hold until Chris is ready. The Vercel preview updates with every push | Small |
+| 2 | Private links, waiting for a yes | Planned: `christmas.chrislanejones.com/7f3a9c2e`. A random code per person, names on a private list on the server, a closed-door page without a code, and a note asking Google not to list it | Small |
 | 3 | Text yourself the link | To see the preview picture in Messages. It needs the real address | 1 min |
 | 4 | Listen to the music and the Explore sounds | Checked by measuring the notes, not by ear | 2 min |
 | 5 | Take off the High / Medium / Low triangle button | Only there for testing. See `src/TriangleButton.tsx` | Tiny |
@@ -30,6 +30,7 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | Close the card | Fixed an old error that happened each time the card was closed |
 | Second round, 12-22-2026 | Replay from the closed card, hay that breaks, sloshing ice, fold-up barn and trees, better hills, the riding hint closes, and a 15-picture "How this was made". See "Fast devices get more" in NOTES.md |
 | Barn sign and sound, 12-22-2026 | The framed Naji and "Horses > Reindeer" (fast devices), Jingle Bells behind a volume button, and quiet Explore sounds |
+| Two sound buttons, 12-22-2026 | Music everywhere, and hoof and hay sounds in Explore. The music ending leaves the sounds on |
 | 1990s TV, 12-22-2026 | A TV in the barn stuck on Donkeys & Horses, Naji's portrait moved into his stall. Fast devices only, fetched when Explore is pressed |
 
 ## Before and after
