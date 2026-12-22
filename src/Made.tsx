@@ -1,14 +1,12 @@
-// About: Chris and Becky, how the card was made, then Naji himself, a page at a time. In the 3D card the board's right half
-// turns over and shows the card's insides (CardModel), and these words lie on the bare page it leaves.
-// Where there is no 3D, the picture card turns over instead: the insides on one half of its back, the words
-// on the other.
+// About: Chris and Becky, how the card was made, then Naji himself, a page at a time. In the 3D view the camera glides
+// over to a second open card on the table (CardModel), and these lie on it: words on the left, pictures on the right.
+// Upright screens have one page, with the pictures under the words. With no 3D, the picture card turns over instead.
 import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { circuitUrl } from "./circuit";
-import { extras, level } from "./strong";
+import { extras } from "./strong";
 
 type Props = {
-  /** No 3D: draw the card's whole back. */
+  /** No 3D: it is on the back of the picture card. */
   back: boolean;
   /** The words can be read now. */
   shown: boolean;
@@ -37,8 +35,8 @@ const SIZES = {
 } as const;
 type Name = keyof typeof SIZES;
 
-/** One page: a little to read and one picture, or two side by side, made to fit with no scrolling. */
-type Page = { title: string; words?: string[]; pics?: [Name, string][]; under?: string; joke?: string };
+/** One step: a little to read and one picture, or two side by side, made to fit with no scrolling. */
+type Page = { title: string; words?: string[]; pics?: [Name, string][]; under?: string };
 
 const PAGES: Page[] = [
   {
@@ -137,7 +135,7 @@ const PAGES: Page[] = [
       "Naji is a chestnut Arabian gelding. His name means “survivor.” We met him in Virginia, where he saw plenty of snow. Last week he moved down to Princess Place Preserve, Florida, so this may be his last snow for a while.",
       "The Santa hat and the red blanket are new. He’s putting up with them.",
     ],
-    joke: "The foil runs under the snow to Naji. Please don’t unplug him.",
+    pics: [["solid", "Naji in his Santa hat and red blanket, galloping uphill in the card."]],
   },
 ];
 
@@ -192,13 +190,14 @@ export function Made({ back, shown, onBack }: Props) {
   const words = (
     <>
       <div className="leaf" key={at}>
-        <h2 id="made-title" ref={title} tabIndex={-1}>
-          {page.title}
-        </h2>
-        {page.words?.map((text) => <p key={text}>{text}</p>)}
+        <div className="text">
+          <h2 id="made-title" ref={title} tabIndex={-1}>
+            {page.title}
+          </h2>
+          {page.words?.map((text) => <p key={text}>{text}</p>)}
+          {page.under && <p className="under-pics">{page.under}</p>}
+        </div>
         {shown && page.pics && <Pictures of={page.pics} />}
-        {page.under && <p className="under-pics">{page.under}</p>}
-        {page.joke && level > 0 && <p className="joke">{page.joke}</p>}
       </div>
       <nav className="turn" aria-label="Pages">
         <button onClick={onBack}>
@@ -221,19 +220,9 @@ export function Made({ back, shown, onBack }: Props) {
       </nav>
     </>
   );
-  if (!back) {
-    return (
-      <section className="about words" data-shown={shown} inert={!shown} aria-labelledby="made-title">
-        {words}
-      </section>
-    );
-  }
   return (
-    <section className="back" inert={!shown} aria-labelledby="made-title">
-      <div className="page circuit" aria-hidden="true">
-        {level > 0 && <img src={circuitUrl(false)} alt="" />}
-      </div>
-      <div className="page words">{words}</div>
+    <section className={back ? "back words" : "about words"} data-shown={shown} inert={!shown} aria-labelledby="made-title">
+      {words}
     </section>
   );
 }

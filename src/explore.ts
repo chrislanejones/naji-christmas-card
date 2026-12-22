@@ -206,6 +206,44 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     Object.assign(him, was);
     return false;
   };
+  /**
+   * Near a fence (or a tree or a bush) he turns to go along it, a little more the closer he is, and curls round its end by himself.
+   * Only where he is counts, never what he bumped into a moment ago: that made him shake against the boards.
+   */
+  const SIDE = 0.45, NOSE = 0.75; // how close his side may come, and how much further his chest reaches
+  // The fences, and as lines of no length the trees and bushes. Not the fence posts: the rails cover those.
+  const skirted = [...data.solid.rails.map((r) => [...r, 0]), ...data.solid.circles.filter((c) => c[2] > 0.2).map(([x, z, r]) => [x, z, x, z, r - 0.05])];
+  // Which way he went when he met it, and for how many more frames he sticks to that.
+  let turnedTo = 0, sticks = 0;
+  const alongFence = (at: Stance, goal: number) => {
+    let gx = Math.sin(goal), gz = Math.cos(goal), met = false;
+    const fx = Math.sin(at.yaw), fz = Math.cos(at.yaw);
+    const near = skirted.flatMap(([x1, z1, x2, z2, r]) => {
+      const ex = x2 - x1, ez = z2 - z1;
+      const k = Math.min(1, Math.max(0, ((at.x - x1) * ex + (at.z - z1) * ez) / (ex * ex + ez * ez || 1)));
+      const nx = at.x - x1 - ex * k, nz = at.z - z1 - ez * k, long = Math.hypot(nx, nz) || 1e-6, far = long - r;
+      if (far > SIDE + NOSE) return [];
+      return [{ nx: nx / long, nz: nz / long, far, into: Math.max(0, (far - SIDE) / NOSE) }];
+    }).sort((a, b) => a.far - b.far);
+    for (const n of near) {
+      if (-(gx * n.nx + gz * n.nz) <= n.into) continue;
+      const tx = -n.nz, tz = n.nx;
+      // Clearly along it: that way. Else on the way he is already going round, or the way he faces.
+      const along = gx * tx + gz * tz;
+      const wish = Math.abs(along) > 0.6 ? along : turnedTo || along + 0.6 * (fx * tx + fz * tz);
+      const flat = Math.sqrt(1 - n.into ** 2);
+      const go = (way: number) => [tx * way * flat - n.nx * n.into, tz * way * flat - n.nz * n.into];
+      const fits = ([x, z]: number[]) => near.every((o) => -(x * o.nx + z * o.nz) <= o.into + 0.4); // a slight bend in the fence is no corner
+      let way = wish < 0 ? -1 : 1;
+      if (!fits(go(way)) && fits(go(-way))) way = -way; // out of a corner, not into it
+      [gx, gz] = go(way);
+      turnedTo = way;
+      met = true;
+    }
+    if (met) sticks = 20;
+    else if (--sticks < 0) turnedTo = 0;
+    return met ? Math.atan2(gx, gz) : goal;
+  };
   // The wall he last leaned on: the way it pushed him, and how many frames ago.
   const wall = { x: 0, z: 0, ago: 99 };
   const guide = (at: Stance, goal: number) => {
@@ -219,7 +257,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
       const du = Math.sign(out) * 1.5, dv = -v;
       return Math.atan2(du * cos - dv * sin, -(du * sin + dv * cos));
     }
-    if (wall.ago > 20) return goal;
+    if (wall.ago > 20) return alongFence(at, goal);
     const into = Math.sin(goal) * wall.x + Math.cos(goal) * wall.z;
     if (into >= -0.05) return goal;
     // Along the wall, whichever way is nearer to where he was going (or already faces, if square on).

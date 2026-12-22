@@ -184,18 +184,14 @@ export function makeHay(data: SceneData, breaks: boolean, onSplit?: (at: Vector3
     },
     /** Anything still tumbling. */
     busy: () => bales.some((b) => b.moving) || flakes.some((f) => f.moving),
-    /** Sends one bale off this way, in meters a second (for the show).. */
+    /** Sends one bale off this way, in meters a second (for the show). */
     knock(i: number, vx: number, vy: number, vz: number) {
       const b = bales[i];
       b.speed.set(vx, vy, vz);
       b.axis.set(vz, 0, -vx).normalize();
-      b.spin = 4;
+      b.spin = 1 + Math.hypot(vx, vz);
       b.moving = b.gone = true;
       shed(b, i);
-    },
-    /** Breaks one bale where it is, on devices where bales break (for the show). */
-    burst(i: number) {
-      if (breaks && !bales[i].split) split(bales[i], i);
     },
     /** Slower devices: the bales are solid. Pushes a circle of him out of them. True if it touched. */
     block(spot: { x: number; z: number }, y: number, radius: number) {

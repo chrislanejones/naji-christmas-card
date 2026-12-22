@@ -38,7 +38,6 @@ button {
   position: fixed;
   inset: 0;
   visibility: hidden;
-  background: #eef2f6; /* About fades the 3D view out to this, and back in (World.tsx) */
 }
 
 .scene[data-shown="true"] {
@@ -91,7 +90,7 @@ button {
   pointer-events: auto;
 }
 
-/* Turned over, the card's back: the circuit and the notes. */
+/* No 3D: the picture card. About is on its back. */
 .stage {
   position: fixed;
   inset: 0;
@@ -495,13 +494,10 @@ button {
   }
 }
 
-/* The back of the card: the same hard board, the circuit and the notes side by side on it. */
+/* The back of the card: the same hard board, with About on it. */
 .back {
   position: absolute;
   inset: 0;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  padding: calc(var(--edge) + var(--board) + 1px);
   border-radius: 10px;
   overflow: hidden;
   color: var(--pine-deep);
@@ -515,22 +511,7 @@ button {
   backface-visibility: hidden;
 }
 
-
-.page {
-  position: relative;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.circuit img {
-  position: absolute;
-  inset: 4%;
-  width: 92%;
-  height: 92%;
-  object-fit: contain;
-}
-
-/* The same words on the 3D card's bare page. World.tsx says where that is on the screen. */
+/* The same words on About's page in the 3D view. World.tsx says where that is on the screen. */
 .about {
   position: fixed;
   left: var(--about-x, 50%);
@@ -552,21 +533,6 @@ button {
   visibility: hidden;
 }
 
-/* Upright screens: the insides fill the top half, so the words go on their own page under them. */
-@media (max-aspect-ratio: 1/1) {
-  .about {
-    left: 12px;
-    right: 12px;
-    top: 50.5%;
-    bottom: 12px;
-    width: auto;
-    height: auto;
-    border-radius: 6px;
-    background: #ece7da;
-    box-shadow: 0 6px 18px rgb(11 32 22 / 0.35);
-  }
-}
-
 @media (max-height: 520px) {
   .about {
     font-size: 0.78rem;
@@ -581,21 +547,15 @@ button {
   padding: clamp(16px, 4%, 36px) clamp(18px, 6%, 52px);
 }
 
-/* On the 3D page: slim margins, clear of the tape down its right edge. */
-.about.words {
-  padding: 16px 40px 16px 24px;
-}
-
 @media (max-aspect-ratio: 1/1) {
   .about.words {
-    padding: 14px 18px;
+    padding: 14px 14px 12px;
   }
 }
 
-/* Short upright phones: a taller page, over the battery. */
+/* Short upright phones. */
 @media (max-aspect-ratio: 1/1) and (max-height: 700px) {
   .about {
-    top: 31%;
     font-size: 0.85rem;
   }
 }
@@ -695,22 +655,63 @@ button {
   cursor: default;
 }
 
-/* Upright phones: the circuit above, the notes below. */
-@media (max-aspect-ratio: 1/1) {
-  .back {
-    grid-template-columns: 1fr;
-    grid-template-rows: minmax(0, 40%) minmax(0, 1fr);
+/* Wide screens: an open card, the words and the buttons on its left page, the pictures filling its right one. */
+.leaf .text {
+  display: contents;
+}
+
+.leaf .pics {
+  order: 1;
+}
+
+.leaf .under-pics {
+  order: 2;
+}
+
+@media (min-aspect-ratio: 1/1) {
+  .words {
+    padding: clamp(14px, 4%, 40px) clamp(18px, 3%, 48px);
+  }
+
+  .leaf {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: clamp(36px, 6%, 96px); /* the fold runs down its middle */
+  }
+
+  .leaf .text {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 84px; /* the buttons */
+  }
+
+  .leaf .pics {
+    aspect-ratio: auto;
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .turn {
+    position: absolute;
+    left: clamp(18px, 3%, 48px);
+    bottom: clamp(14px, 4%, 40px);
+    width: 42%;
   }
 }
 
 /* Phones on their side: the page is small, so its buttons go down the screen's right edge instead. */
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) {
-  .about.words {
-    padding: 8px 24px 8px 12px;
+  .about .leaf .text {
+    padding-bottom: 0;
   }
 
   .about .turn {
     position: fixed;
+    left: auto;
+    width: auto;
     right: 12px;
     bottom: 12px;
     flex-direction: column;
@@ -905,7 +906,7 @@ button {
     right: 12px;
   }
   /* The squares go on top of the view pad. */
-  .bar:has(.back-to-card) {
+  .table:has(.pad) .bar {
     bottom: 156px;
   }
 }

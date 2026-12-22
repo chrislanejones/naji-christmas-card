@@ -33,6 +33,12 @@ const facing = new Matrix4();
 const turned = new Euler();
 const ACROSS = new Vector3(1, 0, 0);
 
+/**
+ * In Blender his tail goes up and then straight down, like a wrench. This spreads that one sharp bend over all
+ * six joints: how much further each one tips up, in degrees, standing and at a gallop, when it streams out more.
+ */
+const TAIL = [[-34, -20], [8, 12], [20, 20], [16, 14], [0, -2], [-10, -13]].map((pair) => pair.map((a) => (a * Math.PI) / 180));
+
 /** Which way he should go, flat on the ground. All zeros means stand still. */
 export type Heading = { x: number; z: number };
 
@@ -129,6 +135,8 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
   const posed = useRef<Quaternion>(null);
   const held = useRef<Quaternion>(null); // his head, before the twitch
   const twitch = useMemo(() => makeTwitch(), []);
+  const tail = useMemo(() => TAIL.flatMap((_, i) => scene.getObjectByName(`Tail${i}`) ?? []), [scene]);
+  const tailWas = useRef<Quaternion[]>(null);
   useEffect(() => {
     if (import.meta.env.DEV && drive) Object.assign(window, { cardTwitch: twitch });
   }, [twitch, drive]);
@@ -189,6 +197,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     // lift it to go down.
     if (neck && posed.current) neck.quaternion.copy(posed.current);
     if (head && held.current) head.quaternion.copy(held.current);
+    if (tailWas.current) tail.forEach((joint, i) => joint.quaternion.copy(tailWas.current![i]));
     for (const leg of legs) {
       if (leg.moved) leg.joints.forEach((joint, i) => joint.position.copy(leg.posed[i]));
       leg.moved = false;
@@ -202,6 +211,12 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
       (held.current ??= new Quaternion()).copy(head.quaternion);
       twitch.step(Math.min(delta, 0.05), Math.abs(d.full) < 0.02, neck, head, d.yaw);
     }
+    tailWas.current ??= tail.map(() => new Quaternion());
+    const fast = Math.min(1, Math.abs(d.full));
+    tail.forEach((joint, i) => {
+      tailWas.current![i].copy(joint.quaternion);
+      joint.quaternion.multiply(nod.setFromAxisAngle(ACROSS, TAIL[i][0] * (1 - fast) + TAIL[i][1] * fast));
+    });
     // On a hill his body follows the slope but his legs stay upright, as a real horse's do. So he is
     // sheared to the ground, not tipped: every point goes up by the slope under it.
     const gx = d.slope * Math.sin(d.yaw) + d.side * Math.cos(d.yaw);

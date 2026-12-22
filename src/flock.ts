@@ -1,5 +1,6 @@
 // What the five hens are up to: they peck, look about and stroll in their yard. When Naji comes close they run
-// from him, flapping. The gate stands open, so in Explore they go out by the lane now and then.
+// from him, flapping. The gate stands open, so in Explore one or two of them step out into the field now and then.
+// They never go far or stay long: there are eggs to watch. The first hen never leaves the nest's side.
 import type { Farmland } from "./explore";
 
 export const HENS = 5;
@@ -19,30 +20,48 @@ export type Hen = Spot & {
   clock: number;
 };
 
-/** Where they go: down the yard by the gate, along the front to their house, and out on the lane. x0, z0, x1, z1. */
-const YARD = [[-5.7, 2.0, -4.2, 3.2], [-6.6, 3.2, -4.0, 4.3], [-9.2, 3.3, -6.4, 4.35]];
-const LANE = [-5.8, -1.0, -2.2, 0.9];
-const GATE = { x: -4.95, z: 1.42 };
-const BEND = { x: -5.6, z: 3.6 }; // round the corner of the fence
-const HOMES: [number, number, number][] = [[-8.55, 3.55, 1.2], [-7.4, 4.1, -2.1], [-6.0, 3.75, 0.4], [-4.9, 2.75, 2.6], [-4.45, 3.7, -1.0]];
+/** Where they go: by the gate, the back of the yard, along the barn and past their house. x0, z0, x1, z1. */
+const YARD = [[-9.8, -8.2, -8.4, -5.8], [-10.2, -12.0, -8.0, -10.6], [-11.2, -8.4, -9.8, -6.4], [-15.2, -10.8, -13.6, -8.4]];
+/** At the foot of the ramp: the eggs are inside, and one hen always stays near them. */
+const NEST = [-11.1, -9.3, -10.0, -8.4];
+/** Just outside the gate, and no farther. */
+const FIELD = [-7.2, -7.1, -5.6, -5.2];
+const GATE = { x: -7.75, z: -6.4 };
+/** The gate itself, swung back into the yard: from its hinge to its tip, and the way round it. */
+const LEAF = [-7.7, -7.6, -9.75, -8.85], BEND = { x: -10.2, z: -8.7 };
+const OUT = 2; // at most
+const HOMES: [number, number, number][] = [[-10.6, -8.9, -2.3], [-9.0, -7.0, 1.2], [-10.4, -7.3, -2.1], [-8.8, -11.2, 0.4], [-14.3, -9.4, 1.6]];
 const SCARED = 2.3; // meters
 const some = (a: number, b: number) => a + Math.random() * (b - a);
 const within = ([x0, z0, x1, z1]: number[]) => ({ x: some(x0, x1), z: some(z0, z1) });
-const outside = (p: Spot) => p.z < GATE.z;
+const outside = (p: Spot) => p.x > GATE.x;
+const side = (a: Spot, b: Spot, p: Spot) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
+/** The open gate is in the way from here to there. */
+const blocked = (a: Spot, b: Spot) => {
+  const [p, q] = [{ x: LEAF[0], z: LEAF[1] }, { x: LEAF[2], z: LEAF[3] }];
+  return side(a, b, p) * side(a, b, q) < 0 && side(p, q, a) * side(p, q, b) < 0;
+};
 
 export function makeFlock() {
   const hens: Hen[] = HOMES.map(([x, z, yaw], i) => ({ x, z, yaw, mode: "look", left: 0.4 + i * 0.7, goal: { x, z }, stride: i, peck: 0, turn: 0, flap: 0, clock: i * 1.7 }));
   const push = { x: 0, z: 0 };
 
-  /** Where to head right now to get to its goal: by way of the bend and the gate. */
+  /** Where to head right now to get to its goal: through the gate, and round it. */
   const next = (h: Hen) => {
-    const { goal } = h;
-    if (outside(h) !== outside(goal)) {
-      if (h.x < -6.3 && !outside(h)) return BEND;
-      return Math.abs(h.x - GATE.x) > 0.8 || outside(h) === false || h.z > 0.9 ? { x: GATE.x, z: outside(goal) ? GATE.z - 0.4 : GATE.z + 0.4 } : GATE;
+    let to = h.goal;
+    if (outside(h) !== outside(to)) {
+      const way = outside(h) ? 1 : -1; // which side of the gateway it is on
+      const lined = Math.abs(h.z - GATE.z) < 0.7;
+      to = { x: GATE.x + (lined ? -0.5 : 0.5) * way, z: GATE.z };
     }
-    const corner = !outside(h) && h.x < -6.3 !== goal.x < -6.3 && Math.min(h.z, goal.z) < 3.2;
-    return corner && Math.hypot(h.x - BEND.x, h.z - BEND.z) > 0.35 ? BEND : goal;
+    return blocked(h, to) ? BEND : to;
+  };
+  /** Somewhere to go. Now and then one goes out, and one that is out soon comes home. */
+  const pick = (h: Hen, i: number, free: boolean) => {
+    if (i === 0) return within(Math.random() < 0.8 ? NEST : YARD[0]);
+    const out = hens.filter((o) => o !== h && (outside(o) || outside(o.goal))).length;
+    const go = free && out < OUT && Math.random() < (outside(h) ? 0.5 : 0.2);
+    return within(go ? FIELD : YARD[Math.floor(Math.random() * YARD.length)]);
   };
 
   const idle = (h: Hen) => {
@@ -60,7 +79,7 @@ export function makeFlock() {
       let fright = 0;
       const noses = [0.8, 0, -0.7].map((along) => ({ x: him.x + Math.sin(him.yaw) * along, z: him.z + Math.cos(him.yaw) * along }));
       const gap = (p: Spot) => Math.min(...noses.map((n) => Math.hypot(n.x - p.x, n.z - p.z)));
-      for (const h of hens) {
+      hens.forEach((h, i) => {
         h.clock += dt;
         h.left -= dt;
         const near = gap(h);
@@ -71,7 +90,7 @@ export function makeFlock() {
           // Of a few places to run to, the one farthest from him and not past him.
           let best = -Infinity;
           for (let k = 0; k < 14; k++) {
-            const to = free && k % 4 === 3 ? within(LANE) : within(YARD[k % 3]);
+            const to = within(outside(h) && k % 3 === 0 ? FIELD : YARD[k % YARD.length]);
             const way = Math.atan2(to.x - h.x, to.z - h.z), his = Math.atan2(him.x - h.x, him.z - h.z);
             const score = gap(to) - 2.5 * Math.cos(way - his) - (Math.hypot(to.x - h.x, to.z - h.z) < 0.8 ? 2 : 0);
             if (score > best) [best, h.goal] = [score, to];
@@ -81,8 +100,8 @@ export function makeFlock() {
           if (h.mode === "walk" || Math.random() < 0.45) idle(h);
           else {
             h.mode = "walk";
-            h.left = some(3, 7);
-            h.goal = within(free && Math.random() < (outside(h) ? 0.4 : 0.16) ? LANE : YARD[Math.floor(Math.random() * 3)]);
+            h.left = some(4, 9);
+            h.goal = pick(h, i, free);
           }
         }
 
@@ -111,7 +130,7 @@ export function makeFlock() {
         h.peck = ease(h.peck, h.mode === "peck" ? 0.72 + 0.28 * Math.sign(Math.sin(h.clock * 9)) * (Math.sin(h.clock * 1.3) > -0.4 ? 1 : 0) : 0, h.mode === "peck" ? 14 : 8);
         h.turn = ease(h.turn, h.mode === "look" ? 0.9 * Math.sign(Math.sin(h.clock * 1.9)) * (Math.sin(h.clock * 0.7) > -0.3 ? 1 : 0) : 0, 12);
         h.flap = ease(h.flap, h.mode === "run" ? 0.75 + 0.5 * Math.sin(h.clock * 38) : 0, 30);
-      }
+      });
       return fright;
 
       /** Moves it to `push`, out of anything solid, the other hens, and from under Naji. */

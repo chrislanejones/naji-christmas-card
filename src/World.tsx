@@ -27,12 +27,14 @@ import { makeDirector, type Shot } from "./director";
 import { Kicks } from "./Kicks";
 import { Prints, type Press } from "./Prints";
 import { CardModel } from "./CardModel";
-import { INNER, madeView, PAGE, SPREAD, unfold, Y } from "./card";
+import { aboutView, EDGE, INNER, unfold, Y, type Sheet } from "./card";
 import { backUp, Naji, steer, type Drive, type Heading, type Riding } from "./Naji";
 import type { BallGame } from "./Ball";
 import type { TreatGame } from "./Treat";
 import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
+import { Barrow } from "./Barrow";
+import { makeBarrow } from "./muck";
 import { Hens } from "./Hens";
 import { Icicles } from "./Icicles";
 import { IceSheet } from "./IceSheet";
@@ -47,8 +49,8 @@ import { look, ride } from "./ride";
 import { upClose } from "./road";
 import { barnUp, pop, popUp } from "./pop";
 import { download, type Urls } from "./downloads";
-import { makeRoad, makeRun, smooth, type SceneData } from "./scene";
-import { clear, PEEL, peel, show, TIME, WHITE, written } from "./show";
+import { makeRoad, makeRun, smooth, smoother, type SceneData } from "./scene";
+import { PEEL, peel, show, TIME, written } from "./show";
 
 // The files are built in Blender (./make_card.sh in the Naji folder, web_farm.py --card) and
 // downloaded by downloads.ts, which counts the bytes for the wreath. Here they are blob: URLs.
@@ -72,20 +74,17 @@ const SUN = new Vector3(0.453, -0.665, -0.593).normalize();
 const SHADOW: [number, number] = window.matchMedia("(pointer: coarse)").matches ? [512, 512] : [1024, 1024];
 
 /**
- * The show's hay: somebody dropped the near stack half in the road. He clips it: the bottom bale is shoved aside, the top one flies
- * at you and (fast devices) bursts, while the far row goes over one after another. Each: which bale, seconds after he reaches the hay, how hard it is
- * thrown away from him and up.
+ * The show's hay, kept quiet: he brushes the near stack that stands half in the road. The bottom bale is nudged aside, the
+ * top one rolls off, and one bale slides down from the far row. Each: which bale, seconds after he reaches the hay, how
+ * hard it is pushed away from him and up.
  */
 const TOPPLE = [
-  { bale: 12, late: 0, out: 2.6, up: 3.4 },
-  { bale: 11, late: 0, out: 1.3, up: 1.1 },
-  { bale: 4, late: 0.08, out: 1.5, up: 2.4 },
-  { bale: 6, late: 0.3, out: 1.5, up: 2.6 },
-  { bale: 8, late: 0.52, out: 1.5, up: 2.4 },
+  { bale: 12, late: 0, out: 1.1, up: 0.9 },
+  { bale: 11, late: 0, out: 0.8, up: 0.3 },
+  { bale: 4, late: 0.35, out: 0.7, up: 0.6 },
 ];
-const BURST = { bale: 12, late: 0.5 };
-/** The camera feels it: meters, and seconds. */
-const THUMP = { far: 0.07, long: 0.45 };
+/** The camera feels it, barely: meters, and seconds. */
+const THUMP = { far: 0.02, long: 0.3 };
 
 /** From his middle to his front feet, and to his back ones. */
 const FEET = 0.75;
@@ -112,11 +111,13 @@ type Props = {
   still?: boolean;
   /** Riding Naji around the farm with the keys or the thumb pad. */
   explore?: boolean;
+  /** View horse: the camera is close to him, and turns round him. */
+  visit?: boolean;
   /** What is in the barn, and his ball, for the fastest devices: only fetched once this is on. */
   barn?: boolean;
   onReady: () => void;
   onSettled: () => void;
-  /** The board has turned over and lies still. */
+  /** The camera has reached About. */
   onPeeled: () => void;
   /** Explore, fast devices: something silly happened. The words go across the screen. */
   onFound: (words: string) => void;
@@ -138,7 +139,7 @@ type WorldProps = Props & {
   onShown: () => void;
 };
 
-export default function World({ calm, made = false, still = false, explore = false, barn = false, open, name, from, loader, onShown, onReady, onSettled, onPeeled, onFound }: WorldProps) {
+export default function World({ calm, made = false, still = false, explore = false, visit = false, barn = false, open, name, from, loader, onShown, onReady, onSettled, onPeeled, onFound }: WorldProps) {
   return (
     <Canvas
       shadows="percentage"
@@ -153,7 +154,6 @@ export default function World({ calm, made = false, still = false, explore = fal
     >
       <color attach="background" args={[TABLE]} />
       <CardModel
-        made={made}
         open={open}
         name={name}
         from={from}
@@ -163,7 +163,7 @@ export default function World({ calm, made = false, still = false, explore = fal
       />
       <Suspense fallback={null}>
         <Depth />
-        <Farm calm={calm} made={made} explore={explore} barn={barn} onReady={onReady} onSettled={onSettled} onPeeled={onPeeled} onFound={onFound} />
+        <Farm calm={calm} made={made} explore={explore} visit={visit} barn={barn} onReady={onReady} onSettled={onSettled} onPeeled={onPeeled} onFound={onFound} />
       </Suspense>
     </Canvas>
   );
@@ -187,7 +187,7 @@ function Depth() {
   return null;
 }
 
-function Farm({ calm, made = false, explore = false, barn = false, onReady, onSettled, onPeeled, onFound }: Props) {
+function Farm({ calm, made = false, explore = false, visit = false, barn = false, onReady, onSettled, onPeeled, onFound }: Props) {
   const urls = use(download());
   useEffect(() => {
     seen = urls;
@@ -223,6 +223,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       }, (at, vx, vz) => bits.burst("snow", at.x, at.y + 0.28, at.z, 0.42, 0.42, strong ? 34 : 16, vx * 0.7, vz * 0.7)),
     [scene, bits],
   );
+  const barrow = useMemo(() => makeBarrow(), []);
   const lastT = useRef(0);
   const lastPop = useRef(0);
   const ball = useRef<BallGame | null>(null);
@@ -237,32 +238,33 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   const probe = useMemo(() => ({ x: 0, z: 0 }), []);
   const rodeLast = useRef(false);
   const aimedLast = useRef(false);
-  const away = useRef({ far: 6.5, aspect: 0 }); // how far behind him the camera rides, and the screen that was for
+  const leaving = useRef({ on: false, at: new Vector3(), look: new Vector3(), fov: 30 }); // where About's camera set off from
+  const turning = useRef(false); // View horse turns by itself, until you do
+  const away = useRef({ far: 6.5, aspect: 0, visit: false }); // how far behind him the camera rides, and the screen that was for
   const want = useMemo<Heading>(() => ({ x: 0, z: 0 }), []);
   const spare = useMemo(() => new Vector3(), []);
   const { camera, size, gl, scene: world, invalidate } = useThree();
 
   // One clock for everything: the camera, Naji, the doors, the pen and the snow all read show.t.
   // It keeps going past the greeting (the camera holds there) until he stands at the water trough.
-  useFrame(({ gl: { domElement: canvas } }, delta) => {
+  useFrame((_, delta) => {
     timeFrame(delta);
     if (!calm) breeze.value += Math.min(delta, 0.05);
     if (show.state === "waiting" && unfold.u >= 1) show.state = "playing";
     // Riding keeps it going too, for the snow his hooves kick up.
-    const running = show.state === "playing" || (show.state === "done" && (show.t < run.stops + 1 || explore));
+    const running = show.state === "playing" || (show.state === "done" && (show.t < run.stops + 1 || explore || visit));
     if (running && !show.manual && !document.hidden) show.t += Math.min(delta, 0.1);
     if (show.state === "playing" && show.t >= TIME.end) {
       show.state = "done";
       onSettled();
     }
     if (show.state === "closed") show.t = 0;
-    // "How this was made": wall time, like the cover's swing.
+    // About: wall time, like the cover's swing.
     if (peel.on ? peel.u < 1 : peel.u > 0) {
       const dt = calm ? 9 : Math.min(delta, 0.05);
       peel.u = Math.min(1, Math.max(0, peel.u + (peel.on ? dt / PEEL.open : -dt / PEEL.shut)));
       if (peel.u === 1) onPeeled();
     }
-    canvas.style.opacity = String(clear(peel.u)); // the page behind the 3D view is white (.scene)
   }, -3);
 
   // Naji and the pen, from the clock. With reduced motion he just stands at the water trough.
@@ -275,6 +277,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     }
     if (rodeLast.current) {
       hay.reset(); // back to the card: the hay is stacked again
+      barrow.reset();
       ball.current?.reset();
       treat.current?.reset();
       broke.current = [];
@@ -361,7 +364,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     }
   }
 
-  /** In the show: as he thunders through the hay, bales go flying. */
+  /** In the show: he brushes past the hay and a few bales roll off. */
   function hayInShow(t: number, dt: number) {
     const before = lastT.current;
     lastT.current = t;
@@ -375,12 +378,8 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       const dx = at[0] - spare.x, dz = at[2] - spare.z;
       const far = Math.hypot(dx, dz);
       road.tangent(run.at(t).meters, ahead);
-      const vx = (dx / far) * out + ahead.x * 1.5, vz = (dz / far) * out + ahead.z * 1.5;
+      const vx = (dx / far) * out + ahead.x * 0.6, vz = (dz / far) * out + ahead.z * 0.6;
       hay.knock(bale, vx, up, vz);
-    }
-    if (passed(BURST.late)) {
-      hay.burst(BURST.bale);
-      broke.current = []; // the hidden treat is for Explore
     }
     if (hay.busy() && farmland.current) hay.step(dt, farmland.current);
   }
@@ -493,6 +492,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     const land = farmland.current;
     if (!rodeLast.current) {
       hay.reset();
+      barrow.reset();
       Object.assign(me, { effort: 0, facing: d.yaw, lean: 0 });
       sprint.current = 0;
       jump.current = null;
@@ -502,6 +502,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     if (strong && (jump.current || startJump(land))) {
       flyOn(land, dt);
       hay.step(dt, land);
+      barrow.step(dt, land);
       ball.current?.step(dt, land, hay);
       stepIce(dt);
       spillTank(dt);
@@ -552,7 +553,18 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       probe.z = z + wayZ * along;
       ball.current?.bump(x + wayX * along, y, z + wayZ * along, vx, vz, land, hay);
       const stack = level === 0 && hay.block(probe, y, 0.34);
-      const touched = land.pushOut(probe, 0.34) || (stack && "solid");
+      const muck = barrow.bump(probe, 0.38, vx, vz, level === 0);
+      if (muck === "tipped" || muck === "shoved") {
+        sound.thud(muck === "tipped" ? 1 : 0.5);
+        me.effort *= muck === "tipped" ? 0.55 : 0.85;
+        sprint.current = 0;
+      }
+      if (muck === "tipped") {
+        sound.hay(0.8);
+        bits.burst("snow", barrow.at.x, 1, barrow.at.z, 0.45, 0.45, strong ? 40 : 18, vx * 0.6, vz * 0.6);
+        if (extras()) onFound("Oh, poop!");
+      }
+      const touched = land.pushOut(probe, 0.34) || ((stack || muck === "solid") && "solid");
       if (!touched) continue;
       solid = true;
       if (touched === "trough" && strong && tipTank(d.at.x, vx, vz)) {
@@ -581,6 +593,8 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     if (solid && !leaning.current && pace > 0.8) sound.thud(Math.min(1, pace * 0.22));
     leaning.current = solid;
     hay.step(dt, land);
+    const thump = barrow.step(dt, land);
+    if (thump > 0.15) sound.thud(thump);
     lookForTreat(land);
     ball.current?.step(dt, land, hay);
     stepIce(dt);
@@ -606,25 +620,27 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     d.full = Math.min(1, Math.abs(me.effort));
   }
 
-  /** Explore: the camera rides along behind him; drag to look around him. */
+  /** Explore: the camera rides along behind him; drag to look around him. View horse: it circles him, close by. */
   function follow(cam: PerspectiveCamera, dt: number, aspect: number) {
     const controls = orbit.current;
     const d = drive.current;
     spare.copy(d.at).y += aspect < 0.75 && THUMBS ? 0.45 : 1.1; // an upright phone's buttons are low, so he stands higher
     if (!controls) return;
-    if (away.current.aspect !== aspect) {
+    if (away.current.aspect !== aspect || away.current.visit !== visit) {
       // An upright phone is narrow, so there he is further off. A pinch or the wheel changes it.
-      away.current = { far: 6.5 * Math.min(1.5, Math.max(1, 0.75 / aspect)), aspect };
+      away.current = { far: (visit ? 4.4 : 6.5) * Math.min(1.5, Math.max(1, 0.75 / aspect)), aspect, visit };
     }
     const { far: wanted } = away.current;
     if (!aimedLast.current) {
       aimedLast.current = true;
-      cam.position.set(d.at.x - Math.sin(d.yaw) * wanted * 0.97, d.at.y + 1.1 + wanted * 0.25, d.at.z - Math.cos(d.yaw) * wanted * 0.97);
+      turning.current = visit && !calm;
+      const from = visit ? d.yaw + 0.8 : d.yaw + Math.PI; // his good side, a little in front of him, or right behind him
+      cam.position.set(d.at.x + Math.sin(from) * wanted * 0.97, d.at.y + 1.1 + wanted * (visit ? 0.12 : 0.25), d.at.z + Math.cos(from) * wanted * 0.97);
       controls.target.copy(spare);
       cam.fov = 45;
       cam.updateProjectionMatrix();
     } else {
-      const ease = 1 - Math.exp(-dt * 6);
+      const ease = visit ? 1 : 1 - Math.exp(-dt * 6); // looking at him, he stays in the middle even at a gallop
       const dx = (spare.x - controls.target.x) * ease;
       const dy = (spare.y - controls.target.y) * ease;
       const dz = (spare.z - controls.target.z) * ease;
@@ -649,8 +665,13 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       const up = Math.min(1.25, Math.max(0.08, Math.asin(from.y / far) - look.z * 0.7 * dt));
       from.set(Math.sin(round) * Math.cos(up), Math.sin(up), Math.cos(round) * Math.cos(up)).multiplyScalar(far).add(controls.target);
     }
+    if (visit) {
+      // The arrow keys go round him and up over him. Until you touch anything, it turns slowly by itself.
+      if (ride.x !== 0 || ride.z !== 0 || dragging.current) turning.current = false;
+      circle(cam, controls.target, (turning.current ? 0.16 : ride.x * 1.4) * dt, -ride.z * 0.8 * dt);
+    }
     // Swing round behind him while he goes forward, unless you are looking around yourself.
-    const effort = riding.current.effort;
+    const effort = visit ? 0 : riding.current.effort;
     if (effort > 0.05 && !dragging.current && performance.now() - draggedAt.current > 1500) {
       const dx = cam.position.x - controls.target.x, dz = cam.position.z - controls.target.z;
       const off = Math.atan2(-Math.sin(d.yaw), -Math.cos(d.yaw)) - Math.atan2(dx, dz);
@@ -659,38 +680,65 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       cam.position.z = controls.target.z - dx * Math.sin(a) + dz * Math.cos(a);
     }
     // Keep the camera out of the snow, the barn and the trees.
-    const land = farmland.current;
+    const land = farmland.current, low = visit ? 0.25 : 0.6;
     if (land) {
       if (land.inBarn(d.at.x, d.at.z, -0.1)) land.indoors(cam.position);
       else for (let k = 0; k < 24 && (land.inBarn(cam.position.x, cam.position.z, 0.3) || land.inTree(cam.position.x, cam.position.z)); k++) cam.position.lerp(controls.target, 0.1);
       const ground = land.height(cam.position.x, cam.position.z);
-      if (!Number.isNaN(ground) && cam.position.y < ground + 0.6) cam.position.y = ground + 0.6;
+      if (!Number.isNaN(ground) && cam.position.y < ground + low) cam.position.y = ground + low;
     }
     controls.update();
   }
+
+  // View horse: sideways scrolling goes round him: two fingers on a trackpad, or the middle button and the little red
+  // stick on a ThinkPad. Up and down still comes closer (OrbitControls does that).
+  useEffect(() => {
+    if (!visit) return;
+    const canvas = gl.domElement;
+    const roll = (e: WheelEvent) => {
+      turning.current = false;
+      const o = orbit.current;
+      if (!o || e.ctrlKey || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      circle(o.object, o.target, e.deltaX * 0.006 * (e.deltaMode ? 16 : 1), 0);
+    };
+    canvas.parentElement!.addEventListener("wheel", roll, { capture: true, passive: false });
+    return () => canvas.parentElement?.removeEventListener("wheel", roll, { capture: true });
+  }, [visit, gl]);
 
   // The camera, from the clock. Once settled it holds, and the drag controls take over.
   useFrame((_, delta) => {
     const cam = camera as PerspectiveCamera;
     const aspect = size.width / Math.max(1, size.height);
     const controls = orbit.current;
-    if (explore) {
+    if (explore || visit) {
       follow(cam, Math.min(delta, 0.05), aspect);
       placedFor.current = 0; // back to the card: the greeting view is placed again
       return;
     }
     aimedLast.current = false;
-    if (peel.u >= WHITE) {
-      // About: straight down on the card. It cuts there, and back, while everything is white.
-      madeView(aspect, view.current);
-      cam.position.copy(view.current.at);
-      cam.fov = view.current.fov;
+    if (peel.u > 0) {
+      // About: over the table to the pages beside the card, a little higher on the way. It leaves from where it is
+      // now, and comes back to the greeting.
+      const page = aboutView(size.width, size.height, view.current), from = leaving.current;
+      if (peel.on ? !from.on : peel.u === 1) {
+        const last = director.last(aspect);
+        from.at.copy(peel.on ? cam.position : last.at);
+        from.look.copy(peel.on && controls ? controls.target : last.look);
+        from.fov = peel.on ? cam.fov : last.fov;
+      }
+      from.on = peel.on;
+      const w = smoother(peel.u);
+      cam.position.lerpVectors(from.at, view.current.at, w).y += Math.sin(Math.PI * w) * 10;
+      cam.fov = from.fov + (view.current.fov - from.fov) * w;
       cam.updateProjectionMatrix();
-      cam.lookAt(view.current.look);
-      if (peel.u === 1) placeAbout(cam, size.width, size.height, spare);
+      cam.lookAt(spare.lerpVectors(from.look, view.current.look, w));
+      if (peel.u === 1) placeAbout(cam, size.width, size.height, spare, page);
       placedFor.current = 0;
       return;
     }
+    leaving.current.on = false;
     if (show.state === "closed" || show.state === "opening" || show.state === "waiting") return; // the card's own camera
     if (show.state === "done") {
       if (placedFor.current === aspect) return;
@@ -722,9 +770,9 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   useEffect(() => {
     gl.compile(world, camera);
     farmland.current ??= makeFarmland(findGround(world), scene); // now, so it never stalls the show
-    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current, cardTreat: () => treat.current, cardTank: tank, cardIce: { open, bumpIce, tipTank }, cardJump: () => jump.current, cardSprint: () => sprint.current }); // for tests
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardBarrow: barrow, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current, cardTreat: () => treat.current, cardTank: tank, cardIce: { open, bumpIce, tipTank }, cardJump: () => jump.current, cardSprint: () => sprint.current }); // for tests
     onReady();
-  }, [gl, world, camera, onReady, director, road, run, scene, hay, bits, passesHay]);
+  }, [gl, world, camera, onReady, director, road, run, scene, hay, barrow, bits, passesHay]);
 
   // The farm grows up out of the card as the clock starts, like a pop-up card opening.
   const grower = useRef<Group>(null);
@@ -734,10 +782,9 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     const g = grower.current;
     if (!g) return;
     // Naji waits inside the barn, so he comes up with it. The farm's own parts fold in pop.ts.
-    // For About it goes while everything is white, and leaves the board bare.
     pop.value = Math.min(1, show.t / TIME.grow);
     shakeSnow();
-    g.visible = (show.state === "playing" || show.state === "done") && peel.u < WHITE;
+    g.visible = show.state === "playing" || show.state === "done";
     if (land.current) land.current.visible = g.visible;
     if (extra.current) extra.current.visible = g.visible && barnUp() >= 1;
     g.scale.y = Math.max(0.001, barnUp());
@@ -747,7 +794,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   return (
     <>
       <group ref={land} visible={false}>
-        <Land file={urls.farm} doors={scene.doors} road={scene.road.points} explore={explore} at={drive} />
+        <Land file={urls.farm} doors={scene.doors} road={scene.road.points} explore={explore} near={explore || visit} at={drive} />
       </group>
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>
@@ -759,10 +806,11 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       </group>
       <group ref={extra} visible={false}>
         {strong && <primitive object={hay.mesh} />}
+        <Barrow barrow={barrow} land={getLand} />
         {strong && <IceSheet file={urls.farm} />}
         {scene.icicles && <Icicles list={scene.icicles} land={getLand} bits={bits} drive={drive} nose={nose} free={explore} />}
         {level > 0 && <Prints land={getLand} pressRef={press} />}
-        {strong && <Hens land={getLand} drive={drive} calm={calm} free={explore} />}
+        {strong && <Hens land={getLand} drive={drive} calm={calm} free={explore || visit} />}
         {barn &&
           [
             <BarnSign key="sign" scene={scene} />,
@@ -787,19 +835,19 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
           dragging.current = false;
           draggedAt.current = performance.now();
           const o = orbit.current;
-          if (explore && o) away.current.far = o.object.position.distanceTo(o.target);
+          if ((explore || visit) && o) away.current.far = o.object.position.distanceTo(o.target);
         }}
         rotateSpeed={explore && THUMBS ? 0.5 : 1}
-        enabled={(done || explore) && !made}
+        enabled={(done || explore || visit) && !made}
         enablePan={false}
         enableDamping={false}
         // Riding: close behind him, all the way round. The greeting: a little drag either way.
-        minDistance={explore ? 2.5 : 6}
-        maxDistance={explore ? 13 : 18}
-        minPolarAngle={explore ? 0.25 : 0.05}
-        maxPolarAngle={explore ? 1.4 : 0.95}
-        minAzimuthAngle={explore ? -Infinity : -0.7}
-        maxAzimuthAngle={explore ? Infinity : 0.7}
+        minDistance={visit ? 1.9 : explore ? 2.5 : 6}
+        maxDistance={visit ? 10 : explore ? 13 : 18}
+        minPolarAngle={explore || visit ? 0.25 : 0.05}
+        maxPolarAngle={visit ? 1.6 : explore ? 1.4 : 0.95}
+        minAzimuthAngle={explore || visit ? -Infinity : -0.7}
+        maxAzimuthAngle={explore || visit ? Infinity : 0.7}
       />
     </>
   );
@@ -851,7 +899,7 @@ function nearGround(ground: Mesh) {
   };
 }
 
-function Land({ file, doors, road, explore, at }: { file: string; doors: SceneData["doors"]; road: number[][]; explore: boolean; at: { current: Drive } }) {
+function Land({ file, doors, road, explore, near, at }: { file: string; doors: SceneData["doors"]; road: number[][]; explore: boolean; near: boolean; at: { current: Drive } }) {
   const shade = useRef<ReturnType<typeof nearGround> | null>(null);
   const { scene } = useGLTF(file);
   const catcher = useMemo(() => popUp(new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -16, clippingPlanes: EDGES }), "ground"), []);
@@ -869,7 +917,7 @@ function Land({ file, doors, road, explore, at }: { file: string; doors: SceneDa
   useFrame((_, delta) => {
     shade.current?.follow(at.current.at);
     // Up high his long shadow would run across the words as he passes: keep only a trace of it.
-    catcher.opacity = explore ? 0.3 : 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.over - TIME.rise));
+    catcher.opacity = near ? 0.3 : 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.over - TIME.rise));
     // Slow devices can't go in, so there they slide shut again for riding.
     shut.current = Math.min(1, Math.max(0, shut.current + (explore && level === 0 ? delta : -delta) / 0.9));
     const open = smooth((show.t - TIME.doors) / (TIME.doorsOpen - TIME.doors)) * (1 - smooth(shut.current));
@@ -932,15 +980,15 @@ function evenOut(mesh: Mesh) {
   color.needsUpdate = true;
 }
 
-/** Tells the page where the bare right page is on the screen, for the words on it (.about). */
-function placeAbout(cam: PerspectiveCamera, width: number, height: number, spare: Vector3) {
+/** Tells the page where About's page of words is on the screen, for the words on it (.about). */
+function placeAbout(cam: PerspectiveCamera, width: number, height: number, spare: Vector3, page: Sheet) {
   cam.updateMatrixWorld();
   const px = (x: number, z: number) => {
     spare.set(x, Y.outer, z).project(cam);
     return [((spare.x + 1) / 2) * width, ((1 - spare.y) / 2) * height];
   };
-  const [x0, y0] = px(SPREAD.x + 0.4, SPREAD.z - PAGE.h / 2 + 0.7);
-  const [x1, y1] = px(INNER.x1 - 0.9, SPREAD.z + PAGE.h / 2 - 0.7);
+  const [x0, y0] = px(page.x - page.w / 2 + EDGE, page.z - page.h / 2 + EDGE);
+  const [x1, y1] = px(page.x + page.w / 2 - EDGE, page.z + page.h / 2 - EDGE);
   const style = document.documentElement.style;
   for (const [name, value] of [["x", x0], ["y", y0], ["w", x1 - x0], ["h", y1 - y0]] as const) style.setProperty(`--about-${name}`, `${value.toFixed(1)}px`);
 }
@@ -1096,11 +1144,19 @@ function Snow({ calm, count = 1800 }: { calm: boolean; count?: number }) {
   const flakes = useRef<Points>(null);
   useFrame((state, delta) => {
     const cam = camera as PerspectiveCamera;
-    if (flakes.current) flakes.current.visible = (show.state === "playing" || show.state === "done") && peel.u < WHITE;
+    if (flakes.current) flakes.current.visible = show.state === "playing" || show.state === "done";
     material.uniforms.uScale.value = (size.height * state.viewport.dpr) / (2 * Math.tan((cam.fov * Math.PI) / 360));
     if (!calm) material.uniforms.uTime.value += Math.min(delta, 0.1);
   });
   return <points ref={flakes} geometry={geometry} material={material} frustumCulled={false} renderOrder={3} visible={false} />;
+}
+
+/** Takes the camera round a spot, and up over it or down beside it, at the distance it is. */
+function circle(cam: Object3D, middle: Vector3, round: number, up: number) {
+  if (round === 0 && up === 0) return;
+  const x = cam.position.x - middle.x, y = cam.position.y - middle.y, z = cam.position.z - middle.z, far = Math.hypot(x, y, z);
+  const a = Math.atan2(x, z) + round, b = Math.min(1.25, Math.max(-0.02, Math.asin(y / far) + up));
+  cam.position.set(middle.x + Math.sin(a) * Math.cos(b) * far, middle.y + Math.sin(b) * far, middle.z + Math.cos(a) * Math.cos(b) * far);
 }
 
 /** The farm's own ground (not its see-through shadow copy). */

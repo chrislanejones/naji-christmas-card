@@ -5,12 +5,10 @@
 import { Html } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
-import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from "three";
-import { closedView, coverAngle, EDGE, growView, INNER, PAGE, SPREAD, UNFOLD, unfold, Y, type View } from "./card";
-import { CIRCUIT, circuitUrl } from "./circuit";
-import { level } from "./strong";
+import { BoxGeometry, CanvasTexture, Group, MeshBasicMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from "three";
+import { aboutView, closedView, coverAngle, EDGE, growView, INNER, PAGE, SPREAD, UNFOLD, unfold, Y, type View } from "./card";
 import { smoother } from "./scene";
-import { peel, show, TURN, WHITE } from "./show";
+import { peel, show } from "./show";
 
 const PINE = "#1f4a38";
 const PINE_SIDE = "#173a2c";
@@ -19,8 +17,6 @@ const SNOW = "#eef2f6";
 const BOARD_SIDE = "#d9d4c6";
 
 type Props = {
-  /** "How this was made" is open: draw the card's insides. */
-  made: boolean;
   /** Opened (or opening). Shut, no frames are drawn, so the hand-over is set up again here. */
   open: boolean;
   name: string;
@@ -39,17 +35,13 @@ function boardMaterials(top: string, side: string) {
   return [s, s, t, s, s, s];
 }
 
-export function CardModel({ made, open, name, from, calm, loader, onShown }: Props) {
+export function CardModel({ open, name, from, calm, loader, onShown }: Props) {
   const { camera, size } = useThree();
   const cover = useRef<Group>(null);
   const leftShadow = useRef<MeshBasicMaterial>(null);
   const loaderBox = useRef<HTMLDivElement>(null);
   const views = useMemo(() => ({ shut: view(), open: view() }), []);
   const shown = useRef(false);
-  const flap = useRef<Group>(null);
-  const under = useRef<Mesh>(null);
-  const tapes = useRef<Group>(null);
-  const insides = useInsides(made);
   const front = useCoverPicture(name, from);
 
   const outerBox = useMemo(() => new BoxGeometry(PAGE.w, Y.outerT, PAGE.h), []);
@@ -68,14 +60,6 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
     if (cover.current) cover.current.rotation.z = coverAngle(u);
     if (leftShadow.current) leftShadow.current.opacity = 0.42 * u;
     if (loaderBox.current) loaderBox.current.style.opacity = String(Math.min(1, Math.max(0, (u - 0.8) / 0.2)));
-
-    // The board's right half: taped down, or turned over onto the left.
-    // Unseen, its picture never reaches the graphics chip.
-    if (under.current) under.current.visible = peel.u >= WHITE;
-    if (flap.current && tapes.current) {
-      flap.current.rotation.z = Math.PI * smoother((peel.u - TURN.from) / (TURN.to - TURN.from));
-      tapes.current.visible = peel.u >= WHITE;
-    }
 
     // The camera, until the show's clock takes over: straight down on the shut card, then back
     // and down to the back camera as the cover opens.
@@ -121,27 +105,8 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
         <meshBasicMaterial ref={leftShadow} map={shadow} transparent opacity={0} depthWrite={false} color="#0b2016" toneMapped={false} />
       </mesh>
 
-      {/* The right page: a plain cream page, with the board's right half taped over it. */}
-      <Page x={right} outerY={outerY} innerY={innerY} outerBox={outerBox} outerMats={outerMats} side={1} />
-      <group ref={flap} position={[SPREAD.x, Y.inner, 0]}>
-        <group position={[-SPREAD.x, -Y.inner, 0]}>
-          <mesh geometry={innerBox} material={innerMats} position={[right - 0.75, innerY, (INNER.z0 + INNER.z1) / 2]} />
-          {/* Its underside: the foil, the battery and the chip board. */}
-          <mesh ref={under} visible={false} rotation-x={Math.PI / 2} position={[right - 0.75, Y.inner - Y.innerT - 0.02, (INNER.z0 + INNER.z1) / 2]}>
-            <planeGeometry args={[PAGE.w - 1.5, INNER.z1 - INNER.z0]} />
-            <meshBasicMaterial map={insides} toneMapped={false} />
-          </mesh>
-        </group>
-      </group>
-      {/* The tape that held it, left on the page. */}
-      <group ref={tapes} visible={false}>
-        {[-11.5, 3.5].map((z, i) => (
-          <mesh key={z} rotation={[-Math.PI / 2, 0, i ? 0.12 : -0.08]} position={[INNER.x1 + 0.1, Y.outer + 0.045, z]}>
-            <planeGeometry args={[1.9, 1.1]} />
-            <meshBasicMaterial color="#dccb95" transparent opacity={0.75} toneMapped={false} />
-          </mesh>
-        ))}
-      </group>
+      <Page x={right} outerY={outerY} innerY={innerY} outerBox={outerBox} innerBox={innerBox} outerMats={outerMats} innerMats={innerMats} side={1} />
+      <AboutPages shadow={shadow} mats={outerMats} />
       {/* The fold line, where the margins show it. */}
       <mesh rotation-x={-Math.PI / 2} position={[SPREAD.x, Y.outer + 0.03, SPREAD.z]}>
         <planeGeometry args={[0.08, PAGE.h - 2 * EDGE]} />
@@ -176,10 +141,10 @@ type PageProps = {
   outerY: number;
   innerY: number;
   outerBox: BoxGeometry;
-  /** Its half of the glued-in board, when it is glued. */
-  innerBox?: BoxGeometry;
+  /** Its half of the glued-in board. */
+  innerBox: BoxGeometry;
   outerMats: MeshBasicMaterial[];
-  innerMats?: MeshBasicMaterial[];
+  innerMats: MeshBasicMaterial[];
   /** 1 the right page, -1 the left: the glued-in board's half runs right up to the fold. */
   side: 1 | -1;
 };
@@ -194,41 +159,40 @@ function Page({ x, outerY, innerY, outerBox, innerBox, outerMats, innerMats, sid
         <planeGeometry args={[PAGE.w - EDGE, PAGE.h - 2 * EDGE]} />
         <meshBasicMaterial color={CREAM} toneMapped={false} />
       </mesh>
-      {innerBox && <mesh geometry={innerBox} material={innerMats} position={[x - (side * 1.5) / 2, innerY, (INNER.z0 + INNER.z1) / 2]} />}
+      <mesh geometry={innerBox} material={innerMats} position={[x - (side * 1.5) / 2, innerY, (INNER.z0 + INNER.z1) / 2]} />
     </group>
   );
 }
 
-/** The card's insides as a picture, drawn the first time About opens. Slow devices get a blank side. */
-function useInsides(wanted: boolean) {
-  const { gl, invalidate } = useThree();
-  const texture = useMemo(() => {
-    const c = document.createElement("canvas");
-    c.width = level === 0 ? 8 : CIRCUIT.w;
-    c.height = level === 0 ? 8 : CIRCUIT.h;
-    const g = c.getContext("2d")!;
-    g.fillStyle = "#e6dfcd";
-    g.fillRect(0, 0, c.width, c.height);
-    const t = new CanvasTexture(c);
-    t.colorSpace = SRGBColorSpace;
-    t.center.set(0.5, 0.5);
-    t.rotation = Math.PI; // like the cover, it lies face down until it turns over
-    t.anisotropy = Math.min(8, gl.capabilities.getMaxAnisotropy());
-    return t;
-  }, [gl]);
-  const drawn = useRef(false);
-  useEffect(() => {
-    if (!wanted || drawn.current || level === 0) return;
-    drawn.current = true;
-    const img = new Image();
-    img.onload = () => {
-      (texture.image as HTMLCanvasElement).getContext("2d")!.drawImage(img, 0, 0, CIRCUIT.w, CIRCUIT.h);
-      texture.needsUpdate = true;
-      invalidate();
-    };
-    img.src = circuitUrl();
-  }, [wanted, texture, invalidate]);
-  return texture;
+/** About's paper, beside the card: bare here, as its words and pictures are the page's own (Made.tsx). */
+function AboutPages({ shadow, mats }: { shadow: CanvasTexture; mats: MeshBasicMaterial[] }) {
+  const { width, height } = useThree((s) => s.size);
+  const { x, z, w, h, folded } = useMemo(() => aboutView(width, height, view()), [width, height]);
+  const group = useRef<Group>(null);
+  useFrame(() => {
+    if (group.current) group.current.visible = peel.u > 0; // no work for the show
+  });
+  return (
+    <group ref={group} visible={false} position={[x, Y.outer, z]}>
+      <mesh rotation-x={-Math.PI / 2} position={[0.5, -Y.outerT - 0.02, 0.8]}>
+        <planeGeometry args={[w + 4, h + 4]} />
+        <meshBasicMaterial map={shadow} transparent opacity={0.42} depthWrite={false} color="#0b2016" toneMapped={false} />
+      </mesh>
+      <mesh material={mats} position={[0, -Y.outerT / 2, 0]}>
+        <boxGeometry args={[w, Y.outerT, h]} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[0, 0.03, 0]}>
+        <planeGeometry args={[w - 2 * EDGE, h - 2 * EDGE]} />
+        <meshBasicMaterial color={CREAM} toneMapped={false} />
+      </mesh>
+      {folded && (
+        <mesh rotation-x={-Math.PI / 2} position={[0, 0.06, 0]}>
+          <planeGeometry args={[0.08, h - 2 * EDGE]} />
+          <meshBasicMaterial color="#b9b29f" toneMapped={false} />
+        </mesh>
+      )}
+    </group>
+  );
 }
 
 function view(): View {

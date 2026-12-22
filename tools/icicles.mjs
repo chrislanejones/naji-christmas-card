@@ -57,8 +57,8 @@ for (const [s, r] of along(6.6, 0.42)) {
   const v = s - 3.3, [x, z] = spot(3.1, v), y = under(x, z, 2);
   if (y && Math.abs(v) > 0.4) hang(x, z, y, 0.1 + 0.26 * r);
 }
-// The fences by the road. A rail's top board is the last two heights above it: its underside and its top.
-for (const i of [0, 1, 3, 4, 2, 11, 12]) {
+// The fences by the road and the field, and the short bit by the hens' gate. A rail's top board is the last two heights above it: its underside and its top.
+for (const i of [0, 1, 3, 4, 2, 5, 6, 8, 11]) {
   const [x0, z0, x1, z1] = scene.solid.rails[i], long = Math.hypot(x1 - x0, z1 - z0);
   for (const [s, r] of along(long - 0.3, 0.3)) {
     const t = (s + 0.15) / long, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
@@ -67,11 +67,11 @@ for (const i of [0, 1, 3, 4, 2, 11, 12]) {
   }
 }
 // The hen house, both eaves.
-const { house, facing } = scene.hens;
+const { house, facing, floor } = scene.hens;
 for (const side of [-1, 1]) {
   for (const [s, r] of along(1.4, 0.17)) {
     const a = s - 0.7, b = side * 0.55;
-    const x = house[0] + a * facing[0] - b * facing[1], z = house[1] + a * facing[1] + b * facing[0], y = under(x, z, 0.75, 1.5);
+    const x = house[0] + a * facing[0] - b * facing[1], z = house[1] + a * facing[1] + b * facing[0], y = under(x, z, floor + 0.75, floor + 1.5);
     if (y) hang(x, z, y, 0.07 + 0.14 * r);
   }
 }
