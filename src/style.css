@@ -933,3 +933,33 @@ button {
     display: none;
   }
 }
+
+/* No link, or a wrong one: the barn is shut (src/Door.tsx). */
+.shut {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+}
+
+.shut svg {
+  width: min(280px, 70vw);
+}
+
+.shut h1 {
+  margin: 0;
+  font: 400 clamp(1.8rem, 7vw, 2.6rem) / 1.2 Pacifico, Georgia, cursive;
+  color: var(--pine-deep);
+}
+
+.shut p {
+  max-width: 34ch;
+  margin: 0;
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-size: 17px;
+  line-height: 1.5;
+  background: var(--thread);
+}

@@ -7,7 +7,7 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | # | Task | Why | Size |
 |---|---|---|---|
 | 1 | Try it on a real iPhone and a real Android phone | Every check so far ran on a computer with no graphics card | Your phone, 10 min |
-| 2 | Private links, waiting for a yes | Planned: `christmas.chrislanejones.com/7f3a9c2e`. A random code per person, names on a private list on the server, a closed-door page without a code, and a note asking Google not to list it | Small |
+| 2 | Private links: turn them on | Built. Needs the Convex deploy, the website push, then this card pushed, in that order | Small |
 | 3 | Text yourself the link | To see the preview picture in Messages. It needs the real address | 1 min |
 | 4 | Listen to the music and the Explore sounds | Checked by measuring the notes, not by ear | 2 min |
 | 5 | Take off the High / Medium / Low triangle button | Only there for testing. See `src/TriangleButton.tsx` | Tiny |

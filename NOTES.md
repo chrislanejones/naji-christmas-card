@@ -120,20 +120,17 @@ http://localhost:5173/play.html
 - `pnpm build` leaves it out, so it never goes online with the card.
 - The outdoor background downloads from the internet (1.6 MB) the first time.
 
-## Names in the link
+## Everyone's own link
 
-| Link | Cover says |
-|---|---|
-| `/` | Merry Christmas |
-| `/?to=Bob` | Merry Christmas, Bob |
-| `/?to=Bob+and+Sarah` | Merry Christmas, Bob and Sarah |
+Each person's card is at `christmas.chrislanejones.com/` and eight random characters, like `/7f3a9c2e`.
 
-- Use `+` for a space.
-- Only letters, spaces and simple punctuation get through, 40 characters at most.
-- Anyone can change the name in the link, so keep private things out of it.
-- Idea: put the name inside the 3D world too. Export one felt letter per file from Blender,
-  then the page can spell any name.
-- `&from=Becky` adds "from Becky" under it. The felt words inside always say Chris, Becky and Naji.
+- Chris makes the links on the website: `/admin`, Christmas Cards. The names are in Convex there, not here.
+- `src/link.ts` asks Convex who the code is for. No code, or a wrong one, shows a shut barn (`src/Door.tsx`).
+- If Convex can't be reached within 4 seconds, the card opens without a name.
+- The door keeps the names private and the card out of view. It isn't a lock: the card's files are still public.
+- Search engines are asked not to list it (`vercel.json`, `index.html`).
+- On our own computers there is no door, and `/?to=Bob&from=Becky` puts names on the cover. `?door` tests the door.
+- Only letters, spaces and `. , & - '` get through, 40 characters at most.
 
 ## Pages to make
 

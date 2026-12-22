@@ -18,15 +18,6 @@ const BASE = import.meta.env.BASE_URL;
 const loadWorld = () => import("./World");
 download().catch(() => {}); // a failure shows up again where the 3D scene waits for the files
 
-/** ?to=Bob on the link puts "Merry Christmas, Bob" on the cover, and &from=Becky "from Becky" under it. */
-function nameFromLink(key: "to" | "from") {
-  const name = new URLSearchParams(window.location.search).get(key) ?? "";
-  return name
-    .replace(/[^\p{L}\p{M}\s'’.&-]/gu, "")
-    .trim()
-    .slice(0, 40);
-}
-
 function canDraw3D() {
   try {
     const canvas = document.createElement("canvas");
@@ -36,8 +27,6 @@ function canDraw3D() {
   }
 }
 
-const name = nameFromLink("to");
-const from = nameFromLink("from");
 const has3D = canDraw3D();
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const GREETING = "Merry Christmas from Chris, Becky and Naji";
@@ -46,7 +35,8 @@ const GREETING = "Merry Christmas from Chris, Becky and Naji";
 if (import.meta.env.DEV) Object.assign(window, { cardShow: show, cardTime: TIME });
 
 
-export function App() {
+/** `name` goes on the cover, and `from` under it. Either may be empty. */
+export function App({ name, from }: { name: string; from: string }) {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [full, setFull] = useState(false); // the scene is ready: the show starts, the wreath fades

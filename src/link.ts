@@ -1,0 +1,39 @@
+// Everyone has their own link: christmas.chrislanejones.com/7f3a9c2e. The names stay on the server, a Convex table
+// that Chris fills in on the website's admin page (Christmas Cards), so a name is never in a link or in this code.
+
+const ASK = "https://hardy-fox-765.convex.site/christmas?code=";
+const PATIENCE = 4000; // ms. After that the card opens without a name
+
+export type Person = { name: string; from: string };
+
+/** Who the card is for, or null when this isn't anyone's link. */
+export async function whoFor(at: Location): Promise<Person | null> {
+  if (atHome(at)) {
+    const asked = new URLSearchParams(at.search);
+    return { name: tidy(asked.get("to")), from: tidy(asked.get("from")) };
+  }
+  const code = codeIn(at);
+  if (!code) return null;
+  try {
+    const answer = await fetch(ASK + code, { signal: AbortSignal.timeout(PATIENCE) });
+    if (!answer.ok) throw new Error(String(answer.status));
+    const { card } = (await answer.json()) as { card: { name?: unknown } | null };
+    return card && { name: tidy(card.name), from: "" };
+  } catch {
+    return { name: "", from: "" }; // the list can't be reached: better a card without a name than a shut door
+  }
+}
+
+/** On our own computers there is no door, and ?to=Bob&from=Becky puts the names on. ?door puts the door back. */
+const atHome = (at: Location) => ["localhost", "127.0.0.1"].includes(at.hostname) && !/[?&]door\b/.test(at.search);
+
+export const mayBeLink = (at: Location) => atHome(at) || Boolean(codeIn(at));
+
+const codeIn = (at: Location) => /\/([0-9a-f]{8})\/?$/.exec(at.pathname.toLowerCase())?.[1];
+
+/** Only what a name has, and no more than fits. */
+const tidy = (raw: unknown) =>
+  (typeof raw === "string" ? raw : "")
+    .replace(/[^\p{L}\p{M}\s'’.,&-]/gu, "")
+    .trim()
+    .slice(0, 40);
