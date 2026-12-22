@@ -38,8 +38,12 @@ export const barnyard = (x: number, z: number) => {
   return { x: BARN.x + x * c + z * s, z: BARN.z - x * s + z * c };
 };
 
-/** Everything here, with the sun already in its colors. */
-function shape(floor: number) {
+/**
+ * Everything here, with the sun already in its colors. `plain`: walls, roofs, lit windows and trees, the same size and in the
+ * same places, for when frames got slow. From the farm the outlines are the same.
+ */
+export function neighbors(floor: number, plain: boolean) {
+  const round = (sides: number) => (plain ? Math.max(3, Math.ceil(sides / 2)) : sides);
   let m = maker(), glow = maker(), wall = WALL, roof = ROOF, blinds = "#2f4a3f";
   const parts: BufferGeometry[] = [];
   const box = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, paint: string, shade = 1) => {
@@ -60,12 +64,16 @@ function shape(floor: number) {
       const foot = high - drop;
       m.quad([P(a0 - over, foot, b + out), P(a1 + over, foot, b + out), P(a1 + over, high + rise, mid), P(a0 - over, high + rise, mid)], roof);
       m.quad([P(a0 - over, foot + 0.5, b + out * 0.8), P(a1 + over, foot + 0.5, b + out * 0.8), P(a1 + over, high + rise + 0.32, mid), P(a0 - over, high + rise + 0.32, mid)], SNOW);
-      m.quad([P(a0 - over, foot + 0.12, b + out), P(a1 + over, foot + 0.12, b + out), P(a1 + over, foot + 0.5, b + out * 0.8), P(a0 - over, foot + 0.5, b + out * 0.8)], SNOW);
-      for (const a of [a0 - over, a1 + over]) m.quad([P(a, foot, b + out), P(a, foot + 0.5, b + out), P(a, high + rise + 0.32, mid), P(a, high + rise, mid)], TRIM);
+      if (!plain) m.quad([P(a0 - over, foot + 0.12, b + out), P(a1 + over, foot + 0.12, b + out), P(a1 + over, foot + 0.5, b + out * 0.8), P(a0 - over, foot + 0.5, b + out * 0.8)], SNOW);
+      if (!plain) for (const a of [a0 - over, a1 + over]) m.quad([P(a, foot, b + out), P(a, foot + 0.5, b + out), P(a, high + rise + 0.32, mid), P(a, high + rise, mid)], TRIM);
     }
   };
   /** Windows on the front (z = at). It is five in the afternoon: only those at `on` have a light, the others are dark and hold a little sky. */
   const windows = (at: number, xs: number[], y: number, on: number[] = [], w = 0.55, h = 0.85) => {
+    if (plain) {
+      for (const x of xs) (on.includes(x) ? glow : m).quad([V(x - w, y - h, at + 0.09), V(x + w, y - h, at + 0.09), V(x + w, y + h, at + 0.09), V(x - w, y + h, at + 0.09)], on.includes(x) ? GLOW : "#6d8196");
+      return;
+    }
     for (const x of xs) {
       box(x - w - 0.16, x + w + 0.16, y - h - 0.16, y + h + 0.16, at, at + 0.06, TRIM);
       for (const s of [-1, 1]) for (const t of [-1, 1]) (on.includes(x) ? glow : m).quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => V(x + (s * w) / 2 + i * (w / 2 - 0.05), y + (t * h) / 2 + k * (h / 2 - 0.05), at + 0.09)), on.includes(x) ? GLOW : t > 0 ? "#6d8196" : "#52657a");
@@ -93,18 +101,18 @@ function shape(floor: number) {
   }
   // The silo, a little behind it: rings round it, a dome, and snow on that.
   const [sx, sz] = [-15.5, -7];
-  parts.push(painted(new CylinderGeometry(2.6, 2.6, 13, 18, 1, true).translate(sx, 6.5, sz), "#b9c0c6"));
-  for (let y = 1.5; y < 13; y += 1.9) parts.push(painted(new CylinderGeometry(2.66, 2.66, 0.14, 18, 1, true).translate(sx, y, sz), "#8f989f"));
-  parts.push(painted(new SphereGeometry(2.7, 18, 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(sx, 13, sz), (p) => new Color(p.y > 13.7 ? SNOW : "#9aa3aa")));
-  parts.push(rod(V(sx + 1.7, 0, sz + 2.1), V(sx + 1.7, 13.4, sz + 2.1), 0.2, "#7d868d", 6));
+  parts.push(painted(new CylinderGeometry(2.6, 2.6, 13, round(18), 1, true).translate(sx, 6.5, sz), "#b9c0c6"));
+  if (!plain) for (let y = 1.5; y < 13; y += 1.9) parts.push(painted(new CylinderGeometry(2.66, 2.66, 0.14, 18, 1, true).translate(sx, y, sz), "#8f989f"));
+  parts.push(painted(new SphereGeometry(2.7, round(18), plain ? 3 : 6, 0, Math.PI * 2, 0, Math.PI / 2).translate(sx, 13, sz), (p) => new Color(p.y > 13.7 ? SNOW : "#9aa3aa")));
+  parts.push(rod(V(sx + 1.7, 0, sz + 2.1), V(sx + 1.7, 13.4, sz + 2.1), 0.2, "#7d868d", round(6)));
   const fir = (x: number, z: number, tall: number) => {
-    parts.push(rod(V(x, 0, z), V(x, tall * 0.2, z), tall * 0.035, "#5b4636", 5));
+    parts.push(rod(V(x, 0, z), V(x, tall * 0.2, z), tall * 0.035, "#5b4636", round(5)));
     [0.15, 0.4, 0.63].forEach((y, i) => {
       const wide = tall * (0.27 - i * 0.065), high = tall * (0.42 - i * 0.02);
       // One surface, green up to the snow line and white above it: two cones, one just inside the other, flickered from far off.
       const line = 0.42, at = tall * y;
-      parts.push(painted(new CylinderGeometry(wide * (1 - line), wide, high * line, 9, 1, true).translate(x, at + (high * line) / 2, z), "#41695a"));
-      parts.push(painted(new ConeGeometry(wide * (1 - line), high * (1 - line), 9, 1, true).translate(x, at + high * (line + (1 - line) / 2), z), SNOW));
+      parts.push(painted(new CylinderGeometry(wide * (1 - line), wide, high * line, round(9), 1, true).translate(x, at + (high * line) / 2, z), "#41695a"));
+      parts.push(painted(new ConeGeometry(wide * (1 - line), high * (1 - line), round(9), 1, true).translate(x, at + high * (line + (1 - line) / 2), z), SNOW));
     });
   };
   for (const [x, z, tall] of [[-21, -3, 9], [-23.5, -8, 11], [20, -5, 10], [23.5, -1, 7.5], [2, -12, 12], [12, -11, 10]]) fir(x, z, tall);
@@ -143,6 +151,7 @@ function shape(floor: number) {
   // A square fence round it, with a gap in front of its doors. Stout, or it would be lost at this distance.
   for (let k = 0; k <= 8; k++) for (const s of [-1, 1]) {
     const a = -20 + k * 5;
+    if (plain && k % 2) continue;
     box(s * 20 - 0.22, s * 20 + 0.22, 0, 2, a - 0.22, a + 0.22, "#6a5140");
     if (k > 0 && k < 8 && !(s > 0 && k === 4)) box(a - 0.22, a + 0.22, 0, 2, s * 20 - 0.22, s * 20 + 0.22, "#6a5140");
   }
@@ -156,14 +165,15 @@ function shape(floor: number) {
     // The shed: upright boards, two big sliding doors on their rail, one of them a little open, no windows, and a lean-to with firewood.
     [wall, roof, blinds] = ["#8b6a4d", "#4e5359", "#5d4431"];
     wing(-5, 5, -3.4, 3.4, 3.3, 1.9, true);
-    for (let k = 0; k <= 25; k++) for (const s of [-1, 1]) box(-5 + k * 0.4 - 0.03, -5 + k * 0.4 + 0.03, 0, 3.2, s > 0 ? 3.4 : -3.44, s > 0 ? 3.44 : -3.4, "#6f5239");
-    for (let k = 0; k <= 16; k++) for (const s of [-1, 1]) {
+    for (let k = 0; k <= 25 && !plain; k++) for (const s of [-1, 1]) box(-5 + k * 0.4 - 0.03, -5 + k * 0.4 + 0.03, 0, 3.2, s > 0 ? 3.4 : -3.44, s > 0 ? 3.44 : -3.4, "#6f5239");
+    for (let k = 0; k <= 16 && !plain; k++) for (const s of [-1, 1]) {
       const z = -3.3 + k * 0.4125;
       box(s > 0 ? 5 : -5.04, s > 0 ? 5.04 : -5, 0, 3.3 + 1.8 * (1 - Math.abs(z) / 3.4), z - 0.03, z + 0.03, "#6f5239");
     }
     box(-2.1, 2.1, 0, 2.95, 3.44, 3.46, "#1d1815");
     for (const x of [-2.55, 0.32]) {
-      for (let k = 0; k < 5; k++) box(x + k * 0.42, x + k * 0.42 + 0.4, 0.06, 2.85, 3.5, 3.56, "#a3433a", 0.9 + 0.16 * rough(k + x));
+      if (plain) box(x, x + 2.08, 0.06, 2.85, 3.5, 3.56, "#a3433a");
+      else for (let k = 0; k < 5; k++) box(x + k * 0.42, x + k * 0.42 + 0.4, 0.06, 2.85, 3.5, 3.56, "#a3433a", 0.9 + 0.16 * rough(k + x));
       for (const y of [0.1, 1.4, 2.7]) box(x, x + 2.08, y, y + 0.15, 3.56, 3.6, TRIM);
       for (const side of [0, 1.94]) box(x + side, x + side + 0.14, 0.1, 2.85, 3.56, 3.6, TRIM);
     }
@@ -174,7 +184,8 @@ function shape(floor: number) {
     m.quad([V(-7.6, 2.2, -3), V(-7.6, 2.2, 2.6), V(-7.55, 2.42, 2.55), V(-7.55, 2.42, -2.95)], SNOW);
     for (const s of [-3, 2.6]) m.quad([V(-7.6, 2.2, s), V(-5, 2.95, s), V(-5, 3.17, s), V(-7.55, 2.42, s)], SNOW);
     for (const z of [-2.9, -0.2, 2.5]) box(-7.5, -7.36, 0, 2.25, z - 0.07, z + 0.07, "#5d4431");
-    for (let row = 0; row < 5; row++) for (let k = 0; k < 14 - (row % 2); k++) {
+    if (plain) box(-7.1, -6, 0.03, 1.4, -2.75, 2.2, "#a07a55");
+    else for (let row = 0; row < 5; row++) for (let k = 0; k < 14 - (row % 2); k++) {
       const z = -2.6 + k * 0.33 + (row % 2) * 0.165, y = 0.17 + row * 0.27;
       parts.push(rod(V(-7.1, y, z), V(-6, y, z), 0.14 + 0.02 * rough(row * 20 + k), ["#a07a55", "#8a6746", "#b58c62"][(row + k * 2) % 3], 6));
     }
@@ -183,18 +194,18 @@ function shape(floor: number) {
 
   // The water tower: a wide tank with a round top and bottom on six legs, with its pipe down the middle.
   const { x: tx, z: tz, size: small } = TOWER, before = parts.length, PALE = "#c9d6dc", LEG = "#97a7b0", TOP = 27;
-  parts.push(painted(new CylinderGeometry(6.4, 6.4, 5, 20, 1, true).translate(tx, TOP + 2.5, tz), PALE));
-  parts.push(painted(new SphereGeometry(6.4, 20, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1).translate(tx, TOP + 5, tz), (p) => new Color(p.y > TOP + 6 ? SNOW : PALE)));
-  parts.push(painted(new SphereGeometry(6.4, 20, 5, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.6, 1).translate(tx, TOP, tz), PALE));
-  parts.push(painted(new CylinderGeometry(7.3, 7.3, 0.5, 20, 1, false).translate(tx, TOP + 0.3, tz), LEG)); // the walk round it
-  parts.push(rod(V(tx, -1, tz), V(tx, TOP - 3, tz), 0.85, LEG, 8), rod(V(tx, TOP + 8.8, tz), V(tx, TOP + 10.6, tz), 0.14, LEG, 5));
+  parts.push(painted(new CylinderGeometry(6.4, 6.4, 5, round(20), 1, true).translate(tx, TOP + 2.5, tz), PALE));
+  parts.push(painted(new SphereGeometry(6.4, round(20), round(5), 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1).translate(tx, TOP + 5, tz), (p) => new Color(p.y > TOP + 6 ? SNOW : PALE)));
+  parts.push(painted(new SphereGeometry(6.4, round(20), round(5), 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, 0.6, 1).translate(tx, TOP, tz), PALE));
+  parts.push(painted(new CylinderGeometry(7.3, 7.3, 0.5, round(20), 1, false).translate(tx, TOP + 0.3, tz), LEG)); // the walk round it
+  parts.push(rod(V(tx, -1, tz), V(tx, TOP - 3, tz), 0.85, LEG, round(8)), rod(V(tx, TOP + 8.8, tz), V(tx, TOP + 10.6, tz), 0.14, LEG, round(5)));
   const leg = (i: number, y: number) => {
     const a = (i / 6) * Math.PI * 2 + 0.2, far = 8.6 - (y / TOP) * 2.5;
     return V(tx + Math.cos(a) * far, y, tz + Math.sin(a) * far);
   };
   for (let i = 0; i < 6; i++) {
-    parts.push(rod(leg(i, -1), leg(i, TOP + 0.4), 0.38, LEG, 5));
-    for (const [y, up] of [[1, 9], [9, 17], [17, 25.5]]) parts.push(rod(leg(i, y), leg(i + 1, up), 0.13, LEG, 4), rod(leg(i, up), leg(i + 1, up), 0.17, LEG, 4));
+    parts.push(rod(leg(i, -1), leg(i, TOP + 0.4), 0.38, LEG, round(5)));
+    if (!plain) for (const [y, up] of [[1, 9], [9, 17], [17, 25.5]]) parts.push(rod(leg(i, y), leg(i + 1, up), 0.13, LEG, 4), rod(leg(i, up), leg(i + 1, up), 0.17, LEG, 4));
   }
   for (const part of parts.slice(before)) part.translate(-tx, 0, -tz).scale(small, small, small).translate(tx, 0, tz);
   // In the middle of the turning circle, one small fir.
@@ -219,10 +230,18 @@ function shape(floor: number) {
   return all;
 }
 
-/** The houses, the silo, the barn, the water tower and the trees round them. `near` is how much of the country round the card there is (Sky.tsx). */
-export function makeHouse(near: { value: number }, floor: number) {
+/**
+ * The houses, the silo, the barn, the water tower and the trees round them, twice: as they are, and plain. `shown` is how much
+ * of each there is. They never move, so one fades over the other without a jump.
+ */
+export function makeHouse(floor: number) {
+  return [false, true].map((plain) => half(neighbors(floor, plain), plain ? -0.51 : -0.5)); // both after the snow they stand in
+}
+
+function half(shape: BufferGeometry, order: number) {
+  const shown = { value: 0 };
   const material = new ShaderMaterial({
-    uniforms: { uNear: near },
+    uniforms: { uNear: shown },
     transparent: true,
     side: DoubleSide,
     vertexShader: /* glsl */ `
@@ -243,7 +262,7 @@ export function makeHouse(near: { value: number }, floor: number) {
         gl_FragColor = vec4(mix(vColor, mix(MIDDLE, HORIZON, 0.5 * warm), 0.42 * smoothstep(15.0, 190.0, length(way)) + 0.2 * smoothstep(200.0, 290.0, length(way))), uNear);
       }`,
   });
-  const mesh = new Mesh(shape(floor), material);
-  mesh.renderOrder = -0.5; // after the snow it stands in
-  return mesh;
+  const mesh = new Mesh(shape, material);
+  mesh.renderOrder = order;
+  return { mesh, shown };
 }

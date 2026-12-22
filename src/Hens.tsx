@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import {
   BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial,
-  DoubleSide, MeshDepthMaterial, MeshStandardMaterial, Quaternion, RGBADepthPacking, Vector3, type WebGLProgramParametersWithUniforms,
+  DoubleSide, MeshDepthMaterial, MeshStandardMaterial, Quaternion, RGBADepthPacking, Sphere, Vector3, type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { Farmland } from "./explore";
 import { HENS, makeFlock } from "./flock";
@@ -287,10 +287,10 @@ function makeHens() {
   const mesh = new InstancedMesh(shape, paint, HENS);
   mesh.customDepthMaterial = depth;
   mesh.castShadow = true;
-  mesh.frustumCulled = false;
   FEATHERS.forEach((c, i) => mesh.setColorAt(i, new Color(c)));
   const shade = new InstancedMesh(shadeShape(), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), HENS);
-  shade.frustumCulled = false;
+  // Where they all are, so they are drawn only where they can be seen, and only into a shadow that they can be in.
+  const all = (mesh.boundingSphere = shade.boundingSphere = new Sphere());
   shade.renderOrder = 2;
   const m = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, "YXZ"), at = new Vector3(), size = new Vector3();
   const him = { x: 1e6, z: 0, yaw: 0, pace: 0 };
@@ -326,6 +326,9 @@ function makeHens() {
         }
       }
       const up = Math.max(0.001, Math.min(1, pop.value * 6 - 5)) * barnUp() * SIZE;
+      all.center.set(0, 0, 0);
+      for (const h of flock.hens) all.center.add(at.set(h.x / HENS, (land.height(h.x, h.z) || 0) / HENS, h.z / HENS));
+      all.radius = 1 + Math.max(...flock.hens.map((h) => Math.hypot(h.x - all.center.x, h.z - all.center.z)));
       flock.hens.forEach((h, i) => {
         const slope = land.height(h.x, h.z) || 0;
         const hop = h.flap * 0.07 * Math.abs(Math.sin(h.stride * 0.5));

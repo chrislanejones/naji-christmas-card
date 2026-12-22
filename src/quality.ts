@@ -27,8 +27,9 @@ export const strong = level === 2;
 export const shadowSize: [number, number] = device.touch ? [512, 512] : [1024, 1024];
 
 /**
- * What is left out just now because frames got slow: 1 half the snow, and the neighbors (house, silo, barns, water tower), so what
- * is left out there is the mountains and the trees. 2 also those, and half his shadow's work, the lens flare and small touches.
+ * What is left out just now because frames got slow: 1 half the snow, and the neighbors (house, silo, barns, water tower) are
+ * their plain copies. 2 also the neighbors, the mountains and the trees out there, and half his shadow's work, the lens flare
+ * and small touches.
  */
 export const eased = { cut: 0 };
 /** The most that `eased.cut` can be. */

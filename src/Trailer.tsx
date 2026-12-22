@@ -422,7 +422,6 @@ function makeTrailer(spot: TrailerSpot) {
     const mesh = new Mesh(shape, straw);
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.matrixAutoUpdate = false;
-    mesh.frustumCulled = false;
     return mesh;
   }));
   let shown = -1;

@@ -263,10 +263,7 @@ function makeLook() {
   const shade = new Mesh(shadeShape(), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
   shade.renderOrder = 2;
   const parts = [tray, shovel, heap, shade];
-  for (const part of [tray, shovel, heap]) {
-    part.castShadow = true;
-    part.frustumCulled = false;
-  }
+  for (const part of [tray, shovel, heap]) part.castShadow = true;
   const m = new Matrix4(), size = new Vector3();
   let shown = -1, settled = false;
   return {
@@ -289,6 +286,7 @@ function makeLook() {
       shade.scale.setScalar(s);
       barrow.lumps.forEach((l, i) => heap.setMatrixAt(i, m.compose(l.at, l.turn, size.setScalar(l.size * s))));
       heap.instanceMatrix.needsUpdate = true;
+      heap.computeBoundingSphere(); // or three.js would go by where they first lay
     },
     drop() {
       for (const part of parts) part.geometry.dispose();

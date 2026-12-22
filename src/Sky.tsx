@@ -134,7 +134,6 @@ function makeDome(table: string) {
 /** How much of the snow round the card there is: all of it down beside him, none from up high, where the sky paints it. */
 const near = { value: 0 };
 /** And how much of the neighbors: none on a device that drops frames. */
-const homes = { value: 0 };
 
 const SIDE = 14; // points along each side of the card
 const RINGS = [-0.12, 2, 5, 10, 18, 45, 380]; // meters out from its edge
@@ -275,10 +274,10 @@ type Props = Look & { table: string };
 
 function makeSky(table: string) {
   const dome = makeDome(table), meadow = makeMeadow(), flare = strong ? makeFlare() : null;
-  const house = makeHouse(homes, LIES);
-  const all = flare ? [dome.mesh, meadow, house, flare.mesh] : [dome.mesh, meadow, house];
+  const [house, plain] = makeHouse(LIES);
+  const all = flare ? [dome.mesh, meadow, house.mesh, plain.mesh, flare.mesh] : [dome.mesh, meadow, house.mesh, plain.mesh];
   const way = new Vector3();
-  let here = 1;
+  let here = 1, plainly = 0; // how much of the neighbors there is, and of their plain copy
   return {
     all,
     /** Returns true while it is still changing. */
@@ -291,19 +290,24 @@ function makeSky(table: string) {
       air.value += Math.max(-most, Math.min(most, want - air.value));
       near.value = air.value;
       dome.mesh.visible = air.value > 0.002;
-      // What is far off goes when frames get slow, and comes back when they don't: first the neighbors, then all of it (quality.ts).
+      // What is far off goes when frames get slow, and comes back when they don't: first the neighbors get plainer, then they go, and the hills with them (quality.ts).
       const ease = show.manual ? 1 : Math.min(0.05, delta) * 1.2;
       const toward = (now: number, to: number) => now + Math.max(-ease, Math.min(ease, to - now));
       const u = dome.uniforms;
       u.uFar.value = toward(u.uFar.value, eased.cut < 2 ? 1 : 0);
       if (u.uRidges.value) u.uReal.value = toward(u.uReal.value, 1);
       here = toward(here, eased.cut < 1 ? 1 : 0);
-      homes.value = near.value * here;
+      // The plain copy is all there behind the real one before that fades, and until it is back.
+      plainly = eased.cut === 1 && here > 0 ? 1 : eased.cut === 0 && here === 1 ? 0 : eased.cut === 0 ? plainly : toward(plainly, eased.cut < 2 ? 1 : 0);
+      house.shown.value = near.value * here;
+      plain.shown.value = near.value * plainly;
       meadow.visible = near.value > 0.002;
-      house.visible = homes.value > 0.002;
       // Once it is all there it is drawn like any ground.
       meadow.material.depthWrite = near.value > 0.5;
-      house.material.depthWrite = homes.value > 0.02;
+      for (const { mesh, shown } of [house, plain]) {
+        mesh.visible = shown.value > 0.002;
+        mesh.material.depthWrite = shown.value > 0.02;
+      }
       dome.uniforms.uTime.value += Math.min(0.1, delta);
       dome.uniforms.uBack.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
       if (flare) {

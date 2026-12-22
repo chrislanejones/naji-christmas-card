@@ -104,7 +104,7 @@ export function Friend({ drive, riding, calm, onFound }: Props) {
   }, [horse]);
   useFrame((_, delta) => {
     const f = it.current, d = drive.current, dt = Math.min(delta, 0.05);
-    f.horse.visible = riding && f.since >= 0 && eased.cut < 1; // it goes with its barn (Sky.tsx)
+    f.horse.visible = riding && f.since >= 0 && eased.cut < 2; // it goes with its barn (Sky.tsx)
     if (!riding) return;
     f.rode += dt;
     if (f.since < 0) {

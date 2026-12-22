@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {
   BufferGeometry, CircleGeometry, DoubleSide, DynamicDrawUsage, Euler, Float32BufferAttribute, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh,
-  MeshBasicMaterial, MeshStandardMaterial, Quaternion, Vector3, type WebGLProgramParametersWithUniforms,
+  MeshBasicMaterial, MeshStandardMaterial, Quaternion, Sphere, Vector3, type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { Farmland } from "./explore";
 import { MARTINS } from "./privy";
@@ -271,7 +271,7 @@ function makeMartins() {
   feathers.onBeforeCompile = plumage;
   feathers.customProgramCacheKey = () => "martins";
   const birds = new InstancedMesh(shape, feathers, SEATS.length);
-  birds.frustumCulled = false;
+  birds.boundingSphere = new Sphere(V(0, TALL + FLOOR, 0), 1.3); // all of them, on their perches
   const flock: Bird[] = SEATS.map(([x, y, z, turn]) => ({ home: V(x, y, z), turn, at: V(x, y, z), speed: V(0, 0, 0), from: V(0, 0, 0), mode: "sits", clock: 0 }));
 
   const top = new Group(), group = new Group();
@@ -394,6 +394,7 @@ function makeMartins() {
         birds.setMatrixAt(i, m.compose(b.at, q.setFromEuler(e.set(tip, turn, 0)), size.setScalar(Math.max(0.0001, scale))));
       });
       poses.needsUpdate = birds.instanceMatrix.needsUpdate = true;
+      birds.frustumCulled = flock.every((b) => b.mode === "sits"); // one in the air can be anywhere
     },
     drop() {
       for (const mesh of [house, soft, birds]) {
