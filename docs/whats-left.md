@@ -55,7 +55,6 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 
 ## Ideas for later
 
-- Let him into the two stalls on the left. He can use the rest of the barn now, and fast devices have a sign on its wall.
 - A short message per person in the link.
 - Naji's hair (13,500 triangles) is the biggest thing left. It shows if thinned.
 - `naji-real.blend` and the other files with Naji himself don't have the straps and the new hat fur yet: those are added by `tools/clothes.mjs`.

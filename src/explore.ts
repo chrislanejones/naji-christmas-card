@@ -9,6 +9,7 @@ import { level } from "./strong";
 
 /** The barn from naji_route.py: length along the aisle, width, the aisle's half-width (meters). */
 const BARN_SIZE = [5.6, 6.905, 1.253]; // since tools/barn.mjs
+const STALLS = [[-1.95, -0.45], [0.73, 2.23]]; // the two openings along the aisle, their doors long gone (tools/stalls.mjs)
 const BODY = 0.45; // about half his width, plus a little
 const EDGE = 1.2; // keep this far in from the edge of the farm's ground
 const TIGHT = 0.3; // and behind the barn
@@ -143,10 +144,11 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     if (!onFarm(x, z)) return false;
     if (!inBarn(x, z, BODY)) return true;
     if (level === 0) return false; // slow devices: the barn stays shut
-    // In through the big doors at its front. Inside, the aisle and the empty side (no stalls there).
+    // In through the big doors at its front. Inside, the aisle, the empty side, and the two stalls on the other side.
     const { u, v } = local(x, z);
     const right = u < length / 2 - 0.9 ? width / 2 - 0.9 : aisle - BODY;
-    return v > BODY - aisle && v < right && u > -length / 2 + 0.6;
+    const left = STALLS.some(([from, to]) => u > from + BODY - 0.1 && u < to - BODY + 0.1) ? 0.9 - width / 2 : BODY - aisle;
+    return v > left && v < right && u > -length / 2 + 0.6;
   };
   const indoors = (eye: { x: number; y: number; z: number }) => {
     const { u, v } = local(eye.x, eye.z);
@@ -183,9 +185,9 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   };
 
   // The barn's walls as lines along (u) and across (v) it, each half a wall inside the outline. The big
-  // doors leave a gap in the front one, and the stalls' fronts are a wall too: he stays in the aisle.
+  // doors leave a gap in the front one, and the stalls' fronts have an opening each, with a wall between the two.
   const L = length / 2 - 0.08, W = width / 2 - 0.08;
-  const walls = [[-L, -W, L, -W], [-L, W, L, W], [-L, -W, -L, W], [L, -W, L, -aisle], [L, aisle, L, W], [-L, -aisle, L, -aisle]];
+  const walls = [[-L, -W, L, -W], [-L, W, L, W], [-L, -W, -L, W], [L, -W, L, -aisle], [L, aisle, L, W], [-L, -aisle, STALLS[0][0], -aisle], [STALLS[0][1], -aisle, STALLS[1][0], -aisle], [STALLS[1][1], -aisle, L, -aisle], [0, -aisle, 0, -W]];
   if (level === 0) walls.push([L, -aisle, L, aisle]); // slow devices: the doors are shut
   /** Pushes him out of the walls, by changing him. Says how deep he still is. */
   const clear = (him: Stance) => {
@@ -314,6 +316,13 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     if (level > 0 && Math.abs(out) > 0.55 && Math.abs(v) < 1.7 && (out < 0 ? fromDoor > -1.3 && fromDoor < 2.6 : fromDoor > -2.6 && fromDoor < 1.3)) {
       // Aim for the middle of the doorway, a little way ahead of him.
       const du = Math.sign(out) * 1.5, dv = -v;
+      return Math.atan2(du * cos - dv * sin, -(du * sin + dv * cos));
+    }
+    // The same for a stall's opening, on his way in or out.
+    const across = -Math.sin(goal) * sin - Math.cos(goal) * cos;
+    const stall = level > 0 && Math.abs(across) > 0.7 && (across < 0 ? v < 1.3 : v < -0.6) && v > -width / 2 ? STALLS.find(([from, to]) => u > from - 0.1 && u < to + 0.1) : null;
+    if (stall && inBarn(at.x, at.z)) {
+      const du = (stall[0] + stall[1]) / 2 - u, dv = Math.sign(across) * 1.2;
       return Math.atan2(du * cos - dv * sin, -(du * sin + dv * cos));
     }
     if (bed && onTrailer(at.x, at.z) !== null && bedOwn(at.x, at.z)[0] < bed.long / 2 + bed.ramp - 0.3) {
