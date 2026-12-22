@@ -7,6 +7,8 @@ type V3 = [number, number, number];
 type Path = { length: number; step: number; points: V3[]; lean: number[] };
 
 export type SceneData = {
+  /** Where they hang, how long and how thick (tools/icicles.mjs). */
+  icicles?: [number, number, number, number, number][];
   fps: number;
   strideFrames: number;
   /** Barn to the stop at the water trough. */

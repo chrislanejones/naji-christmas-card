@@ -88,7 +88,7 @@ cd tools && npm install && node slim.mjs ~/card-raw ../public && node clothes.mj
 | `farm.glb` | The farm, with the light painted on | 827 KB | **397 KB** |
 | `greeting.glb` | The felt words, and when the pen reaches each part | 1,106 KB | **76 KB** |
 | `card-shade.webp` | The words' shadow on the snow (`.png` from Blender) | 144 KB | 73 KB |
-| `scene.json` | His road and his run, and what he can bump into | 32 KB | 34 KB |
+| `scene.json` | His road and his run, and what he can bump into, and where the icicles hang | 32 KB | 36 KB |
 | `naji.glb` | Naji, with his hat, blanket and its straps | 652 KB | 655 KB |
 
 `tools/slim.mjs` also paints over the black rim and black patches in the ground picture, and tags
@@ -102,6 +102,7 @@ sets the gate's level boards back so they don't flicker: 2,900 triangles to unde
 It works on the finished `public/farm.glb`. Not tried yet: `slim.mjs` on a farm baked after `card_hay.py`. It knows a
 bale by having over 300 triangles, and the new ones have about 170.
 
+`tools/icicles.mjs` (after yard.mjs) finds where icicles can hang and writes the list to `scene.json`.
 `tools/snow.mjs` (last of all) slims the snow on the trees and the barn, and the plain field round the farm.
 
 His mane and tail are drawn in `src/strands.ts`: whole tips from afar, uneven roots, shine along the strands and a
@@ -244,6 +245,9 @@ flying bits and new ice bumps stop.
 | Water tank | Frozen over, cracked only by the jug (`src/IceSheet.tsx`). Each bump runs the cracks further and frees the pieces under them, and more vapor rises. A gallop (4 m/s) once it is cracked, or 8 bumps, knocks it right over, and the water spreads over the snow | Still |
 | Hens | Five, in their yard by the barn (`src/Hens.tsx`, `src/flock.ts`). They peck and stroll, run from him, and in Explore slip out of the open gate | None. The yard and the lit hen house are there for everyone |
 | Road and snow up close | Grit, stones, worn tracks, crisp edges and glints, all in the ground's shader (`src/road.ts`): no triangles, no download. It finds the dirt by its color in `farm-ground` | The same on medium. Slow: the plain picture |
+| Kicked-up snow | Each hoof throws clods back and a low puff of powder; on the road some is dirt, and in the barn it is all dust (`src/Kicks.tsx`). Dots, so no triangles: the page sends 8 numbers a hoofbeat and the shader makes 44 flakes of them | Medium: 28 flakes. Slow: 12 |
+| Icicles | 92 on the barn, the fences and the hen house, 4 triangles each and one draw (`src/Icicles.tsx`). In Explore the ones he can reach break off, fall and shatter, and hang there again next time | Slow: they stay put |
+| His bored twitch | Standing still, his head goes once round like a joystick, back almost to the saddle, then he is himself again (`src/twitch.ts`). At random, 3 to 6 and a half minutes apart, and it stops at once if he is asked to go | The same |
 | Hoofprints | One where each hoof lands, in the show and in Explore, none in the barn (`src/Prints.tsx`). The last 640 stay, and a replay starts with fresh snow | Medium: the last 240. Slow: none |
 | Vapor | His breath, and off the open water (`src/Vapors.tsx`) | Medium: his breath. Slow: none |
 | Speed | After about a second and a half of straight galloping he goes up to 40% faster | One gallop |

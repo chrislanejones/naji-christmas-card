@@ -17,6 +17,7 @@ import type { Nose } from "./Vapors";
 import { sewn } from "./cloth";
 import { brushed } from "./strands";
 import { level } from "./strong";
+import { makeTwitch } from "./twitch";
 
 /** Built in Blender: run ./make_web.sh in the Naji folder. The card hands in its own copy (a blob: URL). */
 export const NAJI_FILE = `${import.meta.env.BASE_URL}naji.glb`;
@@ -125,6 +126,11 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
   const neck = useMemo(() => scene.getObjectByName("Neck"), [scene]);
   const head = useMemo(() => scene.getObjectByName("Head"), [scene]);
   const posed = useRef<Quaternion>(null);
+  const held = useRef<Quaternion>(null); // his head, before the twitch
+  const twitch = useMemo(() => makeTwitch(), []);
+  useEffect(() => {
+    if (import.meta.env.DEV && drive) Object.assign(window, { cardTwitch: twitch });
+  }, [twitch, drive]);
 
   useEffect(() => {
     scene.traverse((part) => {
@@ -153,7 +159,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     for (const action of Object.values(actions)) action?.play();
   }, [scene, actions]);
 
-  useFrame(() => {
+  useFrame((_, delta) => {
     // The card's clock owns him: place him and his legs from it, and nothing else moves him.
     if (!drive || !place.current || !lift.current) return;
     const d = drive.current;
@@ -167,6 +173,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     // His neck: undo what the hill did last frame, let the gallop pose it, then lower it to climb or
     // lift it to go down.
     if (neck && posed.current) neck.quaternion.copy(posed.current);
+    if (head && held.current) head.quaternion.copy(held.current);
     for (const leg of legs) {
       if (leg.moved) leg.joints.forEach((joint, i) => joint.position.copy(leg.posed[i]));
       leg.moved = false;
@@ -175,6 +182,10 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     if (neck) {
       (posed.current ??= new Quaternion()).copy(neck.quaternion);
       neck.quaternion.multiply(nod.setFromAxisAngle(ACROSS, Math.max(-0.22, Math.min(0.26, d.slope * 0.8))));
+    }
+    if (neck && head) {
+      (held.current ??= new Quaternion()).copy(head.quaternion);
+      twitch.step(Math.min(delta, 0.05), Math.abs(d.full) < 0.02, neck, head, d.yaw);
     }
     // On a hill his body follows the slope but his legs stay upright, as a real horse's do. So he is
     // sheared to the ground, not tipped: every point goes up by the slope under it.

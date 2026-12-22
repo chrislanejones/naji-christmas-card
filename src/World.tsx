@@ -34,6 +34,7 @@ import type { TreatGame } from "./Treat";
 import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
 import { Hens } from "./Hens";
+import { Icicles } from "./Icicles";
 import { IceSheet } from "./IceSheet";
 import { bumpIce, open, kickTank, standTank, stepIce, stepLoose, stepTank, stillIce, tank, tipTank } from "./ice";
 import { FlyingBits, makeBits } from "./Bits";
@@ -394,6 +395,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   );
 
   const getLand = useCallback(() => farmland.current, []);
+  const underRoof = useCallback((x: number, z: number) => farmland.current?.inBarn(x, z) ?? false, []);
   const getTreat = useCallback((game: TreatGame | null) => void (treat.current = game), []);
   const getBall = useCallback((game: BallGame | null) => void (ball.current = game), []);
 
@@ -752,12 +754,13 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
           <Words file={urls.words} shadeFile={urls.shade} write={write} />
           <Naji drive={drive} file={urls.naji} feet={feet} nose={nose} />
           {level > 0 && !calm && <Vapors nose={nose} ground={drive} />}
-          <Kicks feet={feet} ground={drive} onStep={explore ? stepSound : undefined} press={press} />
+          <Kicks feet={feet} ground={drive} onStep={explore ? stepSound : undefined} press={press} inside={underRoof} />
         </group>
       </group>
       <group ref={extra} visible={false}>
         {strong && <primitive object={hay.mesh} />}
         {strong && <IceSheet file={urls.farm} />}
+        {scene.icicles && <Icicles list={scene.icicles} land={getLand} bits={bits} drive={drive} nose={nose} free={explore} />}
         {level > 0 && <Prints land={getLand} pressRef={press} />}
         {strong && <Hens land={getLand} drive={drive} calm={calm} free={explore} />}
         {barn &&
