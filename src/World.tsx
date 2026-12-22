@@ -29,6 +29,7 @@ import { CardModel, print } from "./CardModel";
 import { INNER, madeView, PAGE, SPREAD, unfold, Y } from "./card";
 import { backUp, Naji, steer, type Drive, type Heading, type Riding } from "./Naji";
 import type { BallGame } from "./Ball";
+import type { TreatGame } from "./Treat";
 import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
 import { bumpIce, standTank, stepIce, stepTank, stillIce, tank, tipTank } from "./ice";
@@ -96,6 +97,8 @@ type Props = {
   onSettled: () => void;
   /** The board has turned over and lies still. */
   onPeeled: () => void;
+  /** Explore, fast devices: something silly happened. The words go across the screen. */
+  onFound: (words: string) => void;
 };
 
 // Their code is fetched along with them, after Explore is pressed.
@@ -103,6 +106,7 @@ const BarnSign = lazy(() => import("./BarnSign"));
 const BarnTv = lazy(() => import("./BarnTv"));
 const Ball = lazy(() => import("./Ball"));
 const Spill = lazy(() => import("./Spill"));
+const Treat = lazy(() => import("./Treat"));
 
 type WorldProps = Props & {
   /** The card is open (or opening): shut, the 3D card stands still behind the page's own. */
@@ -113,7 +117,7 @@ type WorldProps = Props & {
   onShown: () => void;
 };
 
-export default function World({ calm, made = false, still = false, explore = false, barn = false, open, name, from, loader, onShown, onReady, onSettled, onPeeled }: WorldProps) {
+export default function World({ calm, made = false, still = false, explore = false, barn = false, open, name, from, loader, onShown, onReady, onSettled, onPeeled, onFound }: WorldProps) {
   return (
     <Canvas
       shadows="percentage"
@@ -136,13 +140,13 @@ export default function World({ calm, made = false, still = false, explore = fal
         onShown={onShown}
       />
       <Suspense fallback={null}>
-        <Farm calm={calm} made={made} explore={explore} barn={barn} onReady={onReady} onSettled={onSettled} onPeeled={onPeeled} />
+        <Farm calm={calm} made={made} explore={explore} barn={barn} onReady={onReady} onSettled={onSettled} onPeeled={onPeeled} onFound={onFound} />
       </Suspense>
     </Canvas>
   );
 }
 
-function Farm({ calm, made = false, explore = false, barn = false, onReady, onSettled, onPeeled }: Props) {
+function Farm({ calm, made = false, explore = false, barn = false, onReady, onSettled, onPeeled, onFound }: Props) {
   const urls = use(download());
   useEffect(() => {
     seen = urls;
@@ -165,10 +169,13 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   const riding = useRef<Riding>({ effort: 0, facing: 0, lean: 0 });
   const farmland = useRef<Farmland | null>(null);
   const bits = useMemo(() => makeBits(), []);
+  const treat = useRef<TreatGame | null>(null);
+  const broke = useRef<Vector3[]>([]); // where a bale has just broken, and which way it was going
   const hay = useMemo(
     () =>
       makeHay(scene, strong, (at, vx, vz) => {
         if (!extras()) return;
+        broke.current = [at.clone(), new Vector3(vx, 0, vz)];
         bits.burst("straw", at.x, at.y, at.z, 0.4, 0.4, 70, vx, vz);
         bits.burst("snow", at.x, at.y + 0.3, at.z, 0.3, 0.3, 14, vx, vz);
       }),
@@ -225,6 +232,8 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     if (rodeLast.current) {
       hay.reset(); // back to the card: the hay is stacked again
       ball.current?.reset();
+      treat.current?.reset();
+      broke.current = [];
       setTankUp();
     }
     hayInShow(t, Math.min(delta, 0.05));
@@ -328,6 +337,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   );
 
   const getLand = useCallback(() => farmland.current, []);
+  const getTreat = useCallback((game: TreatGame | null) => void (treat.current = game), []);
   const getBall = useCallback((game: BallGame | null) => void (ball.current = game), []);
 
   /** Explore: the sound of a hoof, duller in the snow than on the barn's floor. */
@@ -344,7 +354,9 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
 
   /** The tank going over: the boom, then the water and the ice as it lets go of them. */
   function spillTank(dt: number) {
-    if (!stepTank(dt) || !extras()) return;
+    if (!stepTank(dt)) return;
+    onFound("Ice bucket challenge: won!");
+    if (!extras()) return;
     const x = tank.at.x + tank.side * 0.35, { z } = tank.at;
     bits.burst("water", x, 0.4, z, 0.2, 0.6, 130, tank.side * 4.5, 0);
     bits.burst("ice", x, 0.35, z, 0.2, 0.6, 60, tank.side * 3.5, 0);
@@ -395,6 +407,17 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     if (j.t < 1) return;
     jump.current = null;
     sound.thud(0.5);
+  }
+
+  /** The first bale to break had a treat in it, and he picks it up by walking into it. */
+  function lookForTreat(land: Farmland) {
+    const [at, way] = broke.current;
+    if (at) treat.current?.show(at, way.x, way.z, land);
+    broke.current = [];
+    const { x, z } = drive.current.at;
+    if (!treat.current?.take(x, z)) return;
+    sound.treat();
+    onFound("You found the hidden treat!");
   }
 
   /** Explore: steer him with the keys or the pad, on the farm's ground, around the barn walls. */
@@ -486,6 +509,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     if (solid && !leaning.current && pace > 0.8) sound.thud(Math.min(1, pace * 0.22));
     leaning.current = solid;
     hay.step(dt, land);
+    lookForTreat(land);
     ball.current?.step(dt, land, hay);
     stepIce(dt);
     spillTank(dt);
@@ -616,7 +640,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   useEffect(() => {
     gl.compile(world, camera);
     farmland.current ??= makeFarmland(findGround(world), scene); // now, so it never stalls the show
-    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current, cardTank: tank, cardJump: () => jump.current, cardSprint: () => sprint.current }); // for tests
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current, cardTreat: () => treat.current, cardTank: tank, cardJump: () => jump.current, cardSprint: () => sprint.current }); // for tests
     onReady();
   }, [gl, world, camera, onReady, director, road, run, scene, hay, bits, passesHay]);
 
@@ -655,6 +679,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
           <BarnTv key="tv" scene={scene} calm={calm} onPlaced={standsIn} />,
           <Ball key="ball" scene={scene} onGame={getBall} />,
           <Spill key="spill" land={getLand} />,
+          <Treat key="treat" onGame={getTreat} />,
         ].map((thing) => (
           <Quiet key={thing.key}>
             <Suspense fallback={null}>{thing}</Suspense>
@@ -700,13 +725,18 @@ function nearGround(ground: Mesh) {
   near.setIndex(index);
   near.boundingSphere = whole.boundingSphere;
   ground.updateWorldMatrix(true, false);
-  const middles = new Float32Array((all.count / 3) * 2);
+  // Each triangle's reach: flat stretches are a few big ones.
+  const boxes = new Float32Array((all.count / 3) * 4);
   const point = new Vector3();
   const points = whole.getAttribute("position");
   for (let i = 0; i < all.count; i++) {
     point.fromBufferAttribute(points, all.getX(i)).applyMatrix4(ground.matrixWorld);
-    middles[Math.floor(i / 3) * 2] += point.x / 3;
-    middles[Math.floor(i / 3) * 2 + 1] += point.z / 3;
+    const b = Math.floor(i / 3) * 4;
+    const first = i % 3 === 0;
+    boxes[b] = first ? point.x : Math.min(boxes[b], point.x);
+    boxes[b + 1] = first ? point.x : Math.max(boxes[b + 1], point.x);
+    boxes[b + 2] = first ? point.z : Math.min(boxes[b + 2], point.z);
+    boxes[b + 3] = first ? point.z : Math.max(boxes[b + 3], point.z);
   }
   const last = { x: Infinity, z: Infinity };
   return {
@@ -716,8 +746,9 @@ function nearGround(ground: Mesh) {
       if (Math.hypot(x - last.x, z - last.z) < 1) return;
       Object.assign(last, { x, z });
       let n = 0;
-      for (let t = 0; t < middles.length / 2; t++) {
-        if (Math.abs(middles[t * 2] - x) > SHADE || Math.abs(middles[t * 2 + 1] - z) > SHADE) continue;
+      for (let t = 0; t < boxes.length / 4; t++) {
+        const b = t * 4;
+        if (boxes[b] > x + SHADE || boxes[b + 1] < x - SHADE || boxes[b + 2] > z + SHADE || boxes[b + 3] < z - SHADE) continue;
         for (let k = 0; k < 3; k++) index.array[n++] = all.getX(t * 3 + k);
       }
       near.setDrawRange(0, n);

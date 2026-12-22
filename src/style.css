@@ -720,6 +720,60 @@ button {
   pointer-events: none;
 }
 
+/* Big words across the screen, for a moment: he found the treat, or knocked the ice bucket over. */
+.riding .found {
+  position: absolute;
+  inset: 34% 0 auto;
+  margin: 0;
+  padding: 0 20px;
+  pointer-events: none;
+  text-align: center;
+  text-wrap: balance;
+  font-size: clamp(2rem, 6.5vmin + 1vw, 4.6rem);
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--thread);
+  -webkit-text-stroke: 0.14em var(--pine-deep);
+  paint-order: stroke fill;
+  animation: found 4s both;
+}
+
+@keyframes found {
+  0% {
+    opacity: 0;
+    scale: 0.7;
+  }
+  7% {
+    opacity: 1;
+    scale: 1.06;
+  }
+  11%,
+  85% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .riding .found {
+    animation-name: found-still;
+  }
+}
+
+@keyframes found-still {
+  0%,
+  95% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
 /* A little note: what to do, and a round x to put it away. */
 .hint-ride {
   position: absolute;

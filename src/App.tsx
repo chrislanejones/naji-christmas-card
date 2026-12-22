@@ -1,4 +1,4 @@
-import { ArrowLeft, Gamepad2, Info, Music, RotateCcw, SkipForward, Volume2, VolumeOff, X } from "lucide-react";
+import { ArrowLeft, Gamepad2, Info, Music, Play, RotateCcw, SkipForward, Volume2, VolumeOff, X } from "lucide-react";
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
@@ -57,10 +57,12 @@ export function App() {
   const [still, setStill] = useState(false); // the board has turned over and lies still
   const [exploring, setExploring] = useState(false); // riding Naji around the farm
   const [music, setMusic] = useState(false); // starts as the card is clicked open, unless they have turned it off
+  const [played, setPlayed] = useState(false); // the song has played through: the button offers it again
   const quiet = useRef(false); // they pressed Music to turn it off: opened again, it stays off
   const [sounds, setSounds] = useState(false); // the same, for hooves and hay in Explore
   const [barn, setBarn] = useState(false); // the sign, the portrait, the TV and the ball
   const [hint, setHint] = useState(true); // how to ride, until it is closed or times out
+  const [found, setFound] = useState({ words: "", n: 0 }); // the big words after a treat or the ice bucket
   const [fading, setFading] = useState(false); // Replay: the farm is fading out
   const [takeover, setTakeover] = useState(false); // the 3D card has taken over from the page's closed card
   const [World, setWorld] = useState(() => lazy(loadWorld));
@@ -71,7 +73,11 @@ export function App() {
 
   const playMusic = (on: boolean) => {
     setMusic(on);
-    sound.music(on, () => setMusic(false)); // the tune is over: off, until it is pressed again
+    setPlayed(false);
+    sound.music(on, () => {
+      setMusic(false);
+      setPlayed(true);
+    });
   };
   const playSounds = (on: boolean) => {
     setSounds(on);
@@ -146,6 +152,7 @@ export function App() {
   const onSettled = useCallback(() => setSettled(true), []);
   const onShown = useCallback(() => setTakeover(true), []);
   const onPeeled = useCallback(() => setStill(true), []);
+  const onFound = useCallback((words: string) => setFound((last) => ({ words, n: last.n + 1 })), []);
   const onFull = useCallback(() => {
     setFull(true);
     if (calm) setGone(true); // reduced motion: no fade, the wreath goes at once
@@ -186,6 +193,8 @@ export function App() {
     opener.current = from;
     peel.u = 0;
     setExploring(true);
+    setFound((last) => ({ ...last, words: "" }));
+    if (canPlay && !quiet.current) playMusic(true); // Explore's own song, even if the first one is over
     if (treats()) setBarn(true); // the first time, this fetches what is in the barn
   };
   useEffect(() => sound.ride(exploring), [exploring]);
@@ -238,6 +247,7 @@ export function App() {
                 onReady={onReady}
                 onSettled={onSettled}
                 onPeeled={onPeeled}
+                onFound={onFound}
               />
             </Suspense>
           </Boundary>
@@ -264,6 +274,13 @@ export function App() {
         </p>
         {exploring && (
           <div className="riding">
+            <div role="status">
+              {found.words && (
+                <p key={found.n} className="found" onAnimationEnd={() => setFound((last) => ({ ...last, words: "" }))}>
+                  {found.words}
+                </p>
+              )}
+            </div>
             {hint && (
               <RideHint
                 barn={barn}
@@ -335,15 +352,18 @@ export function App() {
                   <span>Sounds</span>
                 </button>
               )}
-              <button aria-pressed={music} aria-label="Music" title={music ? "Turn the music off" : "Turn the music on"} 
+              <button
+                aria-pressed={played ? undefined : music}
+                aria-label={played ? "Play the song again" : "Music"}
+                title={played ? "Play the song again" : music ? "Turn the music off" : "Turn the music on"}
                 onClick={() => {
                   quiet.current = music;
                   playMusic(!music);
                 }}
               >
                 {/* Lucide has no crossed-out note, so this is theirs with their slash. */}
-                <Music>{!music && <path d="m2 2 20 20" />}</Music>
-                <span>Music</span>
+                {played ? <Play /> : <Music>{!music && <path d="m2 2 20 20" />}</Music>}
+                <span>{played ? "Play again" : "Music"}</span>
               </button>
             </div>
           )}

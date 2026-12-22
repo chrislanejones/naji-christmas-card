@@ -293,6 +293,7 @@ Not checked yet:
 | `chrislanejones.com/christmas/` | Also works, the build uses relative paths |
 
 - `pnpm build` makes the `dist` folder to upload. Nothing is online yet.
+- `src/Treat.tsx`: the carrot in the first bale he breaks. `onFound` in `src/World.tsx` sends the big words to the page.
 - `vercel.json` has Vercel build only `main`: branches starting `claude/` are skipped, because the free
   plan allows a limited number of deployments a day, shared by every project.
 - The text-message preview needs the card's full address. Vercel fills it in by itself. Anywhere

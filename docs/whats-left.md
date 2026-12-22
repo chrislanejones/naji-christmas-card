@@ -32,6 +32,9 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | Barn sign and sound, 12-22-2026 | The framed Naji and "Horses > Reindeer" (fast devices), Jingle Bells behind a volume button, and quiet Explore sounds |
 | Two sound buttons, 12-22-2026 | Music everywhere, and hoof and hay sounds in Explore. The music ending leaves the sounds on |
 | Naji's ball, 12-22-2026 | A red, cream and green ball by the barn that he can bump around. Fast devices only, fetched when Explore is pressed |
+| Hidden treat and ice bucket, 12-22-2026 | Fast devices: the first bale to break leaves a carrot in a glowing blue ring, and tipping the tank wins the ice bucket challenge. Big words go across the screen |
+| Livelier Explore song, 12-22-2026 | Count-in, boogie bass, claps and a key change. When a song ends, its button says Play again |
+| Ground and snow edge, 12-22-2026 | The ground went from 15,000 triangles to 4,900 and the snow round it from 6,700 to 1,400, with nothing moving more than about 2 cm. Explore draws about 108,000, and farm.glb is about 390 KB |
 | Music on opening, 12-22-2026 | Clicking the card starts the music. Turning it off sticks, even if the card is opened again |
 | About in pages, 12-22-2026 | Twelve pages with Back, Previous and Next in place of the scroll bar. Breaking a bale draws only that bale's flakes, with fewer straws: about 1,400 triangles, was 32,760. Slow devices get a blank side in About |
 | Square buttons and fewer triangles, 12-22-2026 | Every button is a square with its icon on top, the riding note has a round x, and trees, bushes, barn, roof snow, fence posts, barn doors and Naji's shadow use about 34,000 fewer triangles in Explore (160,000 to 126,000). farm.glb is 457 KB, was 563 |
@@ -54,5 +57,5 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 
 - Let him into the two stalls on the left. He can use the rest of the barn now, and fast devices have a sign on its wall.
 - A short message per person in the link.
-- Naji's hair (13,500 triangles) and the ground (15,000) are the next biggest things to thin.
+- Naji's hair (13,500 triangles) and the red words (13,300) are the biggest things left. Both show if thinned.
 - `make_card.sh` in `naji-blender` could run `tools/slim.mjs` itself, so a new bake can't skip it.

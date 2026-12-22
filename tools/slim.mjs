@@ -433,6 +433,38 @@ const round = (v) => Math.round(v * 1000) / 1000;
   }
   await save(texture, paintOver(rgb, w, h, bad), w, h, 1024);
 }
+{
+  // The ground comes as an even grid. Flat stretches need few triangles: nothing moves more than 1 cm.
+  const ground = named(farm, "Farm ground");
+  const mesh = read(ground, ["TEXCOORD_0"]);
+  const [kept] = MeshoptSimplifier.simplify(mesh.idx, mesh.pos, 3, 0, 0.01, ["LockBorder", "ErrorAbsolute"]);
+  console.log("ground:", mesh.idx.length / 3, "->", write(farm, ground, mesh, [...kept]));
+
+  // The snow round it runs on far past the card, which cuts it off, and under the ground. Only the strip
+  // between the ground's edge and the board's edge (INNER in src/card.ts) ever shows.
+  const node = named(farm, "Farm snow field");
+  const snow = read(node, ["COLOR_0"]);
+  const { list, size } = snow.attrs.COLOR_0;
+  // The page lifts the dark points to the usual brightness (evenOut in src/World.tsx). Do it here, where
+  // the usual is still that of the whole field.
+  const sum = (v) => list[v * size] + list[v * size + 1] + list[v * size + 2];
+  const usual = [...Array(snow.n).keys()].sort((x, y) => sum(x) - sum(y))[Math.floor(snow.n * 0.75)];
+  const floor = [0, 1, 2].map((k) => list[usual * size + k] * 0.97);
+  for (let v = 0; v < snow.n; v++) for (let k = 0; k < 3; k++) list[v * size + k] = Math.max(floor[k], list[v * size + k]);
+  const [x, z] = [(v) => snow.pos[v * 3], (v) => snow.pos[v * 3 + 2]];
+  const all = (t, test) => t.every(test);
+  // It laps over the ground's edge in places, so what goes is well inside that edge.
+  const INSIDE = { x: 15.2, z0: -11.8, z1: 3.8 };
+  const strip = [];
+  for (let i = 0; i < snow.idx.length; i += 3) {
+    const t = [...snow.idx.slice(i, i + 3)];
+    const past = all(t, (v) => x(v) < -17.5) || all(t, (v) => x(v) > 17.5) || all(t, (v) => z(v) < -15.8) || all(t, (v) => z(v) > 7.8);
+    const under = all(t, (v) => Math.abs(x(v)) < INSIDE.x && z(v) > INSIDE.z0 && z(v) < INSIDE.z1);
+    if (!past && !under) strip.push(...t);
+  }
+  const [flat] = MeshoptSimplifier.simplify(Uint32Array.from(strip), snow.pos, 3, 0, 0.01, ["ErrorAbsolute"]);
+  console.log("snow field:", snow.idx.length / 3, "->", strip.length / 3, "->", write(farm, node, snow, [...flat]), floor);
+}
 // The barn's doors slide, so they stay where they are and only lose triangles.
 for (const node of farm.getRoot().listNodes().filter((n) => /barn door/i.test(n.getName()) && n.getMesh())) {
   const prim = node.getMesh().listPrimitives()[0];

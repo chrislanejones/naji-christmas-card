@@ -39,7 +39,11 @@ const ROCK = [1, 0, 1];
 const ROCK_BEAT = 60 / 184;
 /** Swung: the second half of each beat comes late. */
 const swing = (beat: number) => (Math.floor(beat) + (beat % 1) * (4 / 3)) * ROCK_BEAT;
-const WALK: Record<string, number[]> = { G: [0, 4, 7, 9], C: [0, 4, 7, 9], D: [0, 4, 7, 10], a: [0, 3, 7, 10] };
+/** Boogie-woogie: the bass runs up each chord and back down, two notes a beat. */
+const BOOGIE = [0, 4, 7, 9, 10, 9, 7, 4];
+const BOOGIE_MINOR = [0, 3, 7, 9, 10, 9, 7, 3];
+/** The answer while the tune holds a long note: a slide from the blue note and up. [beat, steps above the chord] */
+const LICK = [[1, 3], [1.25, 4], [1.5, 7], [2, 9], [2.5, 7], [3, 12], [3.5, 9]];
 /** The two songs: how many lines of four bars, and how long each line is. */
 const SONGS = [
   { lines: 8, long: LINE },
@@ -131,42 +135,56 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
         if (bells) for (let b = 0; b < 4; b++) puff(music, at + b * BEAT, "bandpass", 7600, 3, b % 2 ? 0.035 : 0.06, 0.11, 0.008);
       });
     },
-    /** Four bars of the rock version. */
+    /** "One, two, three, four": the drummer's sticks. */
+    count(start: number) {
+      for (let b = 0; b < 4; b++) {
+        puff(music, start + b * ROCK_BEAT, "bandpass", 2600, 7, 0.55, 0.05);
+        chip(start + b * ROCK_BEAT, b === 3 ? 79 : 67, 0.06, 0.07, true);
+      }
+    },
+    /** Four bars of the rock version. The last chorus goes up a step, with everything on. */
     rock(which: number, start: number) {
       const { notes, bars } = PARTS[ROCK[which >> 2]];
       const last = which >> 2 === ROCK.length - 1;
+      const up = last ? 2 : 0;
       const first = (which % 4) * 4;
+      const time = (b: number) => start + swing(b);
       let beat = -first * 4;
       for (const [midi, beats] of notes) {
-        const at = (b: number) => start + swing(beat + b);
         if (beat >= 0 && beat < 16) {
           const long = Math.min(beats, 2) * ROCK_BEAT;
-          chip(at(0), midi, 0.15, long * (beats === 2 ? 0.45 : 0.8));
-          if (last) chip(at(0), midi + 12, 0.05, long * 0.5); // the last time round, an octave on top
-          if (beats === 2) chip(at(1.5), midi, 0.12, ROCK_BEAT * 0.3); // long notes bounce
-          // The longest ones leave room for a run up.
-          if (beats === 4) [D5, E5, D5, B4].forEach((m, i) => chip(at(2 + i / 2), m + (last ? 12 : 0), 0.07, ROCK_BEAT * 0.35));
+          chip(time(beat), midi + up, 0.16, long * (beats === 2 ? 0.45 : 0.8));
+          if (last) chip(time(beat), midi + up + 12, 0.055, long * 0.5); // an octave on top
+          if (beats === 2) chip(time(beat + 1.5), midi + up, 0.13, ROCK_BEAT * 0.3); // long notes bounce
+          if (beats === 4) {
+            const [low] = CHORDS[bars[first + Math.floor(beat / 4)]];
+            for (const [b, steps] of LICK) chip(time(beat + b), low + 24 + steps + up, 0.1, ROCK_BEAT * (b === 1 ? 0.2 : 0.4));
+          }
         }
         beat += beats;
       }
       [...bars.slice(first, first + 4)].forEach((name, bar) => {
         const [low, mid, high] = CHORDS[name];
-        for (let b = 0; b < 4; b++) {
-          const at = start + swing(bar * 4 + b);
-          const off = start + swing(bar * 4 + b + 0.5);
-          // The bass walks up the chord; short chords and a snare answer on two and four.
-          tone(music, at, pitch(low + WALK[name][b]), 0.34, 0.34, "triangle");
-          tone(music, off, pitch(low + WALK[name][b]), 0.16, 0.14, "triangle");
+        const run = name === "a" ? BOOGIE_MINOR : BOOGIE;
+        for (let half = 0; half < 8; half++) {
+          const at = time(bar * 4 + half / 2);
+          const off = half % 2 === 1;
+          tone(music, at, pitch(low + up + run[half]), off ? 0.24 : 0.34, off ? 0.16 : 0.24, "triangle");
+          puff(music, at, "highpass", 8000, 0.7, off ? 0.035 : 0.055, 0.03);
+          // Short piano chords on every off-beat.
+          if (off) for (const m of [mid, high]) chip(at, m + up + 12, 0.032, 0.07, true);
+          if (off) continue;
+          const b = half / 2;
           if (b % 2) {
-            chip(at, mid, 0.04, 0.09, true);
-            chip(at, high, 0.04, 0.09, true);
             puff(music, at, "bandpass", 1900, 0.6, 0.22, 0.11);
+            for (const late of [0, 0.012, 0.024]) puff(music, at + late, "bandpass", 1150, 1.6, 0.16, 0.06); // hand claps
           } else tone(music, at, 140, 0.42, 0.13, "sine", 45);
-          puff(music, at, "highpass", 8000, 0.7, 0.05, 0.03);
-          puff(music, off, "highpass", 8000, 0.7, 0.035, 0.03);
+          if (last) puff(music, at, "bandpass", 7600, 3, 0.09, 0.12, 0.008); // sleigh bells
         }
-        // A drum roll into the next part.
-        if (first === 12 && bar === 3) for (const b of [2.5, 3, 3.5]) puff(music, start + swing(12 + b), "bandpass", 1500, 0.6, 0.2, 0.08);
+        // Every fourth bar ends on two quick claps, or a drum roll into the next part.
+        if (bar < 3) return;
+        if (first === 12) for (const b of [2.5, 3, 3.5]) puff(music, time(12 + b), "bandpass", 1500, 0.6, 0.2, 0.08);
+        else for (const b of [2.5, 3.5]) puff(music, time(12 + b), "bandpass", 1150, 1.6, 0.2, 0.06);
       });
     },
     /** Fades out what is playing, and what is lined up, to start another tune. */
@@ -205,6 +223,10 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       tone(effects, at, 210, 0.3 * hard, 0.2, "sine", 118);
       tone(effects, at, 470, 0.07 * hard, 0.08, "triangle", 300);
       puff(effects, at, "bandpass", 800, 1.2, 0.08 * hard, 0.03);
+    },
+    /** He found the treat: a quick run up, like an old game. */
+    treat(at: number) {
+      [67, 71, 74, 79, 83, 86].forEach((midi, i) => tone(effects, at + i * 0.07, pitch(midi), 0.13, i === 5 ? 0.5 : 0.12, "square"));
     },
     /** The whole tank going over: a hollow boom, a wash of water, and the ice after it. */
     spill(at: number, hard: number) {
@@ -251,7 +273,11 @@ function ahead() {
     return;
   }
   if (ctx.currentTime < next - 1) return;
-  const start = Math.max(next, ctx.currentTime + 0.08);
+  let start = Math.max(next, ctx.currentTime + 0.08);
+  if (song && which === 0) {
+    band.count(start);
+    start += 4 * ROCK_BEAT;
+  }
   if (song) band.rock(which, start);
   else band.line(which, start);
   next = start + SONGS[song].long;
@@ -314,6 +340,7 @@ export const sound = {
   hay: (hard: number) => play("hay", (b, t) => b.hay(t, hard), 0.12),
   thud: (hard: number) => play("thud", (b, t) => b.thud(t, hard), 0.3),
   ball: (hard: number) => play("ball", (b, t) => b.ball(t, hard), 0.12),
+  treat: () => play("treat", (b, t) => b.treat(t), 1),
   spill: (hard: number) => play("spill", (b, t) => b.spill(t, hard), 1),
   ice: (hard: number) => play("ice", (b, t) => b.ice(t, hard), 0.3),
 };
