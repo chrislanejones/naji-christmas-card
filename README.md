@@ -48,7 +48,7 @@ pnpm dev
 - Naji and the farm were modeled in Blender. The firs, leaves, feathers, buckles and snow are drawn by code while the card
   opens, so they add nothing to download but the code itself.
 - The songs are traditional carols. The other sounds, from hooves to hens, are made in the browser.
-- It picks High, Medium or Low for your device. To choose, add `?extras=fast`, `?extras=medium` or `?extras=slow` to the address.
+- Every device gets the whole card. If frames get slow, it draws a little less sharp, then with less snow, and brings it back when it can (`src/steady.ts`).
 - It works with a keyboard, a mouse or two thumbs, and it keeps still if your device asks for less motion.
 
 [NOTES.md](NOTES.md) has the details.

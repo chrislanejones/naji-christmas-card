@@ -13,7 +13,7 @@ import { SPREAD, Y } from "./card";
 import type { Farmland } from "./explore";
 import { LANE, makeHouse } from "./house";
 import { show, TIME } from "./show";
-import { level, strong } from "./strong";
+import { eased, level, strong } from "./strong";
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -286,7 +286,7 @@ function makeSky(table: string) {
         u.uMuch.value += (much - u.uMuch.value) * Math.min(1, delta * 7);
         if (clear) u.uSun.value.set(way.x, way.y);
         u.uAspect.value = aspect;
-        flare.mesh.visible = u.uMuch.value > 0.01;
+        flare.mesh.visible = u.uMuch.value > 0.01 && eased.cut < 2;
       }
       return air.value !== want;
     },

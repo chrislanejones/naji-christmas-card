@@ -3,7 +3,6 @@ import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, ty
 import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
 import { canPlay, sound } from "./sound";
-import { TriangleButton } from "./TriangleButton";
 import { level, treats } from "./strong";
 import { HorseHead } from "./Icons";
 import { Pad, ResetView } from "./Pad";
@@ -320,16 +319,13 @@ export function App({ name, from }: { name: string; from: string }) {
       </div>
 
       {/* Shut, the card already offers its Music button, so nobody is surprised by a song. */}
-      {!open && (
+      {!open && canPlay && (
         <div className="bar">
           <div className="sound">
-            <TriangleButton />
-            {canPlay && (
-              <button aria-pressed={!quiet} aria-label="Music" title={quiet ? "Open it with music" : "Open it without music"} onClick={() => setQuiet(!quiet)}>
-                <Music>{quiet && <path d="m2 2 20 20" />}</Music>
-                <span>Music</span>
-              </button>
-            )}
+            <button aria-pressed={!quiet} aria-label="Music" title={quiet ? "Open it with music" : "Open it without music"} onClick={() => setQuiet(!quiet)}>
+              <Music>{quiet && <path d="m2 2 20 20" />}</Music>
+              <span>Music</span>
+            </button>
           </div>
         </div>
       )}

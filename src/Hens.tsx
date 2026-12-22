@@ -1,4 +1,4 @@
-// The hens' looks (flock.ts is what they do): one small shape drawn five times, on fast devices only. Its neck,
+// The hens' looks (flock.ts is what they do): one small shape drawn five times. Its neck,
 // wings and legs bend in the shader, so they cost one draw, and one more for the soft shade under them.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";

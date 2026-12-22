@@ -1,5 +1,5 @@
 // In the barn: Naji's portrait, small, inside his stall, and what he thinks of reindeer on the wall across
-// from it. Only the fastest devices get them, once Explore is pressed (treats() in strong.ts), so nobody
+// from it. They come once Explore is pressed (treats() in strong.ts), so nobody
 // else downloads the picture. public/barn-sign.webp holds both, side by side.
 import { useLoader } from "@react-three/fiber";
 import { useMemo } from "react";

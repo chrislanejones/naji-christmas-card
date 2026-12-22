@@ -3,7 +3,6 @@
 // Upright screens have one page, with the pictures under the words. With no 3D, the picture card turns over instead.
 import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { extras } from "./strong";
 
 type Props = {
   /** No 3D: it is on the back of the picture card. */
@@ -119,7 +118,7 @@ const PAGES: Page[] = [
     title: "And fold up like a card",
     words: ["The farm folds the way a pop-up book does, and the red words follow a pen path, one stroke at a time. It all runs in your browser with React Three Fiber."],
     pics: [["pop", "Four steps of the farm popping up: flat, the barn half folded, the trees swinging up, and all standing."]],
-    under: "On a fast computer, the barn unfolds like a box.",
+    under: "The barn unfolds like a box.",
   },
   {
     title: "It knows your name",
@@ -130,9 +129,7 @@ const PAGES: Page[] = [
   {
     title: "Tricks to try",
     words: [
-      extras()
-        ? "Press Explore and run into things. Hay breaks apart, there’s a ball by the barn, and a good gallop knocks the water tank over."
-        : "Press Explore and ride him round the farm. Fast computers get more: hay that breaks apart, a ball, and a water tank he can knock over.",
+      "Press Explore and run into things. Hay breaks apart, there’s a ball by the barn, and a good gallop knocks the water tank over.",
     ],
     pics: [["hay", "A hay bale bursts into flakes, straw and snow."]],
   },

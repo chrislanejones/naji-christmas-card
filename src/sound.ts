@@ -7,7 +7,7 @@
 
 import { level } from "./strong";
 
-/** Good phones as well as fast computers (strong.ts). */
+/** Only ?extras=slow goes without. */
 export const canPlay = level >= 1 && "AudioContext" in window;
 
 // ---------------------------------------------------------------- the tune

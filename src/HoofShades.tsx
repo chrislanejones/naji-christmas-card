@@ -3,6 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, ShaderMaterial, type Vector3 } from "three";
 import type { Farmland } from "./explore";
+import { eased } from "./strong";
 
 const WIDE = 0.21, JOINT = 0.055; // meters: from its middle to its edge, and how high the hoof's joint sits when it stands
 
@@ -35,6 +36,8 @@ function makeShades() {
   return {
     mesh,
     follow(feet: Vector3[], land: Farmland) {
+      mesh.visible = eased.cut < 2;
+      if (!mesh.visible) return;
       for (let h = 0; h < 4; h++) {
         const foot = feet[h], ground = foot ? land.height(foot.x, foot.z) : NaN;
         const up = Math.max(0, (foot?.y ?? 9) - ground - JOINT);

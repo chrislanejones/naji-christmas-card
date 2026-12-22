@@ -236,18 +236,28 @@ Playwright in Chromium, on this laptop, without a real graphics card (SwiftShade
 | Side room at the end, 5 screen sizes | Pass, **8.5%** each side |
 | The built copy served from `/christmas/` | Pass, every file loads |
 
-### Fast devices get more (12-22-2026)
+### Everyone gets everything (12-22-2026)
 
-`src/strong.ts` guesses once, as the page opens:
+Every device gets the whole card. `src/steady.ts` times the frames as it runs and eases off only what that device can't
+keep up with. It uses nothing from this card or three.js, so it can go into other projects as it is.
 
-- **Fast:** 8 GB of memory where the browser says, and 4 or more processor cores, or 6 on phones and tablets. A Pixel 5 gets in.
-- **Medium:** 4 or more cores and 4 GB, so most other phones.
-- **Slow:** the rest.
+| Frames a second, over 2 seconds | What happens |
+|---|---|
+| 55 and up | After 12 smooth seconds one step comes back: snow and shadow first, then sharpness. If that was too much, it waits twice as long next time, up to 4 minutes |
+| 40 to 54 | Stays as it is |
+| 30 to 39 | A little less sharp: 2, 1.75, 1.5, 1.25, 1 pixels for each one on the page |
+| 20 to 29 | Less sharp, and half the falling snow and snow bits |
+| Under 20 | Also his shadow every second frame, and no lens flare or hoof shades |
 
-Add `?extras=fast`, `?extras=medium` or `?extras=slow` to the link to choose by hand, or press the triangle on the closed card (`src/TriangleButton.tsx`), which goes round High, Medium and Low. If frames get slow, the
-flying bits and new ice bumps stop.
+- The hens, his breath, the ice, the hay and the trees always stay.
+- A new scene, loading, another tab and turning the phone don't count. Nor does the odd slow frame.
+- Some phones hold the screen to 30 to save the battery. Drawing less doesn't help there, so it notices and puts it all back.
+- `src/strong.ts` guesses only how sharp to start: 2, 1.5 or 1.
+- The TV, sign and ball come for everyone when Explore is pressed, except with data saver on.
 
-| | Fast | Medium and slow |
+For testing, `?extras=medium` or `?extras=slow` on the link leaves things out for good. Nobody gets those by themselves:
+
+| | Everyone | Only with `?extras=medium` or `slow` |
 |---|---|---|
 | Pop-up | The barn folds up like a box, trees swing up from flat, snow shakes off | Each part grows up |
 | Hay | He can knock bales about, and the third or fourth good knock breaks one into 6 flakes to kick around. Three tip over in the show | Medium: he can knock them about, but they never break. Slow: solid |
@@ -269,8 +279,7 @@ flying bits and new ice bumps stop.
 | Hills while riding | Feet on the ground front and back | Medium: the same. Slow: he tips in one piece, the old way |
 
 - **In the barn** (`src/BarnSign.tsx`, `src/BarnTv.tsx`): the code and the 45 KB picture are fetched the first
-  time Explore is pressed, and only if `treats()` in `src/strong.ts` says so: a fast device, smooth frames, and
-  5 Mbit/s or better with data saver off, where the browser says (Chrome does, Safari and Firefox don't). The TV
+  time Explore is pressed, unless data saver is on (`treats()` in `src/strong.ts`). The TV
   is made in code, with no picture file. It shows one title screen, Donkeys & Horses, and can't be changed or
   turned off. Its cabinet stays shut. With reduced motion the screen holds still.
 - **The ball** (`src/Ball.tsx`): waits by the barn corner that faces the water tank, for the same devices and
@@ -355,7 +364,7 @@ All of it is drawn by code as the farm loads. No new picture or model is downloa
   it, the greeting from above and About too. Only the closed card lies on the green table.
 - **The martin house** (`src/Martins.tsx`, place in `src/privy.ts`): on a tall pole in the near corner on the right. Naji can run
   into the pole but not knock it down. It shivers, and two of its six birds fly off and come back about 20 seconds later.
-- **Slower devices** (`Ease` in `src/World.tsx`): when frames take too long, the card draws a little less sharp, in steps.
+- **Slower devices**: `Ease` in `src/World.tsx` uses `src/steady.ts`, see "Everyone gets everything".
 
 ### Winter sky, light, turns and the trailer (12-22-2026)
 

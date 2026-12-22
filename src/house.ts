@@ -11,7 +11,7 @@ import { strong } from "./strong";
 const RING = { r: 4.1, half: 1.45, x: SPREAD.x + SPREAD.w / 2 + 6.1 + 4.1 + 1.45, z: -9.5 };
 const HOUSE = { x: 186, z: -58, turn: -1.3, size: 1.35 }; // out where the firs and the hills begin
 
-/** By the turning circle, on fast devices only: a large shed. */
+/** By the turning circle: a large shed. */
 const SHED = { x: 74, z: 11, turn: -2.0, size: 0.8 };
 
 const f = (n: number) => n.toFixed(2);

@@ -51,7 +51,8 @@ import { FlyingBits, makeBits, type Bits } from "./Bits";
 import { Quiet } from "./Quiet";
 import { sound } from "./sound";
 import { breeze } from "./strands";
-import { extras, level, strong, timeFrame } from "./strong";
+import { eased, level, startSharp, strong } from "./strong";
+import { makeSteady } from "./steady";
 import { Vapors, type Nose } from "./Vapors";
 import { look, ride } from "./ride";
 import { offRoad, upClose } from "./road";
@@ -152,8 +153,10 @@ type WorldProps = Props & {
   onShown: () => void;
 };
 
+const sharpest = () => Math.min(2, Math.max(1, window.devicePixelRatio)); // more than 2 can't be seen
+
 export default function World({ calm, made = false, still = false, explore = false, visit = false, barn = false, open, name, from, loader, onShown, onReady, onSettled, onPeeled, onFound }: WorldProps) {
-  const [sharp, setSharp] = useState(() => Math.min(2, Math.max(1, window.devicePixelRatio))); // pixels drawn for each one on the page
+  const [sharp, setSharp] = useState(() => Math.min(startSharp, sharpest())); // pixels drawn for each one on the page
   return (
     <Canvas
       shadows="percentage"
@@ -178,7 +181,7 @@ export default function World({ calm, made = false, still = false, explore = fal
       />
       <Suspense fallback={null}>
         <Depth />
-        <Ease sharp={sharp} onEase={setSharp} />
+        <Ease sharp={sharp} onEase={setSharp} still={still} scene={`${made} ${explore} ${visit} ${barn}`} />
         <Farm calm={calm} made={made} explore={explore} visit={visit} barn={barn} onReady={onReady} onSettled={onSettled} onPeeled={onPeeled} onFound={onFound} />
       </Suspense>
     </Canvas>
@@ -237,7 +240,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   const hay = useMemo(
     () =>
       makeHay(scene, strong, (at, vx, vz) => {
-        if (!extras()) return;
+        if (!strong) return;
         broke.current = [at.clone(), new Vector3(vx, 0, vz)];
         bits.burst("straw", at.x, at.y, at.z, 0.4, 0.4, 70, vx, vz);
       }, (at, vx, vz) => bits.burst("snow", at.x, at.y + 0.28, at.z, 0.42, 0.42, strong ? 34 : 16, vx * 0.7, vz * 0.7)),
@@ -270,7 +273,6 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   // One clock for everything: the camera, Naji, the doors, the pen and the snow all read show.t.
   // It keeps going past the greeting (the camera holds there) until he stands at the water trough.
   useFrame(({ gl: { domElement: canvas } }, delta) => {
-    timeFrame(delta);
     if (!calm) breeze.value += Math.min(delta, 0.05);
     if (show.state === "waiting" && unfold.u >= 1) show.state = "playing";
     // Riding keeps it going too, for the snow his hooves kick up.
@@ -381,7 +383,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   function shakeSnow() {
     const now = pop.value, before = lastPop.current;
     lastPop.current = now;
-    if (!extras() || calm || now <= before || now - before > 0.2) return;
+    if (!strong || calm || now <= before || now - before > 0.2) return;
     for (const [x, z, r] of scene.solid.trees) {
       const when = 0.12 + 0.38 * Math.min(1, Math.max(0, (x + 17) / 34)) + 0.1; // ORDER.tree in slim.mjs, and a bit
       if (before < when && now >= when) bits.burst("snow", x, 2.2, z, r * 0.7, r * 0.7, 22, 0, -1.5);
@@ -445,7 +447,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     }
     if (!stepTank(dt)) return;
     onFound("Ice bucket challenge: won!");
-    if (!extras()) return;
+    if (!strong) return;
     const x = tank.at.x + tank.side * 0.35, { z } = tank.at;
     bits.burst("water", x, 0.4, z, 0.2, 0.6, 130, tank.side * 4.5, 0);
     bits.burst("ice", x, 0.35, z, 0.2, 0.6, 60, tank.side * 3.5, 0);
@@ -627,7 +629,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       if (muck === "tipped") {
         sound.hay(0.8);
         bits.burst("snow", barrow.at.x, 1, barrow.at.z, 0.45, 0.45, strong ? 40 : 18, vx * 0.6, vz * 0.6);
-        if (extras()) onFound("Oh, poop!");
+        if (strong) onFound("Oh, poop!");
       }
       const touched = land.pushOut(probe, 0.34) || ((stack || muck === "solid") && "solid");
       if (!touched) continue;
@@ -649,7 +651,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
           me.effort *= 0.88; // it is light now
         }
         if (hit > 0 || pace > 2) leaning.current = true;
-      } else if (touched === "trough" && extras() && bumpIce(vx, vz)) {
+      } else if (touched === "trough" && strong && bumpIce(vx, vz)) {
         sound.ice(Math.min(1, 0.4 + pace * 0.15));
         const [tx, , tz] = scene.spots.trough as number[];
         bits.burst("ice", tx, 0.56, tz, 0.2, 0.4, Math.round(8 * open.broken.value), vx * 0.4, vz * 0.4); // a few chips, once there are loose bits
@@ -1208,6 +1210,7 @@ const LATE = { sun: new Color("#ffe2b5"), sky: new Color("#cfe0f0"), snow: new C
 function Light({ at, inside, bits }: { at: { current: Drive }; bits: Bits; inside: (x: number, z: number) => boolean }) {
   const sun = useRef<DirectionalLight>(null), sky = useRef<HemisphereLight>(null);
   const aim = useMemo(() => new Object3D(), []);
+  const odd = useRef(false);
   useFrame((_, delta) => {
     const light = sun.current;
     if (!light || !sky.current) return;
@@ -1234,6 +1237,10 @@ function Light({ at, inside, bits }: { at: { current: Drive }; bits: Bits; insid
     else if (out) onHim.value += (0.4 - onHim.value) * (1 - Math.exp(-Math.min(0.1, delta) / 38));
     glow.uIce.value = strong && open.broken.value < 1 && tank.spilt.value < 0.5 ? air.value * smooth((3.4 - Math.hypot(x - tank.at.x, z - tank.at.z)) / 1.4) : 0;
     glow.uTank.value.copy(tank.at).y += 0.57;
+    // Slow frames: his shadow is drawn every second one.
+    const { shadow } = light;
+    shadow.autoUpdate = eased.cut < 2;
+    if (!shadow.autoUpdate) shadow.needsUpdate = odd.current = !odd.current;
     aim.position.copy(at.current.at);
     aim.updateMatrixWorld();
     light.target = aim;
@@ -1255,22 +1262,33 @@ const lookFrom = (from: Vector3) => {
   return { far, round: Math.atan2(from.x, from.z), up: Math.asin(from.y / far) };
 };
 
-/** When a device can't keep up, it draws a little less sharp, step by step, before anything looks jerky. It never goes back up: that would flicker. */
-function Ease({ sharp, onEase }: { sharp: number; onEase: (sharp: number) => void }) {
-  const seen = useRef({ time: 0, frames: 0, wait: 2 });
-  useFrame((_, delta) => {
-    const s = seen.current;
-    if (delta > 0.4 || show.state === "closed" || show.state === "opening") return; // back from another tab, or still loading
-    if ((s.wait -= delta) > 0) return;
-    s.time += delta;
-    s.frames++;
-    if (s.time < 1.5) return;
-    if (s.time / s.frames > 1 / 38 && sharp > 1) {
-      onEase(Math.max(1, sharp - (s.time / s.frames > 1 / 22 ? 0.5 : 0.25)));
-      s.wait = 1;
-    }
-    s.time = s.frames = 0;
-  });
+/** Draws less sharp, and leaves small things out, when a device can't keep up (steady.ts). `scene`: a new one takes a moment, which doesn't count. */
+function Ease({ sharp, onEase, still, scene }: { sharp: number; onEase: (sharp: number) => void; still: boolean; scene: string }) {
+  const steady = useRef<ReturnType<typeof makeSteady>>(null);
+  const { width, height } = useThree((state) => state.size);
+  useEffect(() => {
+    steady.current ??= makeSteady({ sharp, most: sharpest(), cuts: 2 });
+    if (import.meta.env.DEV) Object.assign(window, { cardSteady: steady.current, cardEased: eased }); // for tests
+  }, [sharp]);
+  // A new scene, or the phone turned round.
+  useEffect(() => {
+    steady.current?.limit(sharpest());
+    steady.current?.pause();
+  }, [scene, width, height]);
+  useEffect(() => {
+    const back = () => steady.current?.pause();
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []);
+  useFrame((state, delta) => {
+    const s = steady.current;
+    if (!s || still || show.state === "closed" || show.state === "opening") return; // it only draws when asked, or it is still loading
+    if (!s.frame(delta)) return;
+    eased.cut = s.now.cut;
+    if (s.now.sharp === state.viewport.dpr) return;
+    state.setDpr(s.now.sharp); // at once, before this frame is drawn, so nothing flashes
+    onEase(s.now.sharp);
+  }, -1);
   return null;
 }
 
@@ -1337,12 +1355,16 @@ function Snow({ calm, count = 1800 }: { calm: boolean; count?: number }) {
       }),
     [],
   );
-  const flakes = useRef<Points>(null);
+  const flakes = useRef<Points>(null), many = useRef(1);
   useFrame((state, delta) => {
     const cam = camera as PerspectiveCamera;
     if (flakes.current) flakes.current.visible = (show.state === "playing" || show.state === "done") && peel.u < WHITE;
     material.uniforms.uScale.value = (size.height * state.viewport.dpr) / (2 * Math.tan((cam.fov * Math.PI) / 360));
     if (!calm) material.uniforms.uTime.value += Math.min(delta, 0.1);
+    // Slow frames: down to half as many flakes, a few at a time.
+    const wanted = eased.cut > 0 ? 0.5 : 1;
+    many.current += Math.max(-delta * 0.4, Math.min(delta * 0.4, wanted - many.current));
+    geometry.setDrawRange(0, Math.round(count * many.current));
   });
   return <points ref={flakes} geometry={geometry} material={material} frustumCulled={false} renderOrder={3} visible={false} />;
 }

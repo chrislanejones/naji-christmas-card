@@ -1,8 +1,9 @@
-// Bits that fly on fast devices: ice chips and drops out of the trough, straw off a broken bale, snow off a tree as it springs up.
+// Bits that fly: ice chips and drops out of the trough, straw off a broken bale, snow off a tree as it springs up.
 // One set of little boxes, reused, so it is a single draw. They land, lie there a while, and shrink.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
+import { eased } from "./strong";
 
 const POOL = 420;
 const LIES = 5; // seconds a bit stays before it has shrunk away
@@ -31,6 +32,7 @@ export function makeBits() {
     mesh,
     /** Throws `count` bits up from around a spot, mostly the way of vx, vz. */
     burst(kind: Kind, x: number, y: number, z: number, wide: number, long: number, count: number, vx: number, vz: number) {
+      if (eased.cut > 0 && (kind === "snow" || kind === "dust")) count = Math.ceil(count / 2);
       for (let k = 0; k < count; k++) {
         const i = next++ % POOL;
         const b = bits[i];
