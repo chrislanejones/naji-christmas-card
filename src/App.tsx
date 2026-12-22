@@ -57,7 +57,7 @@ export function App() {
   const [exploring, setExploring] = useState(false); // riding Naji around the farm
   const [music, setMusic] = useState(false); // on: only ever by its button
   const [sounds, setSounds] = useState(false); // the same, for hooves and hay in Explore
-  const [barn, setBarn] = useState(false); // the sign, the portrait and the TV
+  const [barn, setBarn] = useState(false); // the sign, the portrait, the TV and the ball
   const [hint, setHint] = useState(true); // how to ride, until it is closed or times out
   const [fading, setFading] = useState(false); // Replay: the farm is fading out
   const [takeover, setTakeover] = useState(false); // the 3D card has taken over from the page's closed card

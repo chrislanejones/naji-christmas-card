@@ -31,6 +31,7 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | Second round, 12-22-2026 | Replay from the closed card, hay that breaks, sloshing ice, fold-up barn and trees, better hills, the riding hint closes, and a 15-picture "How this was made". See "Fast devices get more" in NOTES.md |
 | Barn sign and sound, 12-22-2026 | The framed Naji and "Horses > Reindeer" (fast devices), Jingle Bells behind a volume button, and quiet Explore sounds |
 | Two sound buttons, 12-22-2026 | Music everywhere, and hoof and hay sounds in Explore. The music ending leaves the sounds on |
+| Naji's ball, 12-22-2026 | A red, cream and green ball by the barn that he can bump around. Fast devices only, fetched when Explore is pressed |
 | 1990s TV, 12-22-2026 | A TV in the barn stuck on Donkeys & Horses, Naji's portrait moved into his stall. Fast devices only, fetched when Explore is pressed |
 
 ## Before and after

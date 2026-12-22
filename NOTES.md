@@ -227,6 +227,9 @@ high again. Take it off before the card goes out.
   5 Mbit/s or better with data saver off, where the browser says (Chrome does, Safari and Firefox don't). The TV
   is made in code, with no picture file. It shows one title screen, Donkeys & Horses, and can't be changed or
   turned off. Its cabinet stays shut. With reduced motion the screen holds still.
+- **The ball** (`src/Ball.tsx`): waits by the barn corner that faces the water tank, for the same devices and
+  fetched the same way as the TV. He bumps it. It rolls down hills, bounces off whatever is solid, can go
+  through the barn doors, and hops the field's low rail if he hits it hard. Back to card puts it back.
 - **Sound** (`src/sound.ts`): Jingle Bells on a music box, and quiet hoof, hay, bump and ice sounds in
   Explore. All of it is made in code, so there is no sound file. Two buttons in the top right corner,
   both off to begin with: music, and in Explore a second one for the sounds. Each tune plays once, then the music

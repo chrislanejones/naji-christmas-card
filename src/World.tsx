@@ -28,6 +28,7 @@ import { Kicks } from "./Kicks";
 import { CardModel, print } from "./CardModel";
 import { INNER, madeView, PAGE, SPREAD, unfold, Y } from "./card";
 import { backUp, Naji, steer, type Drive, type Heading, type Riding } from "./Naji";
+import type { BallGame } from "./Ball";
 import { makeFarmland, type Farmland } from "./explore";
 import { makeHay } from "./hay";
 import { bumpIce, stepIce, stillIce } from "./ice";
@@ -89,7 +90,7 @@ type Props = {
   still?: boolean;
   /** Riding Naji around the farm with the keys or the thumb pad. */
   explore?: boolean;
-  /** What is in the barn for the fastest devices: only fetched once this is on. */
+  /** What is in the barn, and his ball, for the fastest devices: only fetched once this is on. */
   barn?: boolean;
   onReady: () => void;
   onSettled: () => void;
@@ -100,6 +101,7 @@ type Props = {
 // Their code is fetched along with them, after Explore is pressed.
 const BarnSign = lazy(() => import("./BarnSign"));
 const BarnTv = lazy(() => import("./BarnTv"));
+const Ball = lazy(() => import("./Ball"));
 
 type WorldProps = Props & {
   /** The card is open (or opening): shut, the 3D card stands still behind the page's own. */
@@ -173,6 +175,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   );
   const lastT = useRef(0);
   const lastPop = useRef(0);
+  const ball = useRef<BallGame | null>(null);
   const leaning = useRef(false); // touching something solid
   const seated = useRef({ x: 1e9, z: 0, base: 0, slope: 0, side: 0, air: 0, tip: 0 });
   const dragging = useRef(false);
@@ -216,6 +219,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     }
     if (rodeLast.current) {
       hay.reset(); // back to the card: the hay is stacked again
+      ball.current?.reset();
       stillIce();
     }
     hayInShow(t, Math.min(delta, 0.05));
@@ -310,6 +314,8 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     [world, scene],
   );
 
+  const getBall = useCallback((game: BallGame | null) => void (ball.current = game), []);
+
   /** Explore: the sound of a hoof, duller in the snow than on the barn's floor. */
   function stepSound(hard: number) {
     const { x, z } = drive.current.at;
@@ -356,6 +362,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
       }
       probe.x = x + wayX * along;
       probe.z = z + wayZ * along;
+      ball.current?.bump(x + wayX * along, y, z + wayZ * along, vx, vz, land, hay);
       const stack = level === 0 && hay.block(probe, y, 0.34);
       const touched = land.pushOut(probe, 0.34) || (stack && "solid");
       if (!touched) continue;
@@ -373,6 +380,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
     if (solid && !leaning.current && pace > 0.8) sound.thud(Math.min(1, pace * 0.22));
     leaning.current = solid;
     hay.step(dt, land);
+    ball.current?.step(dt, land, hay);
     stepIce(dt);
     // Slide along the barn or the farm's edge; head-on, he pulls up.
     const fromX = d.at.x, fromZ = d.at.z;
@@ -499,7 +507,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
   useEffect(() => {
     gl.compile(world, camera);
     farmland.current ??= makeFarmland(findGround(world), scene); // now, so it never stalls the show
-    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current }); // for tests
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current }); // for tests
     onReady();
   }, [gl, world, camera, onReady, director, road, run, scene, hay, bits, passesHay]);
 
@@ -536,6 +544,7 @@ function Farm({ calm, made = false, explore = false, barn = false, onReady, onSe
         [
           <BarnSign key="sign" scene={scene} />,
           <BarnTv key="tv" scene={scene} calm={calm} onPlaced={standsIn} />,
+          <Ball key="ball" scene={scene} onGame={getBall} />,
         ].map((thing) => (
           <Quiet key={thing.key}>
             <Suspense fallback={null}>{thing}</Suspense>

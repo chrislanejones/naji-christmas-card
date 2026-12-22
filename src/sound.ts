@@ -200,6 +200,12 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       tone(effects, at, 150, 0.32 * hard, 0.13, "sine", 70);
       puff(effects, at, "bandpass", 520, 2.5, 0.16 * hard, 0.05);
     },
+    /** His ball: a hollow rubber bonk. */
+    ball(at: number, hard: number) {
+      tone(effects, at, 210, 0.3 * hard, 0.2, "sine", 118);
+      tone(effects, at, 470, 0.07 * hard, 0.08, "triangle", 300);
+      puff(effects, at, "bandpass", 800, 1.2, 0.08 * hard, 0.03);
+    },
     /** The water tank: ice pieces knocking, and the water after them. */
     ice(at: number, hard: number) {
       for (let i = 0; i < 9; i++) {
@@ -299,6 +305,7 @@ export const sound = {
   step: (hard: number, indoors: boolean) => play("step", (b, t) => b.step(t, hard, indoors), 0.05),
   hay: (hard: number) => play("hay", (b, t) => b.hay(t, hard), 0.12),
   thud: (hard: number) => play("thud", (b, t) => b.thud(t, hard), 0.3),
+  ball: (hard: number) => play("ball", (b, t) => b.ball(t, hard), 0.12),
   ice: (hard: number) => play("ice", (b, t) => b.ice(t, hard), 0.3),
 };
 
