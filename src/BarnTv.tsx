@@ -124,7 +124,7 @@ function furniture() {
     block(wide / 2 - 0.05, tall - 0.2, 0.025, x, tall / 2 - 0.005, front - 0.03, dark);
     block(wide / 2 - 0.07, tall - 0.22, 0.03, x, tall / 2 - 0.005, front - 0.025, wood);
     block(wide / 2 - 0.2, tall - 0.35, 0.03, x, tall / 2 - 0.005, front - 0.012, [0.36, 0.165, 0.06]);
-    parts.push(paint(new CylinderGeometry(0.022, 0.016, 0.04, 12).rotateX(Math.PI / 2), brass[0], brass[1], brass[2]).translate(side * 0.065, tall / 2, front + 0.02));
+    parts.push(paint(new CylinderGeometry(0.022, 0.016, 0.04, 6).rotateX(Math.PI / 2), brass[0], brass[1], brass[2]).translate(side * 0.065, tall / 2, front + 0.02));
   }
   // The TV: a frame round the glass, a deep back that narrows, a chin with a grille and buttons.
   const middle = tall + 0.03 + TV.tall / 2;
@@ -206,7 +206,7 @@ export default function BarnTv({ scene, calm, onPlaced }: { scene: SceneData; ca
     // farm's folding (pop.ts) only knows parts that are moved.
     const stand = (shape: BufferGeometry) => shape.rotateY(SPOT.turn).translate(SPOT.u, 0, -SPOT.v).rotateY(angle).translate(bx, 0, bz);
     const { set, glass, face } = furniture();
-    const bulge = new PlaneGeometry(SCREEN.wide - 0.02, SCREEN.tall - 0.02, 20, 15);
+    const bulge = new PlaneGeometry(SCREEN.wide - 0.02, SCREEN.tall - 0.02, 8, 6);
     const p = bulge.getAttribute("position");
     for (let i = 0; i < p.count; i++) p.setZ(i, 0.05 * (1 - (p.getX(i) / SCREEN.wide) ** 2 * 2 - (p.getY(i) / SCREEN.tall) ** 2 * 2));
     bulge.translate(0, glass, face - 0.065);

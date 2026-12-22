@@ -39,12 +39,17 @@ export function bumpIce(vx: number, vz: number) {
   speed.z += vz * 0.42;
   slosh.y = Math.min(1, slosh.y + 0.35 + hard * 0.2);
   open.bumps++;
+  // The whole tank rocks up on its far edge and claps back down. Full of water, it doesn't go far.
+  const most = Math.min(0.1, 0.018 + hard * 0.014);
+  tilt.x = (vx / hard) * Math.sqrt(14 * most);
+  tilt.z = (vz / hard) * Math.sqrt(14 * most);
   open.goal = Math.min(1, open.goal + 0.09 + hard * 0.05);
   return true;
 }
 
 /** The water swings back and forth like a weight on a spring, and settles in a few seconds. */
 export function stepIce(dt: number) {
+  rockTank(dt);
   rest = Math.max(0, rest - dt);
   // The cracks shoot out first, and the pieces come loose behind them.
   const ahead = open.goal >= 1 ? 1.3 : open.goal + 0.3 * Math.min(1, 0.5 + open.bumps * 0.25);
@@ -59,6 +64,31 @@ export function stepIce(dt: number) {
   slosh.z = Math.min(0.2, Math.max(-0.2, slosh.z + speed.z * dt));
 }
 
+/** How far the standing tank leans, across it and along it (radians), and how fast that changes. */
+const tilt = { across: 0, along: 0, x: 0, z: 0 };
+const FOOT = { across: 0.325, along: 0.59 }; // from its middle to the edges it stands on
+const EAST = new Vector3(1, 0, 0);
+
+/** The standing tank, stiff as a board: it only ever turns on the edge it is up on. */
+function rockTank(dt: number) {
+  if (tank.over || !(tilt.x || tilt.z || tilt.across || tilt.along)) return;
+  const swing = (at: number, speed: number) => {
+    // Its weight pulls it flat. Each time it lands it loses most of the swing.
+    const next = speed - Math.sign(at || speed) * 7 * dt, there = at + next * dt;
+    return at !== 0 && Math.sign(there) !== Math.sign(at) ? [0.0001 * Math.sign(there), Math.abs(next) < 0.12 ? 0 : next * 0.5] : [there, next];
+  };
+  [tilt.across, tilt.x] = swing(tilt.across, tilt.x);
+  [tilt.along, tilt.z] = swing(tilt.along, tilt.z);
+  if (!tilt.x) tilt.across = 0;
+  if (!tilt.z) tilt.along = 0;
+  const about = (axis: Vector3, lean: number, x: number, z: number) =>
+    step.makeRotationFromQuaternion(turn.setFromAxisAngle(axis, lean)).setPosition(x, 0.01, z).multiply(back.makeTranslation(-x, -0.01, -z));
+  tank.tank
+    .copy(about(ALONG, -tilt.across, STANDS.x + Math.sign(tilt.across) * FOOT.across, STANDS.z))
+    .multiply(about(EAST, tilt.along, STANDS.x, STANDS.z + Math.sign(tilt.along) * FOOT.along));
+  tank.jug.copy(tank.tank); // it floats in it
+}
+
 // ---------------------------------------------------------------- knocked right over
 
 /** Knocking it over takes a good gallop (meters a second) once the ice has cracked this far, or a lot of bumps. */
@@ -70,11 +100,13 @@ let angle = 0, fall = 0, time = 0;
 const slide = { x: 0, z: 0 };
 const turn = new Quaternion();
 const back = new Matrix4();
+const step = new Matrix4();
 const pivot = new Vector3();
 const ALONG = new Vector3(0, 0, 1);
 
 export function standTank() {
   Object.assign(tank, { over: false, puddle: 0, steams: 0, yaw: 0 });
+  Object.assign(tilt, { across: 0, along: 0, x: 0, z: 0 });
   loose.on = false;
   tank.at.copy(STANDS);
   tank.tank.identity();

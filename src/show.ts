@@ -15,8 +15,6 @@ export const TIME = {
   grow: 2.0, // the farm grows up out of the card
   run: 3.0, // he sets off from the barn aisle
   ramp: 1.0, // and is at a full gallop a second later
-  doors: 2.4, // the barn doors start to slide open
-  doorsOpen: 3.4, // and are fully open
   rise: 16.6, // as he hops the field fence the camera starts its slow hover over the words
   over: 21.6, // straight above them
   write: 12.5, // the pen starts on "Merry Christmas" a second or so after the whole hill comes into view

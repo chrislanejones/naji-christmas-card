@@ -3,7 +3,8 @@
 // else downloads the picture. public/barn-sign.webp holds both, side by side.
 import { useLoader } from "@react-three/fiber";
 import { useMemo } from "react";
-import { BoxGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from "three";
+import { BoxGeometry, type BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { popUp } from "./pop";
 import type { SceneData } from "./scene";
 
@@ -23,19 +24,15 @@ export default function BarnSign({ scene }: { scene: SceneData }) {
     const map = picture.clone();
     map.colorSpace = SRGBColorSpace;
     map.anisotropy = 8;
-    const paint = popUp(new MeshBasicMaterial({ map, toneMapped: false }), "barn");
+    const paint = popUp(new MeshBasicMaterial({ map, color: "#ffdcae", toneMapped: false }), "barn");
     const wood = popUp(new MeshBasicMaterial({ vertexColors: true, toneMapped: false }), "barn");
-    const group = new Group();
     const [x, , z] = scene.spots.barn as number[];
     const angle = scene.spots.barnAisle as number;
     // Parts are only moved in the file's way of folding (pop.ts), so the turn goes into the points.
     type Spot = (typeof HUNG)[number];
-    const add = (shape: BoxGeometry | PlaneGeometry, material: MeshBasicMaterial, at: Spot, right: number, up: number, out: number) => {
-      shape.translate(right, at.up + up, out).rotateY(at.turn).translate(at.u, 0, -at.v).rotateY(angle).translate(x, 0, z);
-      const mesh = new Mesh(shape, material);
-      mesh.frustumCulled = false; // the shader moves the points
-      group.add(mesh);
-    };
+    const faces: BufferGeometry[] = [], frames: BufferGeometry[] = [];
+    const add = (shape: BufferGeometry, to: BufferGeometry[], at: Spot, right: number, up: number, out: number) =>
+      to.push(shape.translate(right, at.up + up, out).rotateY(at.turn).translate(at.u, 0, -at.v).rotateY(angle).translate(x, 0, z));
     // Lit from the front and above, like the painted barn.
     const board = (wide: number, tall: number, deep: number) => {
       const box = new BoxGeometry(wide, tall, deep);
@@ -46,6 +43,7 @@ export default function BarnSign({ scene }: { scene: SceneData }) {
         color.push(0.36 * light, 0.17 * light, 0.055 * light);
       }
       box.setAttribute("color", new Float32BufferAttribute(color, 3));
+      box.setIndex([...box.index!.array].slice(0, 30)); // the last side is its back, against the wall
       return box;
     };
     for (const at of HUNG) {
@@ -53,11 +51,17 @@ export default function BarnSign({ scene }: { scene: SceneData }) {
       const face = new PlaneGeometry(wide, tall);
       const uv = face.getAttribute("uv");
       for (let i = 0; i < uv.count; i++) uv.setX(i, from + (to - from) * uv.getX(i));
-      add(face, paint, at, 0, 0, 0.035);
+      add(face, faces, at, 0, 0, 0.035);
       for (const side of [-1, 1]) {
-        add(board(wide + rim * 2, rim, 0.09), wood, at, 0, side * (tall / 2 + rim / 2), 0.045);
-        add(board(rim, tall, 0.09), wood, at, side * (wide / 2 + rim / 2), 0, 0.045);
+        add(board(wide + rim * 2, rim, 0.09), frames, at, 0, side * (tall / 2 + rim / 2), 0.045);
+        add(board(rim, tall, 0.09), frames, at, side * (wide / 2 + rim / 2), 0, 0.045);
       }
+    }
+    const group = new Group();
+    for (const [shapes, look] of [[faces, paint], [frames, wood]] as const) {
+      const mesh = new Mesh(mergeGeometries(shapes), look);
+      mesh.frustumCulled = false; // the shader moves the points
+      group.add(mesh);
     }
     return group;
   }, [picture, scene]);

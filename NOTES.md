@@ -39,7 +39,7 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 |---|---|
 | Before 0 | The cover swings open (1.8 s), the camera backs off to the back camera, the wreath loads on the board |
 | 0 to 2 | Back camera: the ground rises, then the trees in a wave, the barn, the bushes, the fences and the hay. On upright phones the camera moves in on the barn meanwhile |
-| 2.4 to 4 | The camera pans and tilts in close to the barn as the doors slide apart (2.4 to 3.4) |
+| 2.4 to 4 | The camera pans and tilts in close to the barn, lit up inside |
 | 3 to 6.2 | Close: Naji comes out of the barn and through the gate |
 | 6.2 | Cut to the back camera: the whole farm with him running |
 | About 9 to 11.7 | Cut to the hay camera: he goes away round the hay bales and comes back past them. At about 10.4 he brushes the near stack and three bales tip over behind him |
@@ -107,7 +107,12 @@ bale by having over 300 triangles, and the new ones have about 170.
 `tools/tail.mjs` runs on `naji.glb` after naji-blender's make_web.sh: it swaps his tail for one made from photos of the real one
 (3,672 triangles, was 6,146).
 
-`tools/doors.mjs` runs last of all and makes the barn doors plain boxes: 96 triangles each, was 768.
+`tools/lamps.mjs` runs last of all, once, after `barn.mjs`, `stalls.mjs` and `trailer.mjs`. It lights the barn in paint: rays from its
+39 bulbs onto the boards and the floor, with shadows and the light off the walls. No live light, so it costs nothing to draw. It also takes
+out the bulbs (one dot each now, `src/Bulbs.tsx`), both sliding doors, and board faces nobody can see: about 2,500 triangles.
+To change the look, set `AMBER`, `POWER` and `DIM` at its top and run it on the `farm.glb` and `scene.json` from before it (commit 8fb2e00).
+
+`tools/doors.mjs` runs before those and makes the barn doors plain boxes: 96 triangles each, was 768.
 
 `tools/icicles.mjs` (after yard.mjs) finds where icicles can hang and writes the list to `scene.json`.
 `tools/snow.mjs` (last of all) slims the snow on the trees and the barn, and the plain field round the farm.
@@ -246,8 +251,8 @@ keep up with. It uses nothing from this card or three.js, so it can go into othe
 | 55 and up | After 12 smooth seconds one step comes back: snow and shadow first, then sharpness. If that was too much, it waits twice as long next time, up to 4 minutes |
 | 40 to 54 | Stays as it is |
 | 30 to 39 | A little less sharp: 2, 1.75, 1.5, 1.25, 1 pixels for each one on the page |
-| 20 to 29 | Less sharp, and half the falling snow and snow bits |
-| Under 20 | Also his shadow every second frame, and no lens flare or hoof shades |
+| 20 to 29 | Less sharp, half the falling snow and snow bits, and no neighbors: the mountains and the trees stay |
+| Under 20 | Also nothing in the background, only sky and snow, his shadow every second frame, and no lens flare or hoof shades |
 
 - The hens, his breath, the ice, the hay and the trees always stay.
 - A new scene, loading, another tab and turning the phone don't count. Nor does the odd slow frame.
@@ -275,7 +280,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
 | Vapor | His breath, and off the open water (`src/Vapors.tsx`) | Medium: his breath. Slow: none |
 | Speed | After about a second and a half of straight galloping he goes up to 40% faster | One gallop |
 | The field's low rail | He takes the hop by himself when he is near it and heading for it, lined up between the posts | He goes over it only if he lines himself up |
-| Riding into the barn | Yes | Medium: yes. Slow: no, the doors slide shut for Explore |
+| Riding into the barn | Yes | Yes |
 | Hills while riding | Feet on the ground front and back | Medium: the same. Slow: he tips in one piece, the old way |
 
 - **In the barn** (`src/BarnSign.tsx`, `src/BarnTv.tsx`): the code and the 45 KB picture are fetched the first
@@ -347,11 +352,20 @@ Not checked yet:
 - **In the barn**: hens, birds and the other horse come through the wall at less than half as loud and dull (`yard` and `wall`
   in `sound.ts`), as the wind already did. The lamps make his breath golden, fading out within 2 meters of the walls.
 - **The nativity** (`src/Nativity.tsx`, `public/nativity.glb`): the lit plastic one from Grandma's yard, in the stall without
-  Naji's portrait. `tools/nativity.mjs` took it from 9,800 triangles to 3,466 and from four draws to one. It is fetched (135 KB)
-  only once Explore is pressed. Naji can put his head in over the manger, but not walk through it.
+  Naji's portrait. `tools/nativity.mjs` took it from 9,800 triangles to 2,464 and from four draws to one. It is fetched (127 KB)
+  only once Explore is pressed. A red rope hangs across the
+  opening and Naji stays out of that stall (`STALLS` in `src/explore.ts`). He can look in over the rope.
 - **The outhouse** (`src/Outhouse.tsx`): when he bumps into it, or goes by close in front (the fence keeps him off it there), it rocks, the door creaks open a little and claps shut. From the
-  hens' side you can see the toilet in there. It is drawn only while the door is open. The house itself has about 430
-  triangles, was about 630.
+  hens' side you can see the toilet in there. The third time he runs into it the door stays open, and there is a framed sign
+  over the toilet: "Please flush twice. It's a long way to Washington." The boards have gaps, and a crescent moon is sawn through the door, so you
+  can look in. The lantern's light is only colors. The inside is drawn from within 15 meters, or while the door is open.
+- **The Blue Ridge** (`public/blue-ridge.webp`, 101 KB): the real mountains by Afton and Crozet, Virginia, all the way round, drawn by
+  `tools/ridge.py` from the measured height of the land (open Terrain Tiles on AWS; for Virginia the data comes from the US
+  Geological Survey). They are twice as steep as they really are, with winter woods, snow and blue air. The sky's shader looks each
+  spot up once, so they cost no triangles. Until the picture is there, and with `?extras=slow`, there are plain hills.
+- **The water tank**: bumped, it rocks on its edge in one piece, ice and jug with it (`rockTank` in `src/ice.ts`). Tipped over it
+  is empty: the water's face goes, and `makeLining` in `src/Spill.tsx` shows its inside, with the line where the water stood.
+- **The firs far off** are one surface for each tier now (`fir` in `src/house.ts`). Two cones nearly in the same place flickered.
 - **The hay bales** (`src/bale.ts`): straw drawn as the page loads (no download), slices, two strings of twine, loose straws and
   a soft pillow of snow. The farm's bales, the two on the trailer and the slices of a broken bale all use it. The plain boxes
   in `farm.glb` are swapped out when it loads; only their tags (`_POP`, `_CAP`) are still used.
@@ -374,7 +388,7 @@ Not checked yet:
 - **The other horse** calls three times, and Naji whinnies back in between (`src/Friend.tsx`, `sound.answer`).
 - **The trailer** (`src/sag.ts`): the back of the bed and the top of the ramp sink on their springs under him, most by the tailgate.
   The hitch, the front, the wheels and the ramp's foot stay. Hooves on it ring hollow (`sound.step(…, "metal")`).
-- **No stall doors** (`tools/stalls.mjs`, after `barn.mjs`, once): both are cut out of `farm.glb`, and he can walk into either stall.
+- **No stall doors** (`tools/stalls.mjs`, after `barn.mjs`, once): both are cut out of `farm.glb`, and he can walk into the one with his portrait.
 - **Hints** go 20 seconds after they first show, also if you left and came back meanwhile.
 - Reduced motion: he only blinks.
 
@@ -385,7 +399,7 @@ Not checked yet:
   icicles and the two fences that end at it went along. `barnSize` in `scene.json` has the new sizes.
 - **No more spinning in there**: when the walls keep the view from swinging round behind him, he turns to where you point and
   goes (`beside` in `src/World.tsx`).
-- **The doors** open as he comes and shut when he has gone. On Low they stay shut.
+- **No doors**: the barn stands open, on every device (`tools/lamps.mjs` takes them out).
 - **The card stays in view** under the winter sky: its cream face and green edge lie in the snow (`makeMeadow` in `src/Sky.tsx`).
 - **The neighbors** (`src/house.ts`): a gravel turning circle 20 feet off the card by the trailer, its road to a white house with
   a silo, and far behind them a yellow house, a water tower and, to the north, a red barn. On High there is a large shed by the turning circle too. One draw; the road is painted by the
@@ -405,7 +419,7 @@ All of it is drawn by code as the farm loads. No new picture or model is downloa
 - **The hens** (`src/Hens.tsx`): fuller shapes, fan tails, pointed combs, and feathers drawn by their shader. One is barred.
 - **Buckles** (`src/buckles.ts`), High only: they take the place of the plain ones in his file, and show the sky like brass.
 - **The milk jug** (`src/jug.ts`) replaces the one in `farm.glb`.
-- **The other horse** (`src/Friend.tsx`), High only: after six minutes of riding, a dark shape of 96 triangles slides out in the
+- **The other horse** (`src/Friend.tsx`), High only: after six minutes of riding, a bay horse in the mist, about 770 triangles, slides out in the
   yard of the far red barn, calls for about ten seconds and then stands there. It never leaves its fence.
 - **Neighbors**: a square fence round the far barn, the water tower further off, and a smaller shed, further off, with no windows.
 - **One place in every scene** (`src/Sky.tsx`): once the farm has popped up, the snow and the neighbors stay for every view after

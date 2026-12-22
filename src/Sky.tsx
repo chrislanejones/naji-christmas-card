@@ -5,8 +5,8 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, Matrix4, Mesh, ShaderMaterial, Vector2, Vector3,
-  type PerspectiveCamera,
+  AdditiveBlending, BufferAttribute, BufferGeometry, Color, DoubleSide, LinearMipmapLinearFilter, Matrix4, Mesh, RepeatWrapping, ShaderMaterial,
+  TextureLoader, Vector2, Vector3, type PerspectiveCamera, type Texture,
 } from "three";
 import { AIR, SEEN, air } from "./air";
 import { SPREAD, Y } from "./card";
@@ -28,10 +28,12 @@ const NOISE = /* glsl */ `
     return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
   }`;
 
+const TALL = 0.1994; // how high the picture of the mountains reaches: up for each step out, as tools/ridge.py made it
+
 function makeDome(table: string) {
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-  const uniforms = { uAir: air, uTime: { value: 0 }, uBack: { value: new Matrix4() }, uTable: { value: new Color(table).convertLinearToSRGB() } };
+  const uniforms = { uAir: air, uTime: { value: 0 }, uFar: { value: 1 }, uReal: { value: 0 }, uRidges: { value: null as Texture | null }, uWide: { value: 1 }, uBack: { value: new Matrix4() }, uTable: { value: new Color(table).convertLinearToSRGB() } };
   const material = new ShaderMaterial({
     uniforms,
     depthWrite: false,
@@ -46,9 +48,11 @@ function makeDome(table: string) {
     fragmentShader: /* glsl */ `
       ${AIR}
       ${NOISE}
-      uniform float uAir, uTime;
+      uniform float uAir, uTime, uFar, uReal, uWide;
+      uniform sampler2D uRidges;
       uniform vec3 uTable;
       varying vec3 vWay;
+      const float TALL = ${TALL.toFixed(4)};
       /** A row of firs along the horizon, n of them all the way round: how much of this spot they cover. */
       float firs(float round, float up, float n, float foot, float tall, float px) {
         float x = round * n, i = floor(x), own = hash(vec2(mod(i, n), n));
@@ -78,15 +82,29 @@ function makeDome(table: string) {
           // The sun: small, soft, and only a little glow round it.
           float near = max(0.0, dot(way, SEEN));
           c += (1.0 - c) * (0.95 * smoothstep(0.99978, 0.99990, near) + 0.5 * pow(near, 900.0) + 0.22 * pow(near, 60.0)) * vec3(1.0, 0.96, 0.86);
-          // Hills, and two rows of firs, each paler the further off it is.
+          if (uFar > 0.0) {
+          // The Blue Ridge (tools/ridge.py), and two rows of firs, each paler the further off it is.
+          vec3 open = c;
           float a = atan(way.x, way.z), round = a / 6.2832 + 0.5;
           vec3 haze = mix(c, HORIZON, 0.35 * warm);
+          if (uReal > 0.0 && up < TALL) {
+            // How big a spot is on the picture is worked out here, as the usual way leaves a seam where it meets itself.
+            vec4 ridge = textureLod(uRidges, vec2(1.0 - round, max(up, 0.0) / TALL), max(0.0, log2(px * uWide / 6.2832)));
+            vec3 land = mix(ridge.rgb, haze, 0.10 + 0.22 * warm + 0.35 * (1.0 - smoothstep(0.0, 0.035, up)));
+            c = mix(c, land, ridge.a * uReal);
+          }
+          if (uReal < 1.0) {
+          // Until the picture is there: plain hills.
+          float plain = 1.0 - uReal;
           float far = 0.062 + 0.020 * sin(a * 3.0 + 1.0) + 0.012 * sin(a * 7.0 + 2.0) + 0.004 * sin(a * 17.0);
           float close = 0.036 + 0.014 * sin(a * 4.0 + 4.0) + 0.007 * sin(a * 9.0) + 0.002 * sin(a * 31.0);
-          c = mix(c, mix(SHADED, haze, 0.45), smoothstep(-px, px, far - up));
-          c = mix(c, mix(mix(SHADED, TREES, 0.45), haze, 0.38), smoothstep(-px, px, close - up));
+          c = mix(c, mix(SHADED, haze, 0.45), plain * smoothstep(-px, px, far - up));
+          c = mix(c, mix(mix(SHADED, TREES, 0.45), haze, 0.38), plain * smoothstep(-px, px, close - up));
+          }
           c = mix(c, mix(TREES, haze, 0.42), firs(round, up, 420.0, 0.006, 0.034, px));
           c = mix(c, mix(TREES * 0.86, haze, 0.14), firs(round, up, 230.0, -0.004, 0.056, px));
+          c = mix(open, c, uFar);
+          }
           c = mix(c, mix(SNOWS, HORIZON, 0.45 * warm), 0.6 * (1.0 - smoothstep(-0.004, 0.022, up))); // mist along the ground
         }
         if (up < 0.0005) {
@@ -103,11 +121,20 @@ function makeDome(table: string) {
   const mesh = new Mesh(g, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 50; // after the farm
-  return { mesh, uniforms };
+  if (level > 0) new TextureLoader().load(`${import.meta.env.BASE_URL}blue-ridge.webp`, (picture) => {
+    picture.wrapS = RepeatWrapping;
+    picture.minFilter = LinearMipmapLinearFilter;
+    uniforms.uRidges.value = picture;
+    uniforms.uWide.value = picture.image.width;
+  }, undefined, () => undefined); // without it the plain hills stay
+  const drop = () => uniforms.uRidges.value?.dispose();
+  return { mesh, uniforms, drop };
 }
 
 /** How much of the snow round the card there is: all of it down beside him, none from up high, where the sky paints it. */
 const near = { value: 0 };
+/** And how much of the neighbors: none on a device that drops frames. */
+const homes = { value: 0 };
 
 const SIDE = 14; // points along each side of the card
 const RINGS = [-0.12, 2, 5, 10, 18, 45, 380]; // meters out from its edge
@@ -248,9 +275,10 @@ type Props = Look & { table: string };
 
 function makeSky(table: string) {
   const dome = makeDome(table), meadow = makeMeadow(), flare = strong ? makeFlare() : null;
-  const house = makeHouse(near, LIES);
+  const house = makeHouse(homes, LIES);
   const all = flare ? [dome.mesh, meadow, house, flare.mesh] : [dome.mesh, meadow, house];
   const way = new Vector3();
+  let here = 1;
   return {
     all,
     /** Returns true while it is still changing. */
@@ -263,10 +291,19 @@ function makeSky(table: string) {
       air.value += Math.max(-most, Math.min(most, want - air.value));
       near.value = air.value;
       dome.mesh.visible = air.value > 0.002;
-      meadow.visible = house.visible = near.value > 0.002;
+      // What is far off goes when frames get slow, and comes back when they don't: first the neighbors, then all of it (strong.ts).
+      const ease = show.manual ? 1 : Math.min(0.05, delta) * 1.2;
+      const toward = (now: number, to: number) => now + Math.max(-ease, Math.min(ease, to - now));
+      const u = dome.uniforms;
+      u.uFar.value = toward(u.uFar.value, eased.cut < 2 ? 1 : 0);
+      if (u.uRidges.value) u.uReal.value = toward(u.uReal.value, 1);
+      here = toward(here, eased.cut < 1 ? 1 : 0);
+      homes.value = near.value * here;
+      meadow.visible = near.value > 0.002;
+      house.visible = homes.value > 0.002;
       // Once it is all there it is drawn like any ground.
       meadow.material.depthWrite = near.value > 0.5;
-      house.material.depthWrite = near.value > 0.02;
+      house.material.depthWrite = homes.value > 0.02;
       dome.uniforms.uTime.value += Math.min(0.1, delta);
       dome.uniforms.uBack.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
       if (flare) {
@@ -281,16 +318,17 @@ function makeSky(table: string) {
           if (py < ground.height(px, pz)) clear = false;
           if (Math.hypot(px - him.current.at.x, pz - him.current.at.z) < 0.9 && py < him.current.at.y + 2.1) clear = false;
         }
-        const u = flare.uniforms;
+        const f = flare.uniforms;
         const much = clear ? air.value * (1 - smooth(0.85, 1.2, Math.max(Math.abs(way.x), Math.abs(way.y)))) : 0;
-        u.uMuch.value += (much - u.uMuch.value) * Math.min(1, delta * 7);
-        if (clear) u.uSun.value.set(way.x, way.y);
-        u.uAspect.value = aspect;
-        flare.mesh.visible = u.uMuch.value > 0.01 && eased.cut < 2;
+        f.uMuch.value += (much - f.uMuch.value) * Math.min(1, delta * 7);
+        if (clear) f.uSun.value.set(way.x, way.y);
+        f.uAspect.value = aspect;
+        flare.mesh.visible = f.uMuch.value > 0.01 && eased.cut < 2;
       }
       return air.value !== want;
     },
     drop() {
+      dome.drop();
       for (const mesh of all) {
         mesh.geometry.dispose();
         mesh.material.dispose();

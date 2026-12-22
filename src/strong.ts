@@ -12,7 +12,10 @@ const asked = new URLSearchParams(window.location.search).get("extras");
 export const level = { "0": 0, slow: 0, medium: 1 }[asked ?? ""] ?? 2;
 export const strong = level === 2;
 
-/** What is left out just now because frames got slow: 1 half the snow, 2 also half his shadow's work, the lens flare and small touches. */
+/**
+ * What is left out just now because frames got slow: 1 half the snow, and the neighbors (house, silo, barns, water tower), so what
+ * is left out there is the mountains and the trees. 2 also those, and half his shadow's work, the lens flare and small touches.
+ */
 export const eased = { cut: 0 };
 
 /** The barn's sign, portrait and TV, and the ball. Asked when Explore is pressed, and not fetched for anyone saving data. */

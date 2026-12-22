@@ -96,8 +96,11 @@ export function popUp<M extends Material>(material: M, part: Part) {
 
 /** The tank's own points: the ones by where it stands that come up with it (ORDER.trough in slim.mjs). */
 const TANK = /* glsl */ `
-          if (abs(_pop.y - 0.698) < 0.003 && abs(spot.x - ${TX}) < 0.5 && abs(spot.z - ${TZ}) < 0.75 && spot.y < 0.8)
-            spot = (uTank * vec4(spot, 1.0)).xyz;`;
+          if (abs(_pop.y - 0.698) < 0.003 && abs(spot.x - ${TX}) < 0.5 && abs(spot.z - ${TZ}) < 0.75 && spot.y < 0.8) {
+            // Spilt, the face of the water is gone, and the tank is hollow (Spill.tsx lines it).
+            if (uSpilt > 0.5 && abs(spot.y - 0.534) < 0.012 && abs(spot.x - ${TX}) < 0.37) spot = vec3(${TX}, 0.03, ${TZ});
+            spot = (uTank * vec4(spot, 1.0)).xyz;
+          }`;
 
 /** A bush he steps on: it goes flat, and its twigs out to the sides (bushes.ts). */
 const BENT = BUSH_ORDER.map((order, i) => /* glsl */ `
@@ -169,8 +172,11 @@ const SHAPE: Record<Part, string> = {
     vec2 room = jug > 0.5 ? vec2(0.24, 0.50) : vec2(0.29, 0.55);
     moved = clamp(moved, -max(room, abs(mid - vec2(${TX}, ${TZ}))), max(room, abs(mid - vec2(${TX}, ${TZ}))));
     vec2 lean = rock * vec2(sin(beat), cos(beat * 1.1)) * (jug > 0.5 ? 0.35 : 0.55);
-    spot.xz = vec2(${TX}, ${TZ}) + moved + turned + (jug > 0.5 ? lean * (spot.y - 0.53) : vec2(0.0));
-    spot.y += dot(turned, lean) + rock * 0.035 * (0.5 + 0.5 * sin(beat * 1.3));
+    // It leans as one stiff thing, turned about a level line. Sliding its points along instead would squash it.
+    float tilt = atan(length(lean));
+    vec3 line = vec3(-lean.y, 0.0, lean.x) / max(length(lean), 1e-5), arm = vec3(turned.x, spot.y - 0.534, turned.y);
+    arm = arm * cos(tilt) + cross(line, arm) * sin(tilt) + line * dot(line, arm) * (1.0 - cos(tilt));
+    spot = vec3(${TX} + moved.x, 0.534 + rock * 0.035 * (0.5 + 0.5 * sin(beat * 1.3)), ${TZ} + moved.y) + arm;
     ${strong ? `
     // Knocked over: the jug rolls away, and the water and the ice go with the tank until they are out.
     if (jug > 0.5) spot = (uJug * vec4(spot, 1.0)).xyz;

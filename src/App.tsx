@@ -459,7 +459,7 @@ function Hint({ name, icon, children, onGone }: { name: string; icon: ReactNode;
 
 const sceneWords =
   "The card lies open on a green table and a snowy farm grows up out of it like a pop-up card. " +
-  "The barn doors slide open and Naji, a chestnut horse in a Santa hat and red blanket, gallops out. " +
+  "Naji, a chestnut horse in a Santa hat and red blanket, gallops out of a barn hung with warm lights. " +
   "He gallops round the hay and down the hill, and as he hops the low rail of the field fence the view hovers up over the card " +
   "until it looks straight down on “Merry Christmas from Chris, Becky, Naji and the cats”, writing itself in red felt on the snow, " +
   "while he finishes his laps and stops to look at an iced-over water trough with an old milk jug floating in it.";

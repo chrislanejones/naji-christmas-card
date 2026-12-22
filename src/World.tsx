@@ -41,7 +41,7 @@ import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
 import { Barrow } from "./Barrow";
 import { restack, strawPicture } from "./bale";
-import { knockOuthouse, Outhouse, passOuthouse } from "./Outhouse";
+import { knockOuthouse, Outhouse, passOuthouse, shutOuthouse } from "./Outhouse";
 import { Trailer } from "./Trailer";
 import { makeBarrow } from "./muck";
 import { makeBushes } from "./bushes";
@@ -68,6 +68,7 @@ import { hear, mood } from "./mood";
 import { onHim } from "./settle";
 import { makeJug } from "./jug";
 import { barnUp, pop, popUp } from "./pop";
+import { Bulbs } from "./Bulbs";
 import { download, type Urls } from "./downloads";
 import { makeRoad, makeRun, smooth, smoother, type Bale, type SceneData } from "./scene";
 import { clear, PEEL, peel, show, TIME, WHITE, written } from "./show";
@@ -433,6 +434,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     [world, scene],
   );
 
+  const barnSpot = useMemo(() => [...(scene.spots.barn as number[]), scene.spots.barnAisle as number], [scene]);
   const getLand = useCallback(() => farmland.current, []);
   const onBoards = useCallback((x: number, z: number) => (farmland.current?.inBarn(x, z) || farmland.current?.onTrailer(x, z)) ?? false, []); // the barn's floor, or the trailer
   const underRoof = useCallback((x: number, z: number) => farmland.current?.inBarn(x, z) ?? false, []);
@@ -451,6 +453,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   function setTankUp() {
     stillIce();
     standTank();
+    shutOuthouse();
     farmland.current?.moveTrough();
   }
 
@@ -651,7 +654,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       const touched = land.pushOut(probe, 0.34) || ((stack || muck === "solid") && "solid");
       if (!touched) continue;
       solid = true;
-      if (!calm && Math.hypot(probe.x - OUTHOUSE.x, probe.z - OUTHOUSE.z) < OUTHOUSE.r + 0.36) knockOuthouse(probe.x, probe.z, vx, vz);
+      if (!calm && Math.hypot(probe.x - OUTHOUSE.x, probe.z - OUTHOUSE.z) < OUTHOUSE.r + 0.36 && knockOuthouse(probe.x, probe.z, vx, vz)) onFound("“Please flush twice. It’s a long way to Washington.”");
       const tree = calm ? null : knockTree(scene.solid.trees, probe.x, probe.z, vx, vz);
       if (tree) treeSnow(tree, vx, vz);
       if (Math.hypot(probe.x - MARTINS.x, probe.z - MARTINS.z) < MARTINS.r + 0.36) {
@@ -952,7 +955,8 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   return (
     <>
       <group ref={land} visible={false}>
-        <Land file={urls.farm} doors={scene.doors} trees={scene.solid.trees} bales={scene.solid.bales} road={scene.road.points} explore={explore} near={explore || visit} at={drive} />
+        <Land file={urls.farm} trees={scene.solid.trees} bales={scene.solid.bales} road={scene.road.points} barn={barnSpot} near={explore || visit} at={drive} />
+        <Bulbs at={scene.bulbs} />
       </group>
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>
@@ -990,7 +994,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
         <FlyingBits bits={bits} height={() => farmland.current?.height} />
       </group>
       <Sky table={TABLE} out={explore || visit} land={getLand} him={drive} />
-      <Light at={drive} inside={underRoof} bits={bits} />
+      <Light at={drive} inside={underRoof} lamplight={lamplight} bits={bits} />
       <Snow calm={calm} />
       <OrbitControls
         ref={orbit}
@@ -1063,33 +1067,14 @@ function nearGround(ground: Mesh) {
   };
 }
 
-function Land({ file, doors, trees, bales, road, explore, near, at }: { file: string; doors: SceneData["doors"]; trees: number[][]; bales: Bale[]; road: number[][]; explore: boolean; near: boolean; at: { current: Drive } }) {
+function Land({ file, trees, bales, road, barn, near, at }: { file: string; trees: number[][]; bales: Bale[]; road: number[][]; barn: number[]; near: boolean; at: { current: Drive } }) {
   const shade = useRef<ReturnType<typeof nearGround> | null>(null);
   const { scene } = useGLTF(file);
   const catcher = useMemo(() => popUp(new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -16, clippingPlanes: EDGES }), "ground"), []);
-  // The barn doors slide along the front wall like automatic doors: nearly shut at first, open
-  // before he reaches the doorway, from the clock (so Replay shuts them and Skip opens them).
-  const sliding = useMemo(() => {
-    const found: { node: Object3D; open: Vector3; shut: Vector3 }[] = [];
-    for (const [name, door] of Object.entries(doors ?? {})) {
-      const node = scene.getObjectByName(name.replace(/ /g, "_")) ?? scene.getObjectByName(name);
-      if (node) found.push({ node, open: new Vector3(...door.at), shut: new Vector3(...door.shut) });
-    }
-    return found;
-  }, [scene, doors]);
-  const shut = useRef(0);
-  const door = useMemo(() => sliding.reduce((mid, d) => mid.addScaledVector(d.open, 0.5), new Vector3()), [sliding]);
-  useFrame(({ camera }, delta) => {
+  useFrame(() => {
     shade.current?.follow(at.current.at);
     // Up high his long shadow would run across the words as he passes: keep only a trace of it.
     catcher.opacity = near ? 0.3 : 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.over - TIME.rise));
-    // Riding, they are a supermarket's: open as he comes up to them, shut again when he has gone (never on the camera).
-    // Slow devices can't go in, so there they stay shut.
-    const reach = shut.current < 0.5 ? 5.6 : 4.8, eye = camera.position;
-    const comes = level > 0 && (Math.hypot(at.current.at.x - door.x, at.current.at.z - door.z) < reach || Math.hypot(eye.x - door.x, eye.z - door.z) < 2.5);
-    shut.current = Math.min(1, Math.max(0, shut.current + (explore && !comes ? Math.min(delta, 0.05) : -Math.min(delta, 0.05)) / 0.7));
-    const open = smooth((show.t - TIME.doors) / (TIME.doorsOpen - TIME.doors)) * (1 - smooth(shut.current));
-    for (const door of sliding) door.node.position.copy(door.open).addScaledVector(door.shut, 1 - open);
   });
   useLayoutEffect(() => {
     let ground: Mesh | undefined;
@@ -1099,7 +1084,7 @@ function Land({ file, doors, trees, bales, road, explore, near, at }: { file: st
       if (mesh.userData.near) shade.current = mesh.userData.near as ReturnType<typeof nearGround>;
       if (!mesh.isMesh || mesh.userData.painted) return;
       const old = mesh.material as MeshBasicMaterial;
-      const kind = /ground/i.test(mesh.name) ? "ground" : /snow_?field/i.test(mesh.name) ? "field" : /hay/i.test(mesh.name) ? "hay" : /\bice\b|_ice/i.test(mesh.name) ? "ice" : /door/i.test(mesh.name) ? "barn" : "tagged";
+      const kind = /ground/i.test(mesh.name) ? "ground" : /snow_?field/i.test(mesh.name) ? "field" : /hay/i.test(mesh.name) ? "hay" : /\bice\b|_ice/i.test(mesh.name) ? "ice" : "tagged";
       if (kind === "hay") restack(mesh, bales);
       mesh.material = popUp(new MeshBasicMaterial({
         map: kind === "hay" ? strawPicture() : (old.map ?? null),
@@ -1111,7 +1096,7 @@ function Land({ file, doors, trees, bales, road, explore, near, at }: { file: st
       }), kind);
       if (kind === "tagged") farm.push(mesh);
       if (kind === "ice") added.push(makeJug(mesh));
-      if (kind === "ground" || kind === "field") upClose(mesh.material, kind, road);
+      if (kind === "ground" || kind === "field") upClose(mesh.material, kind, road, barn);
       // The card lies on a table: the snow stops at the board's edge.
       if (kind === "field") evenOut(mesh);
       // The shader moves the points, so the box three.js worked out from the file is no use.
@@ -1134,7 +1119,7 @@ function Land({ file, doors, trees, bales, road, explore, near, at }: { file: st
       ground.userData.near = shade.current;
       ground.parent?.add(copy);
     }
-  }, [scene, catcher, road, trees, bales]);
+  }, [scene, catcher, road, trees, bales, barn]);
   return <primitive object={scene} />;
 }
 
@@ -1247,22 +1232,25 @@ function shadeMaterial(map: Texture, write: { value: number }) {
 /** The light on Naji: with the card on its table, and out on the farm in the afternoon. */
 const NOON = { sun: new Color("#fff3e2"), sky: new Color("#e4eefa"), snow: new Color("#b9b2a6") };
 const LATE = { sun: new Color("#ffe2b5"), sky: new Color("#cfe0f0"), snow: new Color("#c6ccd6") };
+/** And in the barn, by its bulbs (Bulbs.tsx). */
+const LAMPS = { sun: new Color("#ffb468"), sky: new Color("#ffc78a"), snow: new Color("#a4683c") };
 
 /** Sunlight for Naji alone, from where Blender's sun is, with a tight shadow that follows him. */
-function Light({ at, inside, bits }: { at: { current: Drive }; bits: Bits; inside: (x: number, z: number) => boolean }) {
+function Light({ at, inside, lamplight, bits }: { at: { current: Drive }; bits: Bits; inside: (x: number, z: number) => boolean; lamplight: (x: number, z: number) => number }) {
   const sun = useRef<DirectionalLight>(null), sky = useRef<HemisphereLight>(null);
   const aim = useMemo(() => new Object3D(), []);
-  const odd = useRef(false);
+  const odd = useRef(false), warm = useRef(0);
   useFrame((_, delta) => {
     const light = sun.current;
     if (!light || !sky.current) return;
     // Out on the farm it is late afternoon: warmer sun, bluer sky, and more light back up off the snow.
-    light.color.copy(NOON.sun).lerp(LATE.sun, air.value);
-    light.intensity = 2.6 + 0.3 * air.value;
-    sky.current.intensity = 1.5 + 0.35 * air.value;
-    sky.current.color.copy(NOON.sky).lerp(LATE.sky, air.value);
-    sky.current.groundColor.copy(NOON.snow).lerp(LATE.snow, air.value);
     const { x, z } = at.current.at;
+    const lamps = (warm.current += (lamplight(x, z) - warm.current) * Math.min(1, delta * 4));
+    light.color.copy(NOON.sun).lerp(LATE.sun, air.value).lerp(LAMPS.sun, lamps);
+    light.intensity = 2.6 + 0.3 * air.value - 0.9 * lamps;
+    sky.current.intensity = 1.5 + 0.35 * air.value - 0.25 * lamps;
+    sky.current.color.copy(NOON.sky).lerp(LATE.sky, air.value).lerp(LAMPS.sky, lamps);
+    sky.current.groundColor.copy(NOON.snow).lerp(LATE.snow, air.value).lerp(LAMPS.snow, lamps);
     glow.uOut.value += ((inside(x, z) ? 0 : 1) - glow.uOut.value) * Math.min(1, delta * 5);
     glow.uTime.value += Math.min(0.1, delta);
     // Snow gathers on his back in a minute or so, and is gone a few strides into a gallop.

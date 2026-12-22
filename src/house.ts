@@ -101,8 +101,10 @@ function shape(floor: number) {
     parts.push(rod(V(x, 0, z), V(x, tall * 0.2, z), tall * 0.035, "#5b4636", 5));
     [0.15, 0.4, 0.63].forEach((y, i) => {
       const wide = tall * (0.27 - i * 0.065), high = tall * (0.42 - i * 0.02);
-      parts.push(painted(new ConeGeometry(wide, high, 9, 1, true).translate(x, tall * y + high / 2, z), "#41695a"));
-      parts.push(painted(new ConeGeometry(wide * 0.62, high * 0.64, 9, 1, true).translate(x, tall * y + high * 0.7, z), SNOW));
+      // One surface, green up to the snow line and white above it: two cones, one just inside the other, flickered from far off.
+      const line = 0.42, at = tall * y;
+      parts.push(painted(new CylinderGeometry(wide * (1 - line), wide, high * line, 9, 1, true).translate(x, at + (high * line) / 2, z), "#41695a"));
+      parts.push(painted(new ConeGeometry(wide * (1 - line), high * (1 - line), 9, 1, true).translate(x, at + high * (line + (1 - line) / 2), z), SNOW));
     });
   };
   for (const [x, z, tall] of [[-21, -3, 9], [-23.5, -8, 11], [20, -5, 10], [23.5, -1, 7.5], [2, -12, 12], [12, -11, 10]]) fir(x, z, tall);

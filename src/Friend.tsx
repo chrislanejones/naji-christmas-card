@@ -1,15 +1,16 @@
 // For whoever rides on and on: after six minutes of Explore another horse turns up, at the red barn far off to the north.
-// It is only a dark shape of a few blocks, and it slides out from beside the barn like a chess piece, never moving a leg, and stops
+// It stands in the mist, a bay with black legs, and it slides out from beside the barn like a chess piece, never moving a leg, and stops
 // at the fence, which it never leaves. It has seen Naji, and calls to him three times. He calls back. Then it puts its head
 // down to look for grass, and lifts it again whenever he comes over to its side of the farm. Fast devices only.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial } from "three";
+import { BufferAttribute, BufferGeometry, Color, Mesh, MeshBasicMaterial } from "three";
 import { Y } from "./card";
 import { barnyard } from "./house";
 import type { Drive } from "./Naji";
 import { hear, mood } from "./mood";
 import { sound } from "./sound";
+import { eased } from "./strong";
 
 const AFTER = 360; // seconds of riding
 const FROM = barnyard(-16, -9), TO = barnyard(-9.5, 16.5); // both inside the fence
@@ -19,47 +20,60 @@ const MOVES = 5, MOVE = 0.9, REST = 0.55; // slides, the seconds each takes, and
 const CALLS = [0.2, 5.2, 10.2]; // seconds after it has stopped
 const ANSWERS = [2.7, 7.7]; // when Naji calls back
 
-/** Blocks, each from one box end to the other: middle (y, z), half-width, half-height. Facing +z, feet at 0. */
-const BLOCKS: [number[], number[]][] = [
-  [[1.12, -0.72, 0.25, 0.27], [1.1, 0.55, 0.23, 0.27]],
-  [[1.22, 0.4, 0.13, 0.25], [1.78, 0.95, 0.08, 0.13]],
-  [[1.86, 0.86, 0.09, 0.13], [1.6, 1.36, 0.055, 0.075]],
-  [[1.28, -0.7, 0.05, 0.06], [0.55, -0.98, 0.07, 0.09]],
-];
+/** Its parts, each a round shape along a line: height, forward, half as wide, half as deep. Facing +z, feet at 0. */
+type Line = number[][];
+const BODY: Line = [[1.2, -0.9, 0.03, 0.05], [1.19, -0.84, 0.15, 0.19], [1.19, -0.64, 0.235, 0.275], [1.16, -0.32, 0.25, 0.27], [1.11, 0, 0.265, 0.275], [1.14, 0.3, 0.235, 0.31], [1.17, 0.52, 0.18, 0.27], [1.15, 0.66, 0.09, 0.14]];
+const TAIL: Line = [[1.35, -0.82, 0.035, 0.035], [1.27, -0.96, 0.05, 0.05], [0.95, -1.03, 0.07, 0.075], [0.62, -1.01, 0.06, 0.07], [0.42, -0.98, 0.015, 0.02]];
+const FORE: Line = [[1.05, 0.42, 0.08, 0.12], [0.76, 0.42, 0.055, 0.07], [0.52, 0.44, 0.048, 0.052], [0.24, 0.42, 0.033, 0.038], [0.12, 0.44, 0.042, 0.045], [0, 0.48, 0.056, 0.066]];
+const HIND: Line = [[1.12, -0.62, 0.1, 0.2], [0.8, -0.58, 0.075, 0.115], [0.56, -0.74, 0.045, 0.062], [0.24, -0.7, 0.035, 0.04], [0.12, -0.67, 0.042, 0.045], [0, -0.63, 0.056, 0.066]];
+const THROAT: Line = [[1.13, 0.36, 0.14, 0.3], [1.36, 0.56, 0.1, 0.225], [1.6, 0.75, 0.075, 0.155], [1.79, 0.88, 0.068, 0.115], [1.86, 0.93, 0.03, 0.05]];
+const MANE: Line = [[1.44, 0.3, 0.012, 0.02], [1.6, 0.48, 0.03, 0.055], [1.8, 0.68, 0.032, 0.06], [1.93, 0.85, 0.032, 0.05], [1.93, 0.98, 0.012, 0.02]];
+const FACE: Line = [[1.88, 0.86, 0.04, 0.05], [1.82, 0.94, 0.078, 0.108], [1.7, 1.06, 0.072, 0.112], [1.55, 1.19, 0.05, 0.075], [1.42, 1.3, 0.048, 0.06], [1.36, 1.35, 0.022, 0.03]];
+const EARS: Line = [[1.88, 0.88, 0.024, 0.03], [1.97, 0.89, 0.02, 0.022], [2.05, 0.91, 0.002, 0.002]];
 
 const NECK = { y: 1.2, z: 0.42 }; // where its neck turns
-const DOWN = 2.0; // how far, to the snow
+const DOWN = 1.75; // how far, to the snow
 
-/** The blocks from here to there, and whether its legs go with them. */
-function shape(from: number, to: number, legs: boolean) {
-  const at: number[] = [], index: number[] = [];
-  const block = (ends: number[][], x = 0) => {
+const COAT = new Color("#5a3c2a"), DARK = new Color("#2e2522"), FOG = new Color("#dfe0e0");
+
+/** Puts these parts in one shape. The light and the winter mist between here and there are in its colors: thickest along the ground. */
+function shape(parts: { line: Line; paint: Color; x?: number }[]) {
+  const at: number[] = [], color: number[] = [], index: number[] = [], AROUND = 8, c = new Color();
+  for (const { line, paint, x = 0 } of parts) {
     const first = at.length / 3;
-    for (const [y, z, w, h] of ends) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) at.push(x + a * w, y + b * h, z);
-    for (let k = 0; k < 4; k++) {
-      const n = (k + 1) % 4;
-      index.push(first + k, first + n, first + 4 + k, first + n, first + 4 + n, first + 4 + k);
-    }
-    for (const o of [first, first + 4]) index.push(o, o + 1, o + 2, o, o + 2, o + 3);
-  };
-  for (const ends of BLOCKS.slice(from, to)) block(ends);
-  // Four posts for legs.
-  if (legs) for (const z of [-0.62, 0.42]) for (const x of [-0.14, 0.14]) block([[0.48, z - 0.07, 0.055, 0.5], [0.48, z + 0.07, 0.055, 0.5]], x);
+    line.forEach(([y, z, w, h], i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const uy = (b[1] - a[1]) / long, uz = -(b[0] - a[0]) / long; // across the line, in the side view
+      for (let k = 0; k < AROUND; k++) {
+        const turn = (k / AROUND) * Math.PI * 2, side = Math.sin(turn), over = Math.cos(turn), py = y + uy * over * h;
+        at.push(x + side * w, py, z + uz * over * h);
+        const light = 0.72 + 0.4 * (uy * over) + 0.08 * Math.abs(side);
+        // Black legs, as a bay has.
+        c.copy(paint).lerp(DARK, paint === COAT ? Math.max(0, Math.min(1, (0.72 - py) * 3.5)) : 0).multiplyScalar(light);
+        c.lerp(FOG, 0.1 + 0.24 * Math.max(0, 1 - py / 1.1) ** 1.5).toArray(color, color.length);
+        if (!i) continue;
+        const n = (k + 1) % AROUND, p = first + i * AROUND;
+        index.push(p - AROUND + k, p - AROUND + n, p + n, p - AROUND + k, p + n, p + k);
+      }
+    });
+  }
   const g = new BufferGeometry();
   g.setAttribute("position", new BufferAttribute(new Float32Array(at), 3));
+  g.setAttribute("color", new BufferAttribute(new Float32Array(color), 3));
   g.setIndex(index);
   return g;
 }
 
-/** All but its neck and head, or only those. */
+/** All but its neck and head. One hind foot rests, as they do. */
 const body = () => {
-  const g = shape(0, 1, true), t = shape(3, 4, false), n = g.getAttribute("position").count;
-  const at = new Float32Array([...g.getAttribute("position").array, ...t.getAttribute("position").array]);
-  g.setIndex([...g.index!.array, ...Array.from(t.index!.array, (i) => i + n)]);
-  g.setAttribute("position", new BufferAttribute(at, 3));
-  t.dispose();
-  return g;
+  const rest = HIND.map(([y, z, w, h], i) => [y + (i > 2 ? 0.02 : 0), z + [0, 0.02, 0.03, 0.08, 0.1, 0.12][i], w, h]);
+  return shape([
+    { line: BODY, paint: COAT }, { line: TAIL, paint: DARK },
+    ...[-0.13, 0.13].map((x, i) => ({ line: FORE.map(([y, z, w, h]) => [y, z + (i ? 0.05 : -0.05), w, h]), paint: COAT, x })),
+    { line: HIND, paint: COAT, x: -0.13 }, { line: rest, paint: COAT, x: 0.13 },
+  ]);
 };
+const front = () => shape([{ line: THROAT, paint: COAT }, { line: MANE, paint: DARK }, { line: FACE, paint: COAT }, { line: EARS, paint: COAT, x: -0.045 }, { line: EARS, paint: COAT, x: 0.045 }]);
 
 /** Head up toward it, he whinnies, with a cloud of breath. */
 function cry(x: number, z: number) {
@@ -72,8 +86,8 @@ type Props = { drive: { current: Drive }; riding: boolean; calm: boolean; onFoun
 
 export function Friend({ drive, riding, calm, onFound }: Props) {
   const horse = useMemo(() => {
-    const mesh = new Mesh(body(), new MeshBasicMaterial({ color: "#2b3036", side: 2, toneMapped: false }));
-    const head = new Mesh(shape(1, 3, false).translate(0, -NECK.y, -NECK.z), mesh.material);
+    const mesh = new Mesh(body(), new MeshBasicMaterial({ vertexColors: true, side: 2, toneMapped: false }));
+    const head = new Mesh(front().translate(0, -NECK.y, -NECK.z), mesh.material);
     head.position.set(0, NECK.y, NECK.z);
     mesh.add(head);
     mesh.scale.setScalar(SIZE);
@@ -90,7 +104,7 @@ export function Friend({ drive, riding, calm, onFound }: Props) {
   }, [horse]);
   useFrame((_, delta) => {
     const f = it.current, d = drive.current, dt = Math.min(delta, 0.05);
-    f.horse.visible = riding && f.since >= 0;
+    f.horse.visible = riding && f.since >= 0 && eased.cut < 1; // it goes with its barn (Sky.tsx)
     if (!riding) return;
     f.rode += dt;
     if (f.since < 0) {

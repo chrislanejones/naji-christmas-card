@@ -9,7 +9,7 @@ import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer
 import { join } from "node:path";
 
 /** How many of each one's triangles stay. The faces are what you look at. */
-const KEEP = { Joseph: 0.32, Mary: 0.32, Baby: 0.42, Manger: 0.4 };
+const KEEP = { Joseph: 0.2, Mary: 0.2, Baby: 0.26, Manger: 0.22 };
 
 const [from, to = "../public"] = process.argv.slice(2);
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);

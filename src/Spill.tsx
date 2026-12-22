@@ -1,10 +1,10 @@
-// The puddle, once he has knocked the water tank over (ice.ts). It spreads over the snow, lying on the
+// The puddle, and the hollow inside of the tank, once he has knocked the water tank over (ice.ts). It spreads over the snow, lying on the
 // ground's own bumps. Fetched with the TV and the ball (treats() in strong.ts).
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
-import { BufferAttribute, CircleGeometry, Mesh, MeshBasicMaterial } from "three";
+import { BufferAttribute, BufferGeometry, CircleGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
 import type { Farmland } from "./explore";
-import { tank } from "./ice";
+import { STANDS, tank } from "./ice";
 
 const RINGS = 40, WIDE = 1.35;
 
@@ -58,9 +58,59 @@ function makePuddle(land: () => Farmland | null) {
   return { puddle, lay, drop };
 }
 
+/** It goes wherever the tank goes, once the water is out. */
+function follow(lining: Mesh) {
+  lining.visible = tank.spilt.value > 0.5;
+  lining.matrix.copy(tank.tank);
+}
+
+/** The empty tank's inside: black plastic with some daylight in it, wet below, and the pale line the water left. */
+function makeLining() {
+  // Rows going down: how high, how far out across and along, and its color.
+  const wall = (y: number) => [0.286 + 0.126 * (y - 0.052), 0.552 + 0.122 * (y - 0.052)];
+  const rows: [number, number[]][] = [
+    [0.6, [0.05, 0.052, 0.054]], [0.546, [0.034, 0.036, 0.038]], [0.541, [0.27, 0.3, 0.31]], [0.522, [0.2, 0.23, 0.24]], [0.512, [0.026, 0.034, 0.04]], [0.06, [0.05, 0.07, 0.082]],
+  ];
+  const at: number[] = [], color: number[] = [], index: number[] = [], CORNER = 4, round = CORNER * 4;
+  for (const [y, paint] of rows) {
+    const [w, l] = wall(y), r = 0.14;
+    for (let q = 0; q < 4; q++) for (let k = 0; k < CORNER; k++) {
+      const a = ((q + k / (CORNER - 1)) * Math.PI) / 2, sx = q === 0 || q === 3 ? 1 : -1, sz = q < 2 ? 1 : -1;
+      at.push(STANDS.x + sx * (w - r) + Math.cos(a) * r, y, STANDS.z + sz * (l - r) + Math.sin(a) * r);
+      const day = 0.75 + 0.5 * Math.max(0, Math.cos(a - 0.7)); // one side has more of the sky
+      color.push(...paint.map((c) => c * day));
+    }
+  }
+  for (let row = 1; row < rows.length; row++) for (let i = 0; i < round; i++) {
+    const a = (row - 1) * round + i, b = (row - 1) * round + ((i + 1) % round);
+    index.push(a, b, a + round, b, b + round, a + round);
+  }
+  const floor = (rows.length - 1) * round;
+  for (let i = 1; i < round - 1; i++) index.push(floor, floor + i + 1, floor + i);
+  const shape = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(at, 3)).setAttribute("color", new Float32BufferAttribute(color, 3)).setIndex(index);
+  const paint = new MeshBasicMaterial({ vertexColors: true, toneMapped: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
+  const lining = new Mesh(shape, paint);
+  lining.name = "tank lining";
+  lining.frustumCulled = lining.matrixAutoUpdate = lining.visible = false;
+  return lining;
+}
+
 export default function Spill({ land }: { land: () => Farmland | null }) {
   const { puddle, lay, drop } = useMemo(() => makePuddle(land), [land]);
   useEffect(() => drop, [drop]);
-  useFrame(lay);
-  return <primitive object={puddle} />;
+  const lining = useMemo(() => makeLining(), []);
+  useEffect(() => () => {
+    lining.geometry.dispose();
+    lining.material.dispose();
+  }, [lining]);
+  useFrame(() => {
+    lay();
+    follow(lining);
+  });
+  return (
+    <>
+      <primitive object={puddle} />
+      <primitive object={lining} />
+    </>
+  );
 }

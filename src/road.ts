@@ -1,7 +1,7 @@
 // The road and the snow up close. The farm's ground is one small picture (3 cm a dot), soft when you ride over it.
 // The shader finds the dirt in it by its color, makes its edges crisp, and lays grit, small stones and two worn
 // tracks over it, and a fine grain and a few glints over the snow. No triangles and nothing to download. Not on slow devices.
-import { DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, type Material } from "three";
+import { DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, Vector4, type Material } from "three";
 import { level } from "./strong";
 
 const SIZE = 512; // dots across the grain, which repeats every TILE meters
@@ -105,19 +105,19 @@ function middle(points: number[][]) {
 let made: { uGrain: { value: DataTexture }; uMiddle: { value: DataTexture } } | null = null;
 
 /** Adds it to a popUp material (pop.ts): the farm's ground, or the plain snow round it. */
-export function upClose<M extends Material>(material: M, part: "ground" | "field", road: number[][]) {
+export function upClose<M extends Material>(material: M, part: "ground" | "field", road: number[][], [bx, , bz, turn]: number[]) {
   if (level === 0) return material;
   made ??= { uGrain: { value: grain() }, uMiddle: { value: middle(road) } };
   const uniforms = made;
   const popped = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     popped.call(material, shader, renderer);
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, { uBarn: { value: new Vector4(bx, bz, Math.cos(turn), Math.sin(turn)) } });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;")
       .replace("transformed = (spot -", "vSpot = spot;\n          transformed = (spot -");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform sampler2D uGrain;\nuniform sampler2D uMiddle;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform sampler2D uGrain;\nuniform sampler2D uMiddle;\nuniform vec4 uBarn;")
       .replace(part === "ground" ? "#include <map_fragment>" : "#include <color_fragment>", part === "ground" ? GROUND : `#include <color_fragment>\n{ ${SNOW} }`);
   };
   const key = material.customProgramCacheKey();
@@ -170,4 +170,11 @@ const GROUND = /* glsl */ `
     c *= 1.0 - edge * 0.07 * smoothstep(0.45, 0.62, ragged) * (1.0 - smoothstep(0.62, 0.95, ragged));
     diffuseColor.rgb *= c * c;
   }
-  { ${SNOW} }`;
+  { ${SNOW} }
+  {
+    // The barn's amber spills out through its doorway, wider and fainter as it goes.
+    vec2 at = vSpot.xz - uBarn.xy;
+    float out_ = at.x * uBarn.z - at.y * uBarn.w - 2.8, side = abs(at.x * uBarn.w + at.y * uBarn.z);
+    float spill = smoothstep(-0.5, 0.15, out_) * exp(-max(out_, 0.0) * 0.42) * (1.0 - smoothstep(0.75 + 0.35 * out_, 1.35 + 0.75 * out_, side));
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 0.74, 0.36) + vec3(0.06, 0.022, 0.0), 0.95 * spill);
+  }`;
