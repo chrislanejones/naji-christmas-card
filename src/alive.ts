@@ -19,7 +19,8 @@ export function makeAlive() {
   const now: Look = { yaw: 0, nose: 0, up: 0 }, speed: Look = { yaw: 0, nose: 0, up: 0 };
   const ears = [0, 1].map(() => ({ turn: 0, back: 0, goal: 0, flick: 0, wait: some(1, 5) })); // turn: 0 forward, 1 out to the side, 2 behind him
   let on = 0; // how much of all this shows
-  let met = -1; // seconds since you came to see him
+  let met = -1; // seconds since you came to see him, from when he stands
+  let tapped = -1; // and from your tap: one ear is on you at once, even at a gallop
   let eyes = false, eyesFor = 0; // whether he is looking at you, and for how much longer
   let blink = some(2, 5), shut = -1, twice = false;
   let shake = -1, shakeIn = some(9, 16);
@@ -63,6 +64,7 @@ export function makeAlive() {
       if (calm) return;
 
       // You come to see him: he turns to you, blinks, and says hello with a cloud of breath.
+      tapped = mood.visit ? Math.max(0, tapped) + dt : -1;
       if (!mood.visit) met = -1;
       else if (standing || met < 0) {
         const was = met;
@@ -70,11 +72,11 @@ export function makeAlive() {
         const passes = (t: number) => was < t && met >= t;
         if (was < 0) {
           eyes = true;
-          eyesFor = 9;
         }
-        if (passes(1.35)) blink = 0;
-        if (passes(1.75)) blink = 0;
-        if (passes(2.1)) mood.blow = 0.75;
+        eyesFor = Math.max(eyesFor, 9 - met);
+        if (passes(0.8)) blink = 0;
+        if (passes(1.2)) blink = 0;
+        if (passes(1.5)) mood.blow = 0.75;
         if (met < 3) nose = -1;
       }
       eyesFor -= dt;
@@ -106,6 +108,9 @@ export function makeAlive() {
         goal = toward(heard.at, 0.9);
         quick = 26;
         alert = 0.8;
+      } else if (mood.gaze) {
+        goal = toward(mood.gaze, 0.6);
+        alert = 0.8;
       } else if (mood.visit && eyes) {
         goal = toward(eye, met < 9 ? FAR : 1.05);
         if (met < 3) quick = 20;
@@ -130,15 +135,15 @@ export function makeAlive() {
       if (down) goal = 0.12 * Math.sin(nose * 1.3);
 
       // On the move he looks where he goes, and only glances.
-      const glance = 1 - 0.65 * Math.min(1, going * 2.5);
+      const glance = 1 - 0.65 * Math.min(1, going * (mood.visit ? 1.3 : 2.5)); // pulling up for you, he turns to you sooner
       const fade = busy ? 0 : 1;
       on += (fade - on) * (1 - Math.exp(-dt * 6));
       spring("yaw", goal * glance, quick, dt);
-      spring("nose", down, down ? 5 : 9, dt);
+      spring("nose", down || (mood.gaze ? 0.5 : 0), down ? 5 : 9, dt);
       spring("up", (down ? 0 : tilt * glance) - 0.22 * crying, 12, dt);
 
       // The snow on his head bothers him: he shakes it off.
-      if (standing && onHim.value > 0.12 && nose < 0 && !busy && (met < 0 || met > 6)) shakeIn -= dt;
+      if (standing && onHim.value > 0.12 && nose < 0 && !busy && (met < 0 || met > 6) && !mood.gaze) shakeIn -= dt;
       if (shakeIn < 0) {
         shakeIn = some(22, 45);
         start.shake();
@@ -172,6 +177,9 @@ export function makeAlive() {
       // Each ear by itself: toward what he hears, now and then a flick, and flat back at a gallop or while his head shakes.
       const from = Math.atan2(heard.at.x - at.x, heard.at.z - at.z) - yaw - now.yaw * on, off = Math.atan2(Math.sin(from), Math.cos(from));
       const listens = heard.ago < 3.5 ? 1 : 0;
+      // Until he has said hello, the ear on your side is on you.
+      const you = Math.atan2(eye.x - at.x, eye.z - at.z) - yaw - now.yaw * on, round = Math.atan2(Math.sin(you), Math.cos(you));
+      const yours = tapped >= 0 && met < 3 ? (round < 0 ? 1 : 0) : -1;
       ears.forEach((ear, i) => {
         const own = i ? -1 : 1; // his left is at +x
         ear.wait -= dt;
@@ -186,8 +194,9 @@ export function makeAlive() {
         // Only the ear on that side turns back for something behind him; the other stays on you.
         if (listens && !alert) to = Math.max(0, Math.min(2, own * off * 0.9));
         else if (listens && own * off > 0.5) to = Math.min(2, own * off * 0.8);
-        const back = Math.max(ease((going - 0.55) * 3), shake >= 0 ? 0.6 : 0, 0.35 * crying);
-        ear.turn += (to - ear.turn) * (1 - Math.exp(-dt * 9));
+        if (i === yours) to = Math.min(2, Math.max(0.5, own * round));
+        const back = Math.max(i === yours ? 0 : ease((going - 0.55) * 3), shake >= 0 ? 0.6 : 0, 0.35 * crying);
+        ear.turn += (to - ear.turn) * (1 - Math.exp(-dt * (i === yours ? 16 : 9)));
         ear.back += (back - ear.back) * (1 - Math.exp(-dt * 7));
         const flick = Math.sin(ear.flick * Math.PI * 2) * ear.flick * 0.55;
         earParts[i]?.rotation.set(1.05 * ear.back + 0.12 * ear.turn, own * (0.8 * ear.turn + 0.9 * ear.back + flick), own * (0.35 * wag), "ZXY");

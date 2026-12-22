@@ -121,6 +121,8 @@ export type Run = {
   at: (t: number) => { meters: number; strides: number; full: number };
   /** When he is standing still by his hay. */
   stops: number;
+  /** Meters along the road where he starts to pull up for good. */
+  brakes: number;
   /** The time he reaches these course meters. */
   when: (meters: number) => number;
   /** Meters a second at a full gallop. */
@@ -166,6 +168,7 @@ export function makeRun(data: SceneData, road: Road): Run {
   const stops = TIME.run + (s.length - 1) * dt;
   return {
     stops,
+    brakes: brakeAt,
     speed: v,
     at(t) {
       if (t <= TIME.run) return { meters: 0, strides: 0, full: 0 };

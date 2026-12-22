@@ -24,10 +24,11 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 | Naji | The real one, with his Santa hat and red blanket, lit live |
 | Farm | Baked in Blender, the U road, snow falling over the board (none over the table), cut off at the board's edges |
 | Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky, Naji and the cats" |
-| Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, View horse, About. All squares, icon over word, in one row at the top right with the sound buttons last. On upright phones Replay, Explore and View horse run along the bottom |
-| Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Phones have a second pad to look around, and Reset view between the two. Riding on, the view also rights itself. Down backs him up slowly. He bumps into trees, fences, the trough and the barn, hops the low rail, and knocks the hay over. Back to card or Escape |
-| View horse | The camera comes down close to Naji and turns round him: a thumb, a mouse, two fingers sideways on a trackpad, the red stick on a ThinkPad (with its middle button) or the arrow keys. Pinch or scroll to come closer. It turns slowly by itself until touched (not with reduced motion). Back to card or Escape |
-| About | Thirteen short pages that never scroll, from Chris and Becky and how it was made to About Naji, turned with square Back, Previous and Next buttons or the arrow keys. It is on the card itself: the view goes white, the farm goes, and the board's right half turns over onto the left with the battery and the chip on its underside (only for looks). The camera pans, tilts and zooms in on the right page it uncovers, where About is, so phones can read it |
+| Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, Meet Naji, About, Save card. All squares, icon over word, in one row at the top right with the sound buttons last. On upright phones Replay, Explore and Meet Naji run along the bottom, and on any phone Save card is in About only (its first page) |
+| Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Phones have a second pad to look around, and Reset view between the two. Riding on, the view also rights itself. Down backs him up slowly. He bumps into trees, fences, the trough and the barn, hops the low rail, and knocks the hay over. Visit the barn, in the hint, stands him at the red rope in front of Grandma's nativity, seen from just behind his ears, with one line under it; riding, looking or dragging goes on from there. Back to card or Escape |
+| Save card | The greeting as a clean JPG, upright or wide like the screen (`src/Save.tsx`; `public/card-tall.jpg` and `card-wide.jpg`, fetched only when pressed). Phones get their share sheet, where Save Image puts it in Photos; everything else downloads it |
+| Meet Naji | The camera comes down close to Naji and turns round him: a thumb, a mouse, two fingers sideways on a trackpad, the red stick on a ThinkPad (with its middle button) or the arrow keys. Pinch or scroll to come closer. If he is still running he turns an ear to you at once, pulls up, turns his head and breathes out at you; Back to card and he gallops on. The view turns slowly by itself, once he has said hello, until touched (not with reduced motion). Back to card or Escape |
+| About | Fourteen short pages that never scroll, from Chris and Becky and how it was made to About Naji, turned with square Back, Previous and Next buttons or the arrow keys. It is on the card itself: the view goes white, the farm goes, and the board's right half turns over onto the left with the battery and the chip on its underside (only for looks). The camera pans, tilts and zooms in on the right page it uncovers, where About is, so phones can read it |
 | Text-message preview | `public/preview.jpg`, 1200 × 630 |
 | Reduced motion | Opens straight on the greeting, no laps (he stands at the water trough), snow stands still, the card swaps sides without turning |
 | No WebGL or a failed download | A picture of the greeting, the words as text, Try again |
@@ -298,7 +299,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
   the old chiptune plays instead. A song plays once, then the button says Play again. Turning it off sticks for the
   visit. All other sounds are made in code: wind, hooves on snow, road and barn floor, breath, snorts
   (with a puff of breath to match), a nicker for the treat, buckles, hens near and startled, hay, bushes, ice, and
-  whatever he bumps into. The barn rings and shuts the wind out. They play in Explore and View horse, on to begin with, and
+  whatever he bumps into. The barn rings and shuts the wind out. They play in Explore and Meet Naji, on to begin with, and
   have their own button there.
   Fast and medium devices get sound. The icons are Lucide's.
 - **Touch screens** have two pads in Explore (`src/Pad.tsx`): left (with the arrows) rides, right (the eye)
@@ -310,7 +311,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
   `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he goes a little slower up
   hills and at full speed down. On fast devices each leg also reaches the ground under its own hoof (`reach`).
 - The riding hint goes away after 20 seconds, or with its x.
-- The story pictures are in `public/made/` (19 webp files, about 900 KB). Each is fetched as
+- The story pictures are in `public/made/` (20 webp files, about 900 KB). Each is fetched as
   its page in About comes up, one page ahead. They come from the photos and renders in `naji-blender`, and from the card.
 - He can walk into the barn's empty side, and the camera stays inside the walls with him (`indoors` in
   `src/explore.ts`).
@@ -384,8 +385,10 @@ Not checked yet:
 - **The small things** (`src/alive.ts`, after `src/twitch.ts` in `Naji.tsx`; it steps aside while the bored head circle runs):
   ears that turn and flick each by itself, a weight shift every 9 to 21 seconds with the free hind foot resting on its toe, his nose down
   in the snow, and a head shake once enough snow lies on him. The first of these that has something to say gets his head:
-  the other horse, hens in a fright, a falling icicle or the martins, you in View horse, the snow.
-- **Hello**: coming to View horse, he turns to the camera, blinks twice and breathes out a cloud. If he is still running, he does it when he stops.
+  the other horse, hens in a fright, a falling icicle or the martins, you in Meet Naji, the snow.
+- **Hello**: come to Meet Naji and the ear on your side is on you at once, even at a gallop. He pulls up in about two seconds (`runOn` in `src/World.tsx`,
+  not over the low rail: he hops it first), turns to the camera, blinks twice and breathes out a cloud. Leave, and he goes on with his run, that much later.
+- **Grandma's nativity**: `overTheRope` in `src/World.tsx` is that view, `ROPE` where he stands and where the camera is. `mood.gaze` is what he looks at.
 - **What he hears** goes through `src/mood.ts`: anything with a place calls `hear(what, x, z)`. His breath and his chest read it too.
 - **His ears** (`src/ears.ts`) come out through holes in the sides of his hat. In Blender they are folded down inside it, so these are
   made here from the same measurements and hang on his head joint.

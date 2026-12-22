@@ -3,6 +3,7 @@ import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, ty
 import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
 import { canPlay, sound } from "./sound";
+import { SaveCard } from "./Save";
 import { level, treats } from "./strong";
 import { HorseHead } from "./Icons";
 import { Pad, ResetView } from "./Pad";
@@ -51,7 +52,8 @@ export function App({ name, from }: { name: string; from: string }) {
   const [sounds, setSounds] = useState(true); // hooves, wind and the rest, wherever you are down with him: on until they turn it off
   const [barn, setBarn] = useState(false); // the sign, the portrait, the TV and the ball
   const [hint, setHint] = useState(true); // how to ride, until it is closed or times out
-  const [viewing, setViewing] = useState(false); // View horse: turning round him
+  const [looking, setLooking] = useState(false); // Explore: at the rope in the barn, looking at Grandma's nativity
+  const [viewing, setViewing] = useState(false); // Meet Naji: turning round him
   const [viewHint, setViewHint] = useState(true);
   const [found, setFound] = useState({ words: "", n: 0 }); // the big words after a treat or the ice bucket
   const [fading, setFading] = useState(false); // Replay: the farm is fading out
@@ -61,6 +63,15 @@ export function App({ name, from }: { name: string; from: string }) {
   const skip = useRef<HTMLButtonElement>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const backToCard = useRef<HTMLButtonElement>(null);
+
+  const toBarn = useRef(0);
+  const goBack = useCallback(() => {
+    clearTimeout(toBarn.current);
+    setFading(false);
+    setLooking(false);
+    setExploring(false);
+    setViewing(false);
+  }, []);
 
   const playMusic = (on: boolean) => {
     setMusic(on);
@@ -86,8 +97,7 @@ export function App({ name, from }: { name: string; from: string }) {
   const closeCard = () => {
     playMusic(false);
     setOpen(false);
-    setExploring(false);
-    setViewing(false);
+    goBack();
     setFlipped(false);
     setStill(false);
     setSettled(false);
@@ -184,7 +194,7 @@ export function App({ name, from }: { name: string; from: string }) {
     if (treats()) setBarn(true); // the first time, this fetches what is in the barn
   };
   useEffect(() => sound.ride(exploring), [exploring]);
-  // View horse: the camera comes down to him, and a drag, a scroll or the arrow keys turn it round him.
+  // Meet Naji: the camera comes down to him, and a drag, a scroll or the arrow keys turn it round him.
   const viewHorse = (from: HTMLButtonElement) => {
     opener.current = from;
     peel.u = 0;
@@ -192,10 +202,20 @@ export function App({ name, from }: { name: string; from: string }) {
   };
   const away = exploring || viewing;
   useEffect(() => sound.effects(away && sounds), [away, sounds]);
-  const goBack = () => {
-    setExploring(false);
-    setViewing(false);
+  // The hint's button: the farm fades out, and comes back with him at the rope in front of Grandma's nativity.
+  const visitBarn = () => {
+    backToCard.current?.focus(); // the hint goes, and its button with it
+    if (calm) return setLooking(true);
+    setFading(true);
+    toBarn.current = window.setTimeout(() => {
+      setLooking(true);
+      setFading(false);
+    }, 320);
   };
+  const onLooked = useCallback(() => {
+    delete until.ride; // now the hint has its 20 seconds
+    setLooking(false);
+  }, []);
   const wasExploring = useRef(false);
   useEffect(() => {
     if (away) backToCard.current?.focus();
@@ -203,13 +223,11 @@ export function App({ name, from }: { name: string; from: string }) {
     wasExploring.current = away;
     if (!away) return;
     const press = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      setExploring(false);
-      setViewing(false);
+      if (e.key === "Escape") goBack();
     };
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
-  }, [away]);
+  }, [away, goBack]);
 
   const wasFlipped = useRef(false);
   useEffect(() => {
@@ -219,7 +237,7 @@ export function App({ name, from }: { name: string; from: string }) {
 
   const loading = open && !gone && !failed;
   const done = open && (settled || failed);
-  const things = level === 0 ? "" : barn ? " Knock the hay around, visit the hens, then look in the barn!" : " Go knock the hay around!";
+  const things = level === 0 ? "" : barn ? " Knock the hay around and visit the hens." : " Go knock the hay around!";
 
   const loader = loading ? (
     <div className="card-loader" data-leaving={full} onAnimationEnd={(e) => e.target === e.currentTarget && setGone(true)}>
@@ -244,6 +262,8 @@ export function App({ name, from }: { name: string; from: string }) {
                 still={still && flipped}
                 explore={exploring}
                 visit={viewing}
+                looking={looking}
+                onLooked={onLooked}
                 barn={barn}
                 loader={loader}
                 onShown={onShown}
@@ -285,7 +305,8 @@ export function App({ name, from }: { name: string; from: string }) {
                 </p>
               )}
             </div>
-            {hint && (
+            {looking && <p className="quiet-line">This was the Christmas display in Grandma’s front yard.</p>}
+            {hint && !looking && !fading && (
               <Hint
                 name="ride"
                 icon={<Gamepad2 aria-hidden="true" />}
@@ -296,6 +317,11 @@ export function App({ name, from }: { name: string; from: string }) {
               >
                 <span className="click">Arrow keys to ride, down to back up, down and a side to turn round.{things}</span>
                 <span className="tap">Left pad rides, pull it back to turn round. Right pad looks around.{things}</span>
+                {barn && (
+                  <button className="go" onClick={visitBarn}>
+                    Visit the barn
+                  </button>
+                )}
               </Hint>
             )}
             <Pad />
@@ -377,13 +403,14 @@ export function App({ name, from }: { name: string; from: string }) {
                 {!failed && (
                   <button onClick={(e) => viewHorse(e.currentTarget)}>
                     <Rotate3d />
-                    <span>View horse</span>
+                    <span>Meet Naji</span>
                   </button>
                 )}
                 <button onClick={(e) => turnOver(e.currentTarget)}>
                   <Info />
                   <span>About</span>
                 </button>
+                {!failed && <SaveCard />}
               </nav>
             )}
           </div>
@@ -450,7 +477,7 @@ function Hint({ name, icon, children, onGone }: { name: string; icon: ReactNode;
     <div className="hint-ride">
       {icon}
       <p>{children}</p>
-      <button aria-label="Hide this hint" onClick={() => onGone(true)}>
+      <button className="hide" aria-label="Hide this hint" onClick={() => onGone(true)}>
         <X />
       </button>
     </div>

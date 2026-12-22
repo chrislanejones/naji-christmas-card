@@ -294,7 +294,7 @@ export function Naji({ heading, at, drive, calm = false, file = NAJI_FILE, feet,
     if (neck && head) {
       (held.current ??= new Quaternion()).copy(head.quaternion);
       const dt = Math.min(delta, 0.05);
-      twitch.step(dt, Math.abs(d.full) < 0.02, neck, head, d.yaw, front);
+      twitch.step(dt, Math.abs(d.full) < 0.02 && !mood.gaze, neck, head, d.yaw, front);
       walks(share.walk > 0.6 && Math.abs(d.full) > 0.05);
       alive.step(dt, neck, head, d.at, d.yaw, Math.abs(d.full), twitch.turn >= 0, calm, camera.position, ears.turn);
     }

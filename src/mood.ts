@@ -5,8 +5,10 @@ import { Vector3 } from "three";
 export type Heard = "hens" | "horse" | "ice" | "birds" | "cluck";
 
 export const mood = {
-  /** You are looking at him in View horse. */
+  /** You have come to meet him (Meet Naji). */
   visit: false,
+  /** Something he stands and looks at: Grandma's nativity, over the rope. */
+  gaze: null as Vector3 | null,
   /** He goes at a walk. */
   walking: false,
   /** The last sound near him: what, where, and how many seconds ago. */

@@ -2,6 +2,7 @@
 // over to a second open card on the table (CardModel), and these lie on it: words on the left, pictures on the right.
 // Upright screens have one page, with the pictures under the words. With no 3D, the picture card turns over instead.
 import { ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
+import { SaveCard } from "./Save";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 type Props = {
@@ -23,7 +24,8 @@ const SIZES = {
   horse: [520, 520],
   bones: [420, 280], // one of 16 side by side: a stride (style.css)
   gallop: [900, 600],
-  farm: [1000, 562],
+  rafters: [900, 640],
+  nativity: [900, 640],
   tank: [520, 578],
   "card-tank": [560, 600],
   solid: [700, 600],
@@ -37,14 +39,15 @@ const SIZES = {
 type Name = keyof typeof SIZES;
 
 /** One step: a little to read and one picture, or two side by side, made to fit with no scrolling. */
-type Page = { title: string; words?: string[]; pics?: [Name, string][]; under?: string };
+type Page = { title: string; words?: string[]; pics?: [Name, string][]; under?: string; save?: boolean };
 
 const PAGES: Page[] = [
   {
     title: "From Chris and Becky",
-    words: ["Merry Christmas! After eight years in Virginia, we traded the mountains for beaches. We’re back in Florida, and as of last week, so is our horse, Naji. This card is from all three of us."],
+    words: ["Merry Christmas! After eight years in Virginia, we traded the mountains for beaches. We’re back in Florida, and as of last week, so is our horse, Naji. This card is from all of us, the cats included."],
     pics: [["us", "Becky and Chris smiling together, with the white houses and blue domes of Santorini behind them."]],
     under: "The two of us in Santorini.",
+    save: true,
   },
   {
     title: "How it was made",
@@ -87,9 +90,15 @@ const PAGES: Page[] = [
   },
   {
     title: "He got a farm",
-    words: ["The fences, the hay and the hills are Blender too. The barn is all code, built board by board as the card loads. The winter sun is worked out ahead of time and painted on, so your screen only has to light Naji."],
-    pics: [["farm", "Naji gallops out of the red barn, hung with Christmas lights, with the outhouse and the blue mountains behind him."]],
-    under: "The hens, the trailer and the outhouse moved in later.",
+    words: ["The fences, the hay and the hills are Blender too. The barn goes up board by board as the card loads. The winter sun is worked out ahead of time and painted on, so your screen only has to light Naji."],
+    pics: [["rafters", "Straight up into the barn's roof: brown boards, crossing rafters and beams, and daylight in the square tower at the top."]],
+    under: "Look up from Naji’s stall. Every beam in this barn is built in code.",
+  },
+  {
+    title: "Grandma’s nativity",
+    words: ["This was the Christmas display in Grandma’s front yard. Now it has the stall next to Naji’s, behind a red rope."],
+    pics: [["nativity", "Over Naji's head and a red rope: Mary, Joseph and the baby in his manger, glowing in a stall full of straw."]],
+    under: "To see it, press Explore, then Visit the barn.",
   },
   {
     title: "His water tank",
@@ -202,6 +211,7 @@ export function Made({ back, shown, onBack }: Props) {
           </h2>
           {page.words?.map((text) => <p key={text}>{text}</p>)}
           {page.under && <p className="under-pics">{page.under}</p>}
+          {page.save && <SaveCard wide />}
         </div>
         {shown && page.pics && <Pictures of={page.pics} />}
       </div>
