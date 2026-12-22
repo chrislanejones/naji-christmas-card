@@ -9,8 +9,8 @@ const POOL = 420;
 const LIES = 5; // seconds a bit stays before it has shrunk away
 
 type Bit = { at: Vector3; speed: Vector3; turn: Vector3; angle: number; spin: number; size: Vector3; age: number };
-type Kind = "ice" | "straw" | "snow" | "water" | "dust";
-const COLORS: Record<Kind, string[]> = { ice: ["#dcebf2", "#b9d3df", "#ffffff"], straw: ["#e3bd62", "#c9983d", "#f0d488"], snow: ["#ffffff", "#eef3f8", "#dfe8f0"], dust: ["#ffffff", "#f4f7fa", "#e6edf3"], water: ["#7fa6bd", "#a9c8d8", "#5d8aa5"] };
+type Kind = "ice" | "straw" | "snow" | "water" | "dust" | "flakes";
+const COLORS: Record<Kind, string[]> = { ice: ["#dcebf2", "#b9d3df", "#ffffff"], straw: ["#e3bd62", "#c9983d", "#f0d488"], snow: ["#ffffff", "#eef3f8", "#dfe8f0"], dust: ["#ffffff", "#f4f7fa", "#e6edf3"], flakes: ["#ffffff", "#f4f7fa", "#e6edf3"], water: ["#7fa6bd", "#a9c8d8", "#5d8aa5"] };
 
 /** The bits, for whoever throws them (World). */
 export function makeBits() {
@@ -32,7 +32,7 @@ export function makeBits() {
     mesh,
     /** Throws `count` bits up from around a spot, mostly the way of vx, vz. */
     burst(kind: Kind, x: number, y: number, z: number, wide: number, long: number, count: number, vx: number, vz: number) {
-      if (eased.cut > 0 && (kind === "snow" || kind === "dust")) count = Math.ceil(count / 2);
+      if (eased.cut > 0 && (kind === "snow" || kind === "dust" || kind === "flakes")) count = Math.ceil(count / 2);
       for (let k = 0; k < count; k++) {
         const i = next++ % POOL;
         const b = bits[i];
@@ -43,6 +43,7 @@ export function makeBits() {
         b.spin = some(-12, 12);
         if (kind === "ice") b.size.set(some(0.02, 0.07), some(0.012, 0.025), some(0.02, 0.06));
         else if (kind === "snow" || kind === "water") b.size.setScalar(some(0.03, kind === "snow" ? 0.09 : 0.07));
+        else if (kind === "flakes") b.size.set(some(0.006, 0.02), some(0.005, 0.012), some(0.006, 0.02));
         else if (kind === "dust") b.size.set(some(0.015, 0.05), some(0.01, 0.025), some(0.015, 0.05));
         else b.size.set(some(0.08, 0.2), 0.012, 0.014);
         b.age = 0;

@@ -1,14 +1,16 @@
 // The little trailer by the hay: a 7 foot plank bed on one axle, open at the sides, its ramp down and two bales left on it.
-// It has a hitch and no truck. Naji can walk up the ramp (explore.ts knows how high it is) and knock the bales off (hay.ts). The trailer itself never moves.
+// It has a hitch and no truck. Naji can walk up the ramp (explore.ts knows how high it is) and knock the bales off (hay.ts). The trailer itself stays put, but its back end gives under him (sag.ts).
 // The planks, the tread plate and the tires are pictures drawn here as it loads, so they cost few triangles and no download.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {
-  BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Mesh, MeshStandardMaterial, RepeatWrapping,
-  SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, type Vector3,
+  BufferGeometry, CanvasTexture, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Matrix4, Mesh, MeshDepthMaterial, MeshStandardMaterial, RepeatWrapping,
+  RGBADepthPacking, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, type Vector3,
 } from "three";
 import { HALF, LOAD, leaning } from "./load";
 import { BALES, baleMoves, baleSnow, barnUp, pop } from "./pop";
+import type { Farmland } from "./explore";
+import { sag, sagging, settle, share } from "./sag";
 import type { TrailerSpot } from "./scene";
 import { V, joined, maker, painted, pipe, rod, rough } from "./shapes";
 import { level, strong } from "./strong";
@@ -409,6 +411,17 @@ function makeTrailer(spot: TrailerSpot) {
     new Mesh(shapes.treads, new MeshStandardMaterial({ ...tread, bumpScale: 0.01, roughness: 0.85, side: DoubleSide })),
   ];
   const group = new Group();
+  // Its shadow gives with it, or the bed would lie in the shade of where it was.
+  const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
+  const sags = sagging(spot);
+  for (const look of [depth, ...parts.slice(0, 3).map((part) => part.material)]) {
+    look.onBeforeCompile = (shader) => {
+      shader.uniforms.uSag = sag;
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uSag;").replace("#include <begin_vertex>", `#include <begin_vertex>${sags}`);
+    };
+    look.customProgramCacheKey = () => "sags";
+  }
+  for (const part of parts.slice(0, 3)) part.customDepthMaterial = depth;
   for (const part of parts) {
     part.castShadow = part.receiveShadow = true;
     settles(part, 0.17);
@@ -426,9 +439,10 @@ function makeTrailer(spot: TrailerSpot) {
     return mesh;
   }));
   let shown = -1;
+  const sunk = LOAD.map(() => 0), down = new Matrix4(); // how far the bales go down with it, till he knocks them off
   return {
     all: [group, ...load.flat()],
-    follow() {
+    follow(dt: number) {
       const up = Math.max(0, Math.min(1, pop.value * 8 - 7)) * barnUp();
       if (up !== shown) {
         shown = up;
@@ -439,8 +453,10 @@ function makeTrailer(spot: TrailerSpot) {
       load.forEach(([hay, cap], b) => {
         hay.visible = up > 0;
         cap.visible = up > 0 && baleSnow[BALES + b] > 0;
+        const moved = baleMoves[BALES + b].elements, home = Math.abs(moved[12]) + Math.abs(moved[13]) + Math.abs(moved[14]) < 1e-3;
+        sunk[b] += ((home ? sag.value * share(LOAD[b].z, spot) : 0) - sunk[b]) * (home ? 1 : Math.min(1, dt * 8));
         for (const mesh of [hay, cap]) {
-          mesh.matrix.multiplyMatrices(baleMoves[BALES + b], group.matrix);
+          mesh.matrix.multiplyMatrices(baleMoves[BALES + b], group.matrix).premultiply(down.makeTranslation(0, -sunk[b], 0));
           mesh.matrixWorldNeedsUpdate = true;
         }
       });
@@ -448,6 +464,7 @@ function makeTrailer(spot: TrailerSpot) {
     drop() {
       for (const mesh of load.flat()) mesh.geometry.dispose();
       straw.dispose();
+      depth.dispose();
       for (const part of parts) {
         part.geometry.dispose();
         part.material.dispose();
@@ -460,9 +477,14 @@ function makeTrailer(spot: TrailerSpot) {
   };
 }
 
-export function Trailer({ spot }: { spot: TrailerSpot }) {
+/** `him`: where he is and which way he faces. */
+export function Trailer({ spot, land, him }: { spot: TrailerSpot; land: () => Farmland | null; him: { current: { at: Vector3; yaw: number } } }) {
   const trailer = useMemo(() => makeTrailer(spot), [spot]);
   useEffect(() => () => trailer.drop(), [trailer]);
-  useFrame(() => trailer.follow());
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.04), farm = land(), { at, yaw } = him.current;
+    settle(dt, spot, [0.62, -0.75].map((along) => farm?.alongTrailer(at.x + Math.sin(yaw) * along, at.z + Math.cos(yaw) * along) ?? null));
+    trailer.follow(dt);
+  });
   return trailer.all.map((part) => <primitive key={part.id} object={part} />);
 }

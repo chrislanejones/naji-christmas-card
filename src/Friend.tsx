@@ -1,19 +1,21 @@
 // For whoever rides on and on: after six minutes of Explore another horse turns up, at the red barn far off to the north.
 // It is only a dark shape of a few blocks, and it slides out from beside the barn like a chess piece, never moving a leg, and stops
-// at the fence, which it never leaves. It has seen Naji, and calls to him for about ten seconds. Then it just stands there. Fast devices only.
+// at the fence, which it never leaves. It has seen Naji, and calls to him three times. He calls back. Then it just stands there. Fast devices only.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { BufferAttribute, BufferGeometry, Mesh, MeshBasicMaterial } from "three";
 import { Y } from "./card";
 import { barnyard } from "./house";
 import type { Drive } from "./Naji";
+import { hear, mood } from "./mood";
 import { sound } from "./sound";
 
 const AFTER = 360; // seconds of riding
 const FROM = barnyard(-16, -9), TO = barnyard(-9.5, 16.5); // both inside the fence
 const SIZE = 2.6; // life size would be a speck from here
 const MOVES = 5, MOVE = 0.9, REST = 0.55; // slides, the seconds each takes, and the wait between
-const CALLS = [0.2, 3.1, 6.2, 8.4]; // seconds after it has stopped
+const CALLS = [0.2, 5.2, 10.2]; // seconds after it has stopped
+const ANSWERS = [2.7, 7.7]; // when Naji calls back
 
 /** Blocks, each from one box end to the other: middle (y, z), half-width, half-height. Facing +z, feet at 0. */
 const BLOCKS: [number[], number[]][] = [
@@ -43,6 +45,13 @@ function shape() {
   return g;
 }
 
+/** Head up toward it, he whinnies, with a cloud of breath. */
+function cry(x: number, z: number) {
+  mood.cries = 2;
+  mood.blow = 1;
+  hear("horse", x, z, 3);
+}
+
 type Props = { drive: { current: Drive }; riding: boolean; calm: boolean; onFound: (words: string) => void };
 
 export function Friend({ drive, riding, calm, onFound }: Props) {
@@ -52,7 +61,7 @@ export function Friend({ drive, riding, calm, onFound }: Props) {
     mesh.visible = false;
     return mesh;
   }, []);
-  const it = useRef({ horse, rode: 0, since: -1, calls: 0 });
+  const it = useRef({ horse, rode: 0, since: -1, calls: 0, answers: 0 });
   useEffect(() => {
     if (import.meta.env.DEV) Object.assign(window, { cardFriend: it.current });
     return () => {
@@ -78,11 +87,17 @@ export function Friend({ drive, riding, calm, onFound }: Props) {
     }
     const x = FROM.x + (TO.x - FROM.x) * part, z = FROM.z + (TO.z - FROM.z) * part;
     f.horse.position.set(x, Y.outer - 0.24, z);
-    if (f.since < long + 11) f.horse.rotation.y = Math.atan2(d.at.x - x, d.at.z - z) + 0.75; // sideways on, more or less, or it is only a post
+    if (f.since < long + 13) f.horse.rotation.y = Math.atan2(d.at.x - x, d.at.z - z) + 0.75; // sideways on, more or less, or it is only a post
     if (f.calls < CALLS.length && f.since > long + CALLS[f.calls]) {
       sound.whinny(f.calls ? 0.8 : 1);
+      hear("horse", x, z, 3);
       if (f.calls++ === 0) onFound("Another horse has seen you!");
       if (f.calls === CALLS.length) setTimeout(() => sound.nicker(), 2300); // Naji answers
+    }
+    if (f.answers < ANSWERS.length && f.since > long + ANSWERS[f.answers]) {
+      f.answers++;
+      sound.answer();
+      cry(x, z);
     }
   });
   return <primitive object={horse} />;

@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { Vector3 } from "three";
 import { JUG, open, STANDS, tank } from "./ice";
+import { BREATH, fullness, mood, OUT } from "./mood";
 import { pop } from "./pop";
 import { show } from "./show";
 import { strong } from "./strong";
@@ -16,13 +17,13 @@ export type Nose = { at: Vector3; way: Vector3 }[];
 type Drive = { full: number; strides: number; at: Vector3 };
 
 const EVERY = 0.03; // seconds between puffs while he breathes out
-const REST = 3.4; // seconds a breath takes, standing
 
 function makeVapors() {
   const breath = makeVapor({ pool: 160, life: 1.1, small: 0.1, big: 0.42, thick: 0.62, drag: 3.2, rise: 0.12 });
   const steam = strong ? makeVapor({ pool: 120, life: 3.2, small: 0.12, big: 0.5, thick: 0.2, drag: 2, rise: 0.27 }) : null;
   const was = new Vector3(), going = new Vector3(), at = new Vector3(), push = new Vector3();
   let last = -1, due = 0, wisp = 0, n = 0;
+  let walkWait = 7, chest = 0;
   let blow = 0, ran = 0, wait = 6, breathing = false; // his snort: how much of it is left, how winded he is, and when the next one is due
   return {
     things: steam ? [breath.points, steam.points] : [breath.points],
@@ -41,7 +42,7 @@ function makeVapors() {
       if (dt < 0 || dt > 0.3) return; // a skip: no speed to go by
 
       const run = Math.abs(full) > 0.25;
-      const out = run ? strides - Math.floor(strides) < 0.5 : (t / REST) % 1 < 0.3;
+      const out = run ? strides - Math.floor(strides) < 0.5 : (t / BREATH) % 1 < OUT;
       const pace = Math.min(1, Math.abs(full));
       sound.air(pace, inside(here.x, here.z));
       if (out && !breathing) sound.breath(run ? 0.45 + 0.55 * pace : 0.12 + 0.35 * ran);
@@ -51,14 +52,34 @@ function makeVapors() {
         ran = Math.min(1, ran + dt / 6);
         wait = Math.min(wait, 1.2 + 9 * (1 - ran));
       } else {
-        wait -= dt;
+        if (!mood.walking) wait -= dt;
         ran = Math.max(0, ran - dt / 12);
       }
       if (wait < 0) {
         wait = 14 + 20 * hash(n + 0.9);
+        walkWait = Math.max(walkWait, 6);
         blow = 0.5;
         sound.snort(0.7 + 0.3 * ran);
+        mood.snorts++;
       }
+      // Walking along he snorts now and then too, with a nod.
+      if (mood.walking && (walkWait -= dt) < 0) {
+        walkWait = 11 + 15 * hash(n + 0.4);
+        wait = Math.max(wait, 6);
+        blow = 0.4;
+        sound.snort(0.6);
+        mood.snorts++;
+      }
+      // Hello to you, or a sniff at the snow: a long soft breath.
+      if (mood.blow > 0) {
+        blow = Math.max(blow, mood.blow);
+        sound.breath(0.5);
+        mood.blow = 0;
+      }
+      // His ribs go with it, deeper while he is out of breath. At a gallop it is all too quick to see.
+      const full_ = blow > 0 ? 0 : run ? 0.5 : fullness(t) * (0.85 + 0.6 * ran);
+      chest += (full_ - chest) * (1 - Math.exp(-dt * 9));
+      mood.chest.value = chest;
       blow = Math.max(0, blow - dt);
       due = out || blow > 0 ? due + dt : 0;
       if (due >= (blow > 0 ? EVERY / 2 : EVERY)) {

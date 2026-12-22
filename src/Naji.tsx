@@ -14,12 +14,16 @@ import {
 } from "three";
 
 import type { Nose } from "./Vapors";
+import { makeAlive } from "./alive";
+import { breathes } from "./breathes";
 import { buckleUp } from "./buckles";
 import { sewn } from "./cloth";
+import { makeEars } from "./ears";
 import { makeGait, makeStepper, TROT, WALK } from "./gaits";
 import { glowing } from "./glow";
 import { brushed } from "./strands";
 import { makeLegs } from "./legs";
+import { mood } from "./mood";
 import { onHim, settles } from "./settle";
 import { level, strong } from "./strong";
 import { makeTwitch } from "./twitch";
@@ -139,10 +143,10 @@ export function wheel(me: Riding, fast: number, dt: number, left = Infinity) {
 
 /** Where his four hooves are in the world, written every frame (for the kicked-up snow). */
 type Feet = { feet?: Vector3[]; nose?: Nose };
-type Steer = { heading: RefObject<Heading>; at: RefObject<Vector3>; drive?: undefined; file?: string } & Feet;
-type Driven = { drive: RefObject<Drive>; heading?: undefined; at?: undefined; file?: string } & Feet;
+type Steer = { calm?: undefined; heading: RefObject<Heading>; at: RefObject<Vector3>; drive?: undefined; file?: string } & Feet;
+type Driven = { drive: RefObject<Drive>; calm?: boolean; heading?: undefined; at?: undefined; file?: string } & Feet;
 
-export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer | Driven) {
+export function Naji({ heading, at, drive, calm = false, file = NAJI_FILE, feet, nose }: Steer | Driven) {
   const place = useRef<Group>(null);
   const lift = useRef<Group>(null);
   const { scene, animations: made } = useGLTF(file);
@@ -170,6 +174,16 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
   const posed = useRef<Quaternion>(null);
   const held = useRef<Quaternion>(null); // his head, before the twitch
   const twitch = useMemo(() => makeTwitch(), []);
+  const alive = useMemo(() => makeAlive(), []);
+  const ears = useMemo(() => makeEars(), []);
+  useEffect(() => {
+    if (!head) return;
+    head.add(...ears.holders);
+    return () => {
+      head.remove(...ears.holders);
+      ears.drop();
+    };
+  }, [head, ears]);
   const tail = useMemo(() => TAIL.flatMap((_, i) => scene.getObjectByName(`Tail${i}`) ?? []), [scene]);
   const tailWas = useRef<Quaternion[]>(null);
   /** Where each joint of it is on average as he gallops. */
@@ -187,8 +201,8 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     });
   }, [animations, tail]);
   useEffect(() => {
-    if (import.meta.env.DEV && drive) Object.assign(window, { cardTwitch: twitch, cardTail: TAIL, cardGait: stepper, cardClips: animations });
-  }, [twitch, drive, stepper, animations]);
+    if (import.meta.env.DEV && drive) Object.assign(window, { cardTwitch: twitch, cardAlive: alive, cardMood: mood, cardTail: TAIL, cardGait: stepper, cardClips: animations });
+  }, [twitch, alive, drive, stepper, animations]);
 
   useEffect(() => {
     if (strong) {
@@ -223,6 +237,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
         if (look.name !== "eyes" && look.name !== "brass") settles(mesh, onHim);
         glowing(look);
       }
+      breathes(mesh);
       look.needsUpdate = true;
     });
     for (const action of Object.values(actions)) action?.play();
@@ -242,7 +257,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     };
   }, [scene, actions]);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     // The card's clock owns him: place him and his legs from it, and nothing else moves him.
     if (!drive || !place.current || !lift.current) return;
     const d = drive.current;
@@ -274,7 +289,10 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     }
     if (neck && head) {
       (held.current ??= new Quaternion()).copy(head.quaternion);
-      twitch.step(Math.min(delta, 0.05), Math.abs(d.full) < 0.02, neck, head, d.yaw, front);
+      const dt = Math.min(delta, 0.05);
+      twitch.step(dt, Math.abs(d.full) < 0.02, neck, head, d.yaw, front);
+      walks(share.walk > 0.6 && Math.abs(d.full) > 0.05);
+      alive.step(dt, neck, head, d.at, d.yaw, Math.abs(d.full), twitch.turn >= 0, calm, camera.position, ears.turn);
     }
     tailWas.current ??= tail.map(() => new Quaternion());
     const fast = gallop;
@@ -292,7 +310,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     body.matrixAutoUpdate = false;
     body.matrix.makeRotationFromEuler(turned.set(d.pitch, d.yaw, 0, "YXZ")).setPosition(d.at);
     lift.current.rotation.z = d.lean;
-    lift.current.position.y = 0;
+    lift.current.position.set(0, 0, 0);
     if (gallop < 0.999 && hooves.length) {
       body.updateMatrixWorld(true);
       const lowest = Math.min(...hooves.map((hoof) => hoof.getWorldPosition(spot).y)) - d.at.y;
@@ -300,11 +318,15 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     }
     body.updateMatrixWorld(true);
     legs.look();
+    // His feet are noted: now his weight can go over to one side, and they stay where they are.
+    const weight = alive.weight;
+    lift.current.position.x = weight.over;
+    lift.current.rotation.z += weight.over * 0.5;
     tilted.setFromEuler(turned.set(d.pitch - Math.atan(d.slope), d.yaw, 0.5 * Math.atan(d.side), "YXZ"));
     spot.set(0, MIDDLE, 0).applyQuaternion(tilted);
     body.matrix.makeRotationFromQuaternion(tilted).setPosition(d.at.x - spot.x, d.at.y + MIDDLE - spot.y, d.at.z - spot.z);
     body.updateMatrixWorld(true);
-    legs.stand(body, d.yaw, gx, gz, d.at, d.uneven, Math.min(delta, 0.05));
+    legs.stand(body, d.yaw, gx, gz, d.at, d.uneven, Math.min(delta, 0.05), weight);
     writeFeet();
   });
 
@@ -354,6 +376,8 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     </group>
   );
 }
+
+const walks = (on: boolean) => void (mood.walking = on);
 
 /** Seen from his head joint: y runs down his face to his lips, z back to his jaw. */
 const NOSTRILS = [-1, 1].map((side) => ({ at: new Vector3(side * 0.06, 0.56, 0.01), way: new Vector3(side * 0.35, 1, -0.1) }));

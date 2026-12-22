@@ -287,6 +287,7 @@ export function App({ name, from }: { name: string; from: string }) {
             </div>
             {hint && (
               <Hint
+                name="ride"
                 icon={<Gamepad2 aria-hidden="true" />}
                 onGone={(byHand) => {
                   setHint(false);
@@ -305,6 +306,7 @@ export function App({ name, from }: { name: string; from: string }) {
         {viewing && viewHint && (
           <div className="riding">
             <Hint
+              name="view"
               icon={<Rotate3d aria-hidden="true" />}
               onGone={(byHand) => {
                 setViewHint(false);
@@ -433,13 +435,17 @@ export function App({ name, from }: { name: string; from: string }) {
   );
 }
 
-/** How to ride, or to look round him. It goes away by itself after 20 seconds, or with its x. */
-function Hint({ icon, children, onGone }: { icon: ReactNode; children: ReactNode; onGone: (byHand: boolean) => void }) {
+const HINT = 20_000;
+const until: Record<string, number> = {};
+
+/** How to ride, or to look round him. It goes away by itself 20 seconds after it first showed, or with its x. Going out and coming back doesn't start it over. */
+function Hint({ name, icon, children, onGone }: { name: string; icon: ReactNode; children: ReactNode; onGone: (byHand: boolean) => void }) {
   const gone = useRef(onGone);
   useEffect(() => {
-    const timer = setTimeout(() => gone.current(false), 20_000);
+    until[name] ??= performance.now() + HINT;
+    const timer = setTimeout(() => gone.current(false), Math.max(0, until[name] - performance.now()));
     return () => clearTimeout(timer);
-  }, []);
+  }, [name]);
   return (
     <div className="hint-ride">
       {icon}

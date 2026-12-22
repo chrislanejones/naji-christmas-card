@@ -61,6 +61,7 @@ import { knockPole, Martins } from "./Martins";
 import { MARTINS } from "./privy";
 import { growLeaves } from "./leaves";
 import { Friend } from "./Friend";
+import { hear, mood } from "./mood";
 import { onHim } from "./settle";
 import { makeJug } from "./jug";
 import { barnUp, pop, popUp } from "./pop";
@@ -427,8 +428,9 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
 
   /** Explore: the sound of a hoof: it crunches in the snow, thuds on the road and knocks on the barn's floor. */
   function stepSound(hard: number) {
-    const { x, z } = drive.current.at;
-    sound.step(hard, onBoards(x, z) ? "barn" : offRoad(x, z) < 0.75 ? "road" : "snow");
+    const { at: { x, z }, yaw } = drive.current, land = farmland.current;
+    const metal = land?.onTrailer(x, z) || land?.onTrailer(x + Math.sin(yaw) * 0.7, z + Math.cos(yaw) * 0.7);
+    sound.step(hard, metal ? "metal" : onBoards(x, z) ? "barn" : offRoad(x, z) < 0.75 ? "road" : "snow");
   }
 
   function setTankUp() {
@@ -636,7 +638,10 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       solid = true;
       if (Math.hypot(probe.x - MARTINS.x, probe.z - MARTINS.z) < MARTINS.r + 0.36) {
         const hard = knockPole(vx, vz);
-        if (hard > 0) sound.martins(0.4 + 0.6 * hard);
+        if (hard > 0) {
+          sound.martins(0.4 + 0.6 * hard);
+          hear("birds", MARTINS.x, MARTINS.z, 3);
+        }
       }
       if (touched === "trough" && strong && tipTank(d.at.x, vx, vz)) {
         sound.spill(1);
@@ -832,6 +837,20 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     return () => canvas.parentElement?.removeEventListener("wheel", roll, { capture: true });
   }, [visit, gl]);
 
+  // What Naji needs to know: that you have come to look at him, where his nose can go, and what happens to the snow he shakes off.
+  useEffect(() => {
+    mood.visit = visit;
+    mood.room = (x, z) => {
+      const land = farmland.current;
+      return !!land && land.allowed(x, z) && !land.inBarn(x, z, 0.5) && !land.pushOut({ x, z }, 0.3);
+    };
+    mood.shook = ({ x, y, z }, hard) => {
+      const yaw = drive.current.yaw;
+      for (const way of [-1, 1]) bits.burst("flakes", x, y - 0.05, z, 0.16, 0.16, Math.round(70 * hard), way * Math.cos(yaw) * 3, -way * Math.sin(yaw) * 3);
+      onHim.value *= 0.45;
+    };
+  }, [visit, bits]);
+
   // The camera, from the clock. Once settled it holds, and the drag controls take over.
   useFrame((_, delta) => {
     const cam = camera as PerspectiveCamera;
@@ -918,7 +937,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>
           <Words file={urls.words} shadeFile={urls.shade} write={write} />
-          <Naji drive={drive} file={urls.naji} feet={feet} nose={nose} />
+          <Naji drive={drive} calm={calm} file={urls.naji} feet={feet} nose={nose} />
           {level > 0 && !calm && <Vapors nose={nose} ground={drive} inside={underRoof} />}
           <Kicks feet={feet} ground={drive} onStep={explore || visit ? stepSound : undefined} press={press} inside={onBoards} />
         </group>
@@ -926,7 +945,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       <group ref={extra} visible={false}>
         {strong && <primitive object={hay.mesh} />}
         <Barrow barrow={barrow} land={getLand} />
-        {scene.trailer && <Trailer spot={scene.trailer} />}
+        {scene.trailer && <Trailer spot={scene.trailer} land={getLand} him={drive} />}
         <Outhouse />
         <Martins land={getLand} />
         {strong && <IceSheet file={urls.farm} />}

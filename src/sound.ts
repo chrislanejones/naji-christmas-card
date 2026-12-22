@@ -297,9 +297,9 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
         o.stop(at + long + 0.05);
       }
     },
-    /** Another horse, a long way off, calling to him: high at first, then shaking its way down. */
-    whinny(at: number, near: number) {
-      const long = some(1.5, 2.1), own = some(0.9, 1.08);
+    /** Another horse, a long way off, calling to him: high at first, then shaking its way down. Or `his` own answer: deeper, and right here. */
+    whinny(at: number, near: number, his = false) {
+      const long = his ? 2 : some(1.5, 2.1), own = his ? some(0.74, 0.8) : some(0.9, 1.08);
       const voice = new OscillatorNode(ctx, { type: "sawtooth", frequency: 700 }), all = new GainNode(ctx, { gain: 0 });
       voice.frequency.setValueAtTime(620 * own, at).linearRampToValueAtTime(1020 * own, at + long * 0.16).linearRampToValueAtTime(880 * own, at + long * 0.4).exponentialRampToValueAtTime(330 * own, at + long);
       const beat = new OscillatorNode(ctx, { type: "sine", frequency: 9 }), wave = new GainNode(ctx, { gain: 10 }), deep = new GainNode(ctx, { gain: 0.12 }), shake = new GainNode(ctx, { gain: 0.6 });
@@ -310,7 +310,7 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       beat.connect(deep).connect(shake.gain);
       for (const [hz, q, loud] of [[900, 2.2, 1], [1750, 3, 0.55], [2900, 4, 0.2]]) voice.connect(new BiquadFilterNode(ctx, { type: "bandpass", frequency: hz * own, Q: q })).connect(new GainNode(ctx, { gain: loud })).connect(shake);
       // The cold air between them takes the edge off it.
-      shake.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 2400 })).connect(all).connect(effects);
+      shake.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: his ? 5200 : 2400 })).connect(all).connect(effects);
       all.gain.setValueAtTime(0, at).linearRampToValueAtTime(0.2 * near, at + 0.09).setValueAtTime(0.2 * near, at + long * 0.55).linearRampToValueAtTime(0, at + long);
       for (const o of [voice, beat]) {
         o.start(at);
@@ -361,7 +361,7 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       }
     },
     /** A hoof in the snow, on the road's packed dirt, or on the barn's floor. */
-    step(at: number, hard: number, on: "snow" | "road" | "barn") {
+    step(at: number, hard: number, on: "snow" | "road" | "barn" | "metal") {
       // Now and then a buckle on his blanket.
       if (hard > 0.45 && Math.random() < 0.3) for (const hz of [some(3100, 3600), some(4700, 5400)]) tone(effects, at + some(0, 0.03), hz, 0.011 * hard, some(0.05, 0.12));
       if (on === "road") {
@@ -374,6 +374,15 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       if (on === "barn") {
         tone(effects, at, some(210, 260), 0.16 * hard, 0.07, "sine", 120);
         puff(effects, at, "bandpass", 1500, 2, 0.05 * hard, 0.03);
+        return;
+      }
+      if (on === "metal") {
+        // The trailer: the knock, the hollow boom of the bed under it, and the steel ringing on, never quite in tune.
+        const own = some(0.93, 1.08), loud = 0.6 + 0.4 * hard;
+        puff(effects, at, "bandpass", 1900 * own, 1.4, 0.09 * loud, 0.025);
+        tone(effects, at, 128 * own, 0.3 * loud, 0.24, "sine", 84);
+        tone(effects, at, 196 * own, 0.12 * loud, 0.3, "triangle", 178);
+        for (const [hz, much, long] of [[431, 0.055, 0.42], [687, 0.036, 0.34], [1163, 0.02, 0.26], [1874, 0.009, 0.18]]) tone(effects, at + 0.004, hz * own, much * loud, long * some(0.8, 1.15), "sine", hz * own * 0.985);
         return;
       }
       // The crunch: many small breaks, not one, and duller the deeper it goes.
@@ -570,12 +579,13 @@ export const sound = {
     still();
     ahead();
   },
-  step: (hard: number, on: "snow" | "road" | "barn") => play("step", (b, t) => b.step(t, hard, on), 0.05),
+  step: (hard: number, on: "snow" | "road" | "barn" | "metal") => play("step", (b, t) => b.step(t, hard, on), 0.05),
   air: (blow: number, indoors: boolean) => play("air", (b, t) => b.air(t, blow, indoors), 0.2),
   breath: (hard: number) => play("breath", (b, t) => b.breath(t, hard), 0.3),
   snort: (hard: number) => play("snort", (b, t) => b.snort(t, hard), 2),
   nicker: () => play("nicker", (b, t) => b.nicker(t), 3),
   whinny: (near: number) => play("whinny", (b, t) => b.whinny(t, near), 1),
+  answer: () => play("answer", (b, t) => b.whinny(t, 1.5, true), 1.5),
   martins: (hard: number) => play("martins", (b, t) => b.martins(t, hard), 1),
   bush: (hard: number) => play("bush", (b, t) => b.bush(t, hard), 0.3),
   land: (hard: number) => play("land", (b, t) => b.land(t, hard), 0.4),

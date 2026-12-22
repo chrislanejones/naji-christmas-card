@@ -330,6 +330,25 @@ Not checked yet:
 - A real graphics card for the frame rate.
 - A real web host. The subfolder check ran on this laptop.
 
+### Naji feels alive, the stalls are open, and the trailer gives (12-22-2026, latest)
+
+- **The small things** (`src/alive.ts`, after `src/twitch.ts` in `Naji.tsx`; it steps aside while the bored head circle runs):
+  ears that turn and flick each by itself, a weight shift every 9 to 21 seconds with the free hind foot resting on its toe, his nose down
+  in the snow, and a head shake once enough snow lies on him. The first of these that has something to say gets his head:
+  the other horse, hens in a fright, a falling icicle or the martins, you in View horse, the snow.
+- **Hello**: coming to View horse, he turns to the camera, blinks twice and breathes out a cloud. If he is still running, he does it when he stops.
+- **What he hears** goes through `src/mood.ts`: anything with a place calls `hear(what, x, z)`. His breath and his chest read it too.
+- **His ears** (`src/ears.ts`) come out through holes in the sides of his hat. In Blender they are folded down inside it, so these are
+  made here from the same measurements and hang on his head joint.
+- **Blinking and breathing** (`src/breathes.ts`) are in the shaders, as his file has no bones for them: lids over the eyes, ribs out and in.
+- **Snorts**: standing as before, and now at a walk too, with a nod.
+- **The other horse** calls three times, and Naji whinnies back in between (`src/Friend.tsx`, `sound.answer`).
+- **The trailer** (`src/sag.ts`): the back of the bed and the top of the ramp sink on their springs under him, most by the tailgate.
+  The hitch, the front, the wheels and the ramp's foot stay. Hooves on it ring hollow (`sound.step(…, "metal")`).
+- **No stall doors** (`tools/stalls.mjs`, after `barn.mjs`, once): both are cut out of `farm.glb`, and he can walk into either stall.
+- **Hints** go 20 seconds after they first show, also if you left and came back meanwhile.
+- Reduced motion: he only blinks.
+
 ### A bigger barn, the card's edge and the neighbors (12-22-2026, later)
 
 - **The barn** (`tools/barn.mjs`, last in the chain, once, on fresh copies): the stalls' side is a foot further out and the

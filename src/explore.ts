@@ -1,6 +1,7 @@
 // Where Naji may go in Explore: on the farm's own ground (its height from the "Farm ground"
 // mesh), not off its edge, and not through the barn's walls, the trees, the fences or the trough. The bushes he steps on (bushes.ts).
 // Everything he bumps into is a circle or a thick line on the ground plan, never the real shapes.
+import { sag, share } from "./sag";
 import { MARTINS, OUTHOUSE } from "./privy";
 import { isBush } from "./bushes";
 import { Vector3, type Mesh } from "three";
@@ -23,6 +24,7 @@ const WHOLE = [[1.2, 0.22], [0.7, 0.34], [-0.6, 0.34], [-1.1, 0.2]];
 export type Farmland = {
   /** On the trailer or its ramp. */
   onTrailer: (x: number, z: number) => boolean;
+  alongTrailer: (x: number, z: number) => number | null;
   /** The step to where there is room to turn round, by a fence or in the barn. Null where there is room already. */
   roomy: (x: number, z: number) => { x: number; z: number } | null;
   /** The ground's height here, or NaN off the farm. */
@@ -108,7 +110,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     if (!bed) return null;
     const [s, w] = bedOwn(x, z);
     if (Math.abs(w) > bed.wide / 2 || s < -bed.long / 2 || s > bed.long / 2 + bed.ramp) return null;
-    return bed.at[1] + bed.lean[0] * s + bed.lean[1] * w + 0.012 + bed.deck * Math.min(1, 1 - (s - bed.long / 2) / bed.ramp);
+    return bed.at[1] + bed.lean[0] * s + bed.lean[1] * w + 0.012 + bed.deck * Math.min(1, 1 - (s - bed.long / 2) / bed.ramp) - sag.value * share(s, bed);
   };
   const height = (x: number, z: number) => Math.max(bare(x, z), onTrailer(x, z) ?? -Infinity);
   const bare = (x: number, z: number) => {
@@ -433,5 +435,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     const du = Math.min(L - 1.35, Math.max(1.35 - L, u)) - u, dv = (W - aisle) / 2 - v;
     return { x: du * cos - dv * sin, z: -(du * sin + dv * cos) };
   };
-  return { height, allowed, roomy, onTrailer: (x: number, z: number) => onTrailer(x, z) !== null, inBarn, inTree, indoors, putDown, moveTrough, guide, keepOut, pushOut, hop };
+  /** How far along the trailer a spot is, or null for off it. */
+  const alongTrailer = (x: number, z: number) => (onTrailer(x, z) === null ? null : bedOwn(x, z)[0]);
+  return { height, allowed, roomy, alongTrailer, onTrailer: (x: number, z: number) => onTrailer(x, z) !== null, inBarn, inTree, indoors, putDown, moveTrough, guide, keepOut, pushOut, hop };
 }

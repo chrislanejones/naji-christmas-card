@@ -9,6 +9,7 @@ import {
 import type { Farmland } from "./explore";
 import { HENS, makeFlock } from "./flock";
 import type { Drive } from "./Naji";
+import { hear } from "./mood";
 import { barnUp, pop } from "./pop";
 import { show } from "./show";
 import { sound } from "./sound";
@@ -233,6 +234,11 @@ function makeHens() {
   const m = new Matrix4(), q = new Quaternion(), e = new Euler(0, 0, 0, "YXZ"), at = new Vector3(), size = new Vector3();
   const him = { x: 1e6, z: 0, yaw: 0, pace: 0 };
   let clock = 0, talk = 2;
+  /** Where the hen nearest to him is. */
+  const nearest = () => {
+    const far = (h: { x: number; z: number }) => Math.hypot(h.x - him.x, h.z - him.z), hen = flock.hens.reduce((a, b) => (far(b) < far(a) ? b : a));
+    return [hen.x, hen.z] as const;
+  };
   return {
     mesh, shade, flock,
     step(dt: number, land: Farmland, drive: Drive, calm: boolean, free: boolean) {
@@ -241,12 +247,18 @@ function makeHens() {
       const moved = Math.hypot(drive.at.x - him.x, drive.at.z - him.z);
       him.pace += ((moved > 2 || dt <= 0 ? 0 : moved / dt) - him.pace) * Math.min(1, dt * 10);
       Object.assign(him, { x: drive.at.x, z: drive.at.z, yaw: drive.yaw });
-      if (!calm && dt > 0 && flock.step(dt, land, him, free)) sound.cluck(him.pace > 2 ? 1 : 0.6);
+      if (!calm && dt > 0 && flock.step(dt, land, him, free)) {
+        sound.cluck(him.pace > 2 ? 1 : 0.6);
+        hear("hens", ...nearest());
+      }
       talk -= dt;
       if (talk < 0) {
         talk = 1.5 + Math.random() * 4;
         const near = 1 - Math.min(...flock.hens.map((h) => Math.hypot(h.x - him.x, h.z - him.z))) / 9;
-        if (near > 0 && !calm) sound.mutter(near);
+        if (near > 0 && !calm) {
+          sound.mutter(near);
+          hear("cluck", ...nearest());
+        }
       }
       const up = Math.max(0.001, Math.min(1, pop.value * 6 - 5)) * barnUp() * SIZE;
       flock.hens.forEach((h, i) => {

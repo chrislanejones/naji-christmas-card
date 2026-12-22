@@ -10,6 +10,7 @@ import type { Farmland } from "./explore";
 import type { Drive } from "./Naji";
 import { pop } from "./pop";
 import { level } from "./strong";
+import { hear } from "./mood";
 import { sound } from "./sound";
 import type { Nose } from "./Vapors";
 
@@ -170,6 +171,7 @@ function makeIcicles(list: Hung[]) {
         if (s.at.y < (Number.isNaN(floor) ? -2 : floor + 0.05)) {
           s.state = "gone";
           if (!Number.isNaN(floor)) sound.tinkle(0.5 + s.long);
+          hear("ice", s.at.x, s.at.z);
           if (!Number.isNaN(floor)) bits.burst("ice", s.at.x, floor + 0.04, s.at.z, 0.05, 0.05, 4 + Math.round(s.long * 14), s.speed.x * 0.6, s.speed.z * 0.6);
         }
         put(i);

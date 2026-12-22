@@ -8,6 +8,16 @@ const MORE = 200; // and up to this much more
 const FOOT = [-0.75, 1.5, 0.5]; // how far a lifted leg folds: forward at the elbow, back at the knee, back at the fetlock
 const REST = new Vector3(0, 0.877, 0.481); // the way his neck points as he stands: up and forward
 
+/** Makes the function that turns a joint by a turn given as seen from his body, which faces `facing`. */
+export function makeTwist() {
+  const up = new Vector3(0, 1, 0), body = new Quaternion(), inBody = new Quaternion(), back = new Quaternion();
+  return (joint: Object3D, by: Quaternion, facing: number) => {
+    joint.parent!.updateWorldMatrix(true, false);
+    joint.parent!.getWorldQuaternion(inBody).premultiply(body.setFromAxisAngle(up, -facing)); // his body to the joint's parent
+    joint.quaternion.premultiply(inBody).premultiply(by).premultiply(back.copy(inBody).invert());
+  };
+}
+
 export function makeTwitch() {
   const some = (a: number, b: number) => a + Math.random() * (b - a);
   let wait = LEAST + some(0, MORE);
@@ -19,15 +29,10 @@ export function makeTwitch() {
   let into = 0, was = NaN; // how far he looks into a turn, and which way he faced
   const stood = Array.from({ length: 6 }, () => new Quaternion()); // his front legs, before they lifted
   let folded = false;
-  const to = new Vector3(), body = new Quaternion(), swing = new Quaternion(), parent = new Quaternion(), e = new Euler();
+  const to = new Vector3(), swing = new Quaternion(), e = new Euler(), turnBy = makeTwist();
+  let faces = 0;
   /** Turns a joint by `by`, given as seen from his body. */
-  const twist = (joint: Object3D, by: Quaternion) => {
-    joint.parent!.updateWorldMatrix(true, false);
-    joint.parent!.getWorldQuaternion(parent);
-    const inBody = parent.premultiply(body.invert()); // his body to the joint's parent
-    body.invert();
-    joint.quaternion.premultiply(inBody.clone().invert().multiply(by).multiply(inBody));
-  };
+  const twist = (joint: Object3D, by: Quaternion) => turnBy(joint, by, faces);
   return {
     /** For tests: start now. `at` holds him at one point of the circle. */
     go(count = 1, at?: number) {
@@ -48,10 +53,9 @@ export function makeTwitch() {
       folded = false;
       // Turning, he looks where he is going: his neck first, then his nose a little more.
       const by = Number.isNaN(was) || dt < 1e-4 ? 0 : Math.atan2(Math.sin(facing - was), Math.cos(facing - was)) / dt;
-      was = facing;
+      was = faces = facing;
       into += (Math.max(-1, Math.min(1, by / 2.2)) - into) * (1 - Math.exp(-dt * 5));
       if (Math.abs(into) > 0.002) {
-        body.setFromAxisAngle(to.set(0, 1, 0), facing);
         twist(neck, swing.setFromAxisAngle(to.set(0, 1, 0), 0.5 * into));
         twist(head, swing.setFromAxisAngle(to.set(0, 1, 0), 0.3 * into));
       }
@@ -77,7 +81,6 @@ export function makeTwitch() {
       const round = turn * Math.PI * 2;
       const side = Math.sin(round) * way * full;
       const back = (0.5 - 0.5 * Math.cos(round)) * full;
-      body.setFromAxisAngle(to.set(0, 1, 0), facing);
       to.set(0.95 * side, REST.y - 0.12 * back, REST.z + 0.1 * full - 1.65 * back).normalize();
       twist(neck, swing.setFromUnitVectors(REST, to));
       // His nose leads: out to the side and round toward his flank, up as it goes over the back.
