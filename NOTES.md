@@ -321,6 +321,20 @@ Not checked yet:
 - A real graphics card for the frame rate.
 - A real web host. The subfolder check ran on this laptop.
 
+### A bigger barn, the card's edge and the neighbors (12-22-2026, later)
+
+- **The barn** (`tools/barn.mjs`, last in the chain, once, on fresh copies): the stalls' side is a foot further out and the
+  stalls with it, so the aisle and the doorway are wider. It is turned to 17 degrees. The road's start, the painted ground, the
+  icicles and the two fences that end at it went along. `barnSize` in `scene.json` has the new sizes.
+- **No more spinning in there**: when the walls keep the view from swinging round behind him, he turns to where you point and
+  goes (`beside` in `src/World.tsx`).
+- **The doors** open as he comes and shut when he has gone. On Low they stay shut.
+- **The card stays in view** under the winter sky: its cream face and green edge lie in the snow (`makeMeadow` in `src/Sky.tsx`).
+- **The neighbors** (`src/house.ts`): a gravel turning circle 20 feet off the card by the trailer, its road to a white house with
+  a silo, and far behind them a yellow house, a water tower and, to the north, a red barn. On High there is a large shed by the turning circle too. One draw; the road is painted by the
+  snow's shader. He can't leave the card.
+- **The outhouse** (`src/Outhouse.tsx`, place in `src/privy.ts`): brown, between the hens' fence and the fir, and solid.
+
 ### Winter sky, light, turns and the trailer (12-22-2026)
 
 - **The sky** (`src/Sky.tsx`, colors in `src/air.ts`) comes in when the camera is low or Naji is out. The green table stays
@@ -335,7 +349,7 @@ Not checked yet:
   trailer, and eases out if he is closer. His turning builds up and eases off (`rate`), so nothing jerks.
 - **The trailer** (`src/Trailer.tsx`): 7 feet, one axle, open sides, ramp down, a hitch and no truck. It leans with the hill.
   Its boards, tread plate and tires are pictures drawn as it loads. About 5,600 triangles on High. Naji can walk up the
-  ramp and back down (`onTrailer` in `src/explore.ts`); its sides, bales and hitch are solid, and nothing on it moves. On Low the ramp is closed to him.
+  ramp and back down (`onTrailer` in `src/explore.ts`); its sides, front board and hitch are solid. He can knock its two bales off (`src/load.ts`, `src/hay.ts`), but the trailer never moves. On Low the ramp is closed to him.
 
 ## Code notes
 

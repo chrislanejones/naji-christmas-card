@@ -39,6 +39,7 @@ import type { TreatGame } from "./Treat";
 import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
 import { Barrow } from "./Barrow";
+import { Outhouse } from "./Outhouse";
 import { Trailer } from "./Trailer";
 import { makeBarrow } from "./muck";
 import { makeBushes } from "./bushes";
@@ -531,12 +532,13 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     // Left or right alone turns him tightly for as long as it is held. Neither minds a fence: it only pushes him off a little.
     let moved;
     const push = Math.hypot(ride.x, ride.z), low = ride.z > 0.3 * push;
-    // In the barn the view can't always swing round behind him, for the walls. So there it is only ever: turn to where you
-    // point, the short way, and go. Or he would turn and turn on the spot, waiting for the view to come round.
+    // In the barn the view can't always swing round behind him, for the walls. When it can't, it is only ever: turn to where
+    // you point, the short way, and go. Or he would turn and turn on the spot, waiting for the view to come round.
     const inside = land.inBarn(d.at.x, d.at.z), seen = Math.atan2(eye.x - d.at.x, eye.z - d.at.z);
     const off = Math.atan2(ride.x, ride.z) + seen - me.facing, short = Math.atan2(Math.sin(off), Math.cos(off)); // from where he faces to where you point
     if (about.current && ride.z <= 0.1 * push) about.current = null;
-    if (inside && !about.current && push > 0.3 && low && (ride.thumb || Math.abs(ride.x) > 0.5 * ride.z)) {
+    const beside = inside && Math.cos(seen - me.facing) > -0.55; // the view is not behind him
+    if (beside && !about.current && push > 0.3 && low && (ride.thumb || Math.abs(ride.x) > 0.5 * ride.z)) {
       about.current = { way: Math.sign(short) || 1, goal: me.facing + short, done: Math.abs(short) < 0.5, stuck: 0 };
     } else if (!about.current && push > 0.3 && low && (ride.thumb || Math.abs(ride.x) > 0.5 * ride.z)) {
       // Straight back: he turns to the side with more room.
@@ -546,8 +548,8 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     }
     const left = about.current ? about.current.goal - me.facing : 0;
     if (about.current && left * about.current.way < 0.05) about.current.done = true;
-    const corner = inside && !about.current && push > 0.3 && !low && Math.abs(short) > (tight.current ? 0.35 : 0.9);
-    const wheeling = about.current ? !about.current.done : inside ? corner : push > 0.3 && !low && Math.abs(ride.x) > (tight.current ? 0.65 : 0.85) * push; // a thumb wavers: once turning, he keeps at it
+    const corner = beside && !about.current && push > 0.3 && !low && Math.abs(short) > (tight.current ? 0.35 : 0.9);
+    const wheeling = about.current ? !about.current.done : beside ? corner : push > 0.3 && !low && Math.abs(ride.x) > (tight.current ? 0.65 : 0.85) * push; // a thumb wavers: once turning, he keeps at it
     tight.current = wheeling;
     if (wheeling) me.rate = 0;
     if (!wheeling) me.spin -= me.spin * Math.min(1, dt * 9);
@@ -890,6 +892,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
         {strong && <primitive object={hay.mesh} />}
         <Barrow barrow={barrow} land={getLand} />
         {scene.trailer && <Trailer spot={scene.trailer} />}
+        <Outhouse />
         {strong && <IceSheet file={urls.farm} />}
         {scene.icicles && <Icicles list={scene.icicles} land={getLand} bits={bits} drive={drive} nose={nose} free={explore} />}
         {level > 0 && <Prints land={getLand} pressRef={press} />}

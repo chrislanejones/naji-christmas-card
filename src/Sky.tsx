@@ -11,6 +11,7 @@ import {
 import { AIR, SEEN, air } from "./air";
 import { SPREAD, Y } from "./card";
 import type { Farmland } from "./explore";
+import { LANE, makeHouse } from "./house";
 import { peel, show, TIME } from "./show";
 import { level, strong } from "./strong";
 
@@ -148,6 +149,7 @@ function makeMeadow() {
     fragmentShader: /* glsl */ `
       ${AIR}
       ${NOISE}
+      ${LANE}
       uniform float uNear;
       varying vec3 vAt, vN;
       void main() {
@@ -160,6 +162,18 @@ function makeMeadow() {
         float drifts = drift(vAt.xz * vec2(0.22, 0.5)) * 0.6 + drift(vAt.xz * 1.3) * 0.4 * (1.0 - smoothstep(20.0, 60.0, far));
         c = mix(c, SHADED, 0.22 * smoothstep(0.45, 0.8, drifts));
         c = mix(c, mix(SNOWS, HORIZON, 0.35 * warm), smoothstep(15.0, 130.0, far));
+        // The neighbors' gravel, plowed: the snow heaped along it, two tracks, and snow left between them (house.ts).
+        vec2 track = lane(vAt.xz);
+        if (track.x < 2.0) {
+          float px = max(fwidth(track.x), 0.02), rag = track.x + 0.35 * (drift(vAt.xz * 1.7) - 0.5);
+          float stones = drift(vAt.xz * 7.0) * 0.6 + drift(vAt.xz * 19.0) * 0.4;
+          vec3 gravel = mix(vec3(0.56, 0.52, 0.47), vec3(0.74, 0.70, 0.64), mix(0.5, stones, 1.0 - smoothstep(12.0, 45.0, far)));
+          float left = 0.34 * (1.0 - smoothstep(0.1, 0.75, track.y + 0.5 * (drift(vAt.xz * 2.3) - 0.5)));
+          gravel = mix(mix(gravel, SNOWS, left), HORIZON, 0.35 * smoothstep(25.0, 130.0, far));
+          c = mix(c, SHADED * 0.96, 0.55 * (1.0 - smoothstep(0.0, 0.5 + px, abs(rag - 0.25))));
+          c = mix(c, vec3(0.97, 0.98, 1.0), 0.6 * (1.0 - smoothstep(0.0, 0.45 + px, abs(rag - 0.8))));
+          c = mix(gravel, c, smoothstep(-px, px, rag));
+        }
         // The card's own shade on it, longer on the side away from the sun.
         vec2 past = abs(vAt.xz + SUN.xz * 0.35 - vec2(${SPREAD.x.toFixed(1)}, ${SPREAD.z.toFixed(1)})) - vec2(${(SPREAD.w / 2).toFixed(1)}, ${(SPREAD.h / 2).toFixed(1)});
         c *= mix(vec3(0.62, 0.69, 0.79), vec3(1.0), smoothstep(-0.25, 0.4, length(max(past, 0.0)) + min(max(past.x, past.y), 0.0)));
@@ -234,7 +248,8 @@ type Props = Look & { table: string };
 
 function makeSky(table: string) {
   const dome = makeDome(table), meadow = makeMeadow(), flare = strong ? makeFlare() : null;
-  const all = flare ? [dome.mesh, meadow, flare.mesh] : [dome.mesh, meadow];
+  const house = makeHouse(near, LIES);
+  const all = flare ? [dome.mesh, meadow, house, flare.mesh] : [dome.mesh, meadow, house];
   const way = new Vector3();
   return {
     all,
@@ -249,9 +264,10 @@ function makeSky(table: string) {
       air.value += Math.max(-most, Math.min(most, want - air.value));
       near.value = out ? air.value : Math.min(air.value, 1 - smooth(0.26, 0.42, steep));
       dome.mesh.visible = air.value > 0.002;
-      meadow.visible = near.value > 0.002;
+      meadow.visible = house.visible = near.value > 0.002;
       // Once it is all there it is drawn like any ground.
       meadow.material.depthWrite = near.value > 0.5;
+      house.material.depthWrite = near.value > 0.02;
       dome.uniforms.uTime.value += Math.min(0.1, delta);
       dome.uniforms.uBack.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse);
       if (flare) {
