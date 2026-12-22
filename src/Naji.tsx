@@ -3,7 +3,6 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import {
   Euler,
-  Matrix4,
   Mesh,
   MeshStandardMaterial,
   Quaternion,
@@ -17,6 +16,7 @@ import {
 import type { Nose } from "./Vapors";
 import { sewn } from "./cloth";
 import { brushed } from "./strands";
+import { makeLegs } from "./legs";
 import { level } from "./strong";
 import { makeTwitch } from "./twitch";
 
@@ -29,15 +29,13 @@ const TURN = 2.6; // radians a second
 const HOOVES = ["Front_hoofL", "Front_hoofR", "Hind_hoofL", "Hind_hoofR"];
 const spot = new Vector3();
 const nod = new Quaternion();
-const facing = new Matrix4();
+const tilted = new Quaternion();
+const MIDDLE = 1.1; // how high the middle of his body is: he tips about it, so his feet stay under him
 const turned = new Euler();
 const ACROSS = new Vector3(1, 0, 0);
 
-/**
- * In Blender his tail goes up and then straight down, like a wrench. This spreads that one sharp bend over all
- * six joints: how much further each one tips up, in degrees, standing and at a gallop, when it streams out more.
- */
-const TAIL = [[-34, -20], [8, 12], [20, 20], [16, 14], [0, -2], [-10, -13]].map((pair) => pair.map((a) => (a * Math.PI) / 180));
+/** How much further each joint of his tail tips up than in Blender, in degrees, standing and at a gallop, when it streams out. */
+const TAIL = [[-4, 0], [0, 8], [0, 16], [0, 12], [0, 2], [0, -8]].map((pair) => pair.map((a) => (a * Math.PI) / 180));
 
 /** Which way he should go, flat on the ground. All zeros means stand still. */
 export type Heading = { x: number; z: number };
@@ -119,19 +117,11 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     return found;
   }, [scene]);
 
-  // Each leg's joints between its top and its hoof, in the order of `hooves`.
-  const legs = useMemo(
-    () =>
-      hooves.map((hoof) => {
-        const joints: Object3D[] = [];
-        for (let part = hoof.parent; part && joints.length < 3; part = part.parent) joints.push(part);
-        return { joints, posed: joints.map(() => new Vector3()), moved: false, by: 0 };
-      }),
-    [hooves],
-  );
+  const legs = useMemo(() => makeLegs(hooves), [hooves]);
 
   const neck = useMemo(() => scene.getObjectByName("Neck"), [scene]);
   const head = useMemo(() => scene.getObjectByName("Head"), [scene]);
+  const front = useMemo(() => ["L", "R"].flatMap((s) => [`Radius${s}`, `Front_cannon${s}`, `Front_pastern${s}`].flatMap((name) => scene.getObjectByName(name) ?? [])), [scene]);
   const posed = useRef<Quaternion>(null);
   const held = useRef<Quaternion>(null); // his head, before the twitch
   const twitch = useMemo(() => makeTwitch(), []);
@@ -198,10 +188,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     if (neck && posed.current) neck.quaternion.copy(posed.current);
     if (head && held.current) head.quaternion.copy(held.current);
     if (tailWas.current) tail.forEach((joint, i) => joint.quaternion.copy(tailWas.current![i]));
-    for (const leg of legs) {
-      if (leg.moved) leg.joints.forEach((joint, i) => joint.position.copy(leg.posed[i]));
-      leg.moved = false;
-    }
+    legs.undo();
     mixer.update(0);
     if (neck) {
       (posed.current ??= new Quaternion()).copy(neck.quaternion);
@@ -209,7 +196,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
     }
     if (neck && head) {
       (held.current ??= new Quaternion()).copy(head.quaternion);
-      twitch.step(Math.min(delta, 0.05), Math.abs(d.full) < 0.02, neck, head, d.yaw);
+      twitch.step(Math.min(delta, 0.05), Math.abs(d.full) < 0.02, neck, head, d.yaw, front);
     }
     tailWas.current ??= tail.map(() => new Quaternion());
     const fast = Math.min(1, Math.abs(d.full));
@@ -217,47 +204,29 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
       tailWas.current![i].copy(joint.quaternion);
       joint.quaternion.multiply(nod.setFromAxisAngle(ACROSS, TAIL[i][0] * (1 - fast) + TAIL[i][1] * fast));
     });
-    // On a hill his body follows the slope but his legs stay upright, as a real horse's do. So he is
-    // sheared to the ground, not tipped: every point goes up by the slope under it.
+    // First as if the ground were level, to see where each foot belongs. Then his body, stiff as it is, goes
+    // up or down the hill, only half as far over to the side as the hill is, and his legs do the rest (legs.ts).
     const gx = d.slope * Math.sin(d.yaw) + d.side * Math.cos(d.yaw);
     const gz = d.slope * Math.cos(d.yaw) - d.side * Math.sin(d.yaw);
-    place.current.matrixAutoUpdate = false;
-    place.current.matrix
-      .set(1, 0, 0, d.at.x, gx, 1, gz, d.at.y, 0, 0, 1, d.at.z, 0, 0, 0, 1)
-      .multiply(facing.makeRotationFromEuler(turned.set(d.pitch, d.yaw, 0, "YXZ")));
+    const body = place.current;
+    body.matrixAutoUpdate = false;
+    body.matrix.makeRotationFromEuler(turned.set(d.pitch, d.yaw, 0, "YXZ")).setPosition(d.at);
     lift.current.rotation.z = d.lean;
     lift.current.position.y = 0;
     if (d.full < 1 && hooves.length) {
-      place.current.updateMatrixWorld(true);
-      const lowest = Math.min(...hooves.map((hoof) => hoof.getWorldPosition(spot).y - gx * (spot.x - d.at.x) - gz * (spot.z - d.at.z))) - d.at.y;
+      body.updateMatrixWorld(true);
+      const lowest = Math.min(...hooves.map((hoof) => hoof.getWorldPosition(spot).y)) - d.at.y;
       lift.current.position.y = (HOOF_JOINT - lowest) * Math.min(1, (1 - d.full) * 4);
     }
-    if (d.uneven) reach(d.uneven);
+    body.updateMatrixWorld(true);
+    legs.look();
+    tilted.setFromEuler(turned.set(d.pitch - Math.atan(d.slope), d.yaw, 0.5 * Math.atan(d.side), "YXZ"));
+    spot.set(0, MIDDLE, 0).applyQuaternion(tilted);
+    body.matrix.makeRotationFromQuaternion(tilted).setPosition(d.at.x - spot.x, d.at.y + MIDDLE - spot.y, d.at.z - spot.z);
+    body.updateMatrixWorld(true);
+    legs.stand(body, d.yaw, gx, gz, d.at, d.uneven, Math.min(delta, 0.05));
     writeFeet();
   });
-
-  /**
-   * A hill is never one straight slope: over its top his far feet would hang in the air, and in a dip they
-   * would sink. So each leg gets a little longer or shorter, to the ground right under its own hoof.
-   */
-  function reach(uneven: (x: number, z: number) => number) {
-    place.current!.updateMatrixWorld(true);
-    legs.forEach((leg, i) => {
-      hooves[i].getWorldPosition(spot);
-      const by = uneven(spot.x, spot.z);
-      leg.by = Number.isNaN(by) ? 0 : Math.max(-0.3, Math.min(0.3, by));
-      leg.joints.forEach((joint, j) => {
-        leg.posed[j].copy(joint.position);
-        // A third of it at each joint. Straight up in the world, seen from the joint's own parent.
-        const up = matrix.copy(joint.parent!.matrixWorld).invert().elements;
-        const third = leg.by / leg.joints.length;
-        joint.position.x += up[4] * third;
-        joint.position.y += up[5] * third;
-        joint.position.z += up[6] * third;
-      });
-      leg.moved = true;
-    });
-  }
 
   function writeFeet() {
     if (!feet || !place.current) return;
@@ -306,7 +275,6 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
 
 /** Seen from his head joint: y runs down his face to his lips, z back to his jaw. */
 const NOSTRILS = [-1, 1].map((side) => ({ at: new Vector3(side * 0.06, 0.56, 0.01), way: new Vector3(side * 0.35, 1, -0.1) }));
-const matrix = new Matrix4();
 const HOOF_JOINT = 0.055; // how high that joint sits when he stands
 const FIELD = 60;
 const clamp = (n: number) => Math.max(-FIELD, Math.min(FIELD, n));

@@ -9,10 +9,11 @@ import { pop } from "./pop";
 import { show } from "./show";
 import { strong } from "./strong";
 import { hash, makeVapor } from "./vapor";
+import { sound } from "./sound";
 
 /** His nostrils in the world, left and right, and which way they blow. Naji writes them every frame. */
 export type Nose = { at: Vector3; way: Vector3 }[];
-type Drive = { full: number; strides: number };
+type Drive = { full: number; strides: number; at: Vector3 };
 
 const EVERY = 0.03; // seconds between puffs while he breathes out
 const REST = 3.4; // seconds a breath takes, standing
@@ -22,9 +23,10 @@ function makeVapors() {
   const steam = strong ? makeVapor({ pool: 120, life: 3.2, small: 0.12, big: 0.5, thick: 0.2, drag: 2, rise: 0.27 }) : null;
   const was = new Vector3(), going = new Vector3(), at = new Vector3(), push = new Vector3();
   let last = -1, due = 0, wisp = 0, n = 0;
+  let blow = 0, ran = 0, wait = 6, breathing = false; // his snort: how much of it is left, how winded he is, and when the next one is due
   return {
     things: steam ? [breath.points, steam.points] : [breath.points],
-    step(t: number, scale: number, nose: Nose, { full, strides }: Drive) {
+    step(t: number, scale: number, nose: Nose, { full, strides, at: here }: Drive, inside: (x: number, z: number) => boolean) {
       breath.draw(t, scale);
       steam?.draw(t, scale);
       const dt = t - last;
@@ -40,14 +42,32 @@ function makeVapors() {
 
       const run = Math.abs(full) > 0.25;
       const out = run ? strides - Math.floor(strides) < 0.5 : (t / REST) % 1 < 0.3;
-      due = out ? due + dt : 0;
-      if (due >= EVERY) {
+      const pace = Math.min(1, Math.abs(full));
+      sound.air(pace, inside(here.x, here.z));
+      if (out && !breathing) sound.breath(run ? 0.45 + 0.55 * pace : 0.12 + 0.35 * ran);
+      breathing = out;
+      // He blows now and then as he stands, and soon after a good run.
+      if (run) {
+        ran = Math.min(1, ran + dt / 6);
+        wait = Math.min(wait, 1.2 + 9 * (1 - ran));
+      } else {
+        wait -= dt;
+        ran = Math.max(0, ran - dt / 12);
+      }
+      if (wait < 0) {
+        wait = 14 + 20 * hash(n + 0.9);
+        blow = 0.5;
+        sound.snort(0.7 + 0.3 * ran);
+      }
+      blow = Math.max(0, blow - dt);
+      due = out || blow > 0 ? due + dt : 0;
+      if (due >= (blow > 0 ? EVERY / 2 : EVERY)) {
         due = 0;
         for (const from of nose) {
           n++;
           push.set(hash(n) - 0.5, hash(n + 0.3) - 0.5, hash(n + 0.6) - 0.5).multiplyScalar(0.4);
           // It leaves with his own speed and the air stops it, so at a gallop it streams back past his cheeks.
-          breath.puff(from.at, push.addScaledVector(from.way, run ? 2 : 0.9).add(going), t);
+          breath.puff(from.at, push.addScaledVector(from.way, blow > 0 ? 2.6 : run ? 2 : 0.9).add(going), t);
         }
       }
 
@@ -75,12 +95,12 @@ function makeVapors() {
   };
 }
 
-export function Vapors({ nose, ground }: { nose: Nose; ground: { current: Drive } }) {
+export function Vapors({ nose, ground, inside }: { nose: Nose; ground: { current: Drive }; inside: (x: number, z: number) => boolean }) {
   const air = useMemo(() => makeVapors(), []);
   useEffect(() => () => air.drop(), [air]);
   useFrame(({ camera, size, viewport }) => {
     const fov = (camera as { fov?: number }).fov ?? 40;
-    air.step(show.t, (size.height * viewport.dpr) / (2 * Math.tan(fov * (Math.PI / 360))), nose, ground.current);
+    air.step(show.t, (size.height * viewport.dpr) / (2 * Math.tan(fov * (Math.PI / 360))), nose, ground.current, inside);
   });
   return air.things.map((thing) => <primitive key={thing.uuid} object={thing} />);
 }

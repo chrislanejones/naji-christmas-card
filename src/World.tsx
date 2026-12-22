@@ -35,6 +35,7 @@ import { makeFarmland, type Farmland, type Stance } from "./explore";
 import { makeHay } from "./hay";
 import { Barrow } from "./Barrow";
 import { makeBarrow } from "./muck";
+import { makeBushes } from "./bushes";
 import { Hens } from "./Hens";
 import { Icicles } from "./Icicles";
 import { IceSheet } from "./IceSheet";
@@ -46,7 +47,7 @@ import { breeze } from "./strands";
 import { extras, level, strong, timeFrame } from "./strong";
 import { Vapors, type Nose } from "./Vapors";
 import { look, ride } from "./ride";
-import { upClose } from "./road";
+import { offRoad, upClose } from "./road";
 import { barnUp, pop, popUp } from "./pop";
 import { download, type Urls } from "./downloads";
 import { makeRoad, makeRun, smooth, smoother, type SceneData } from "./scene";
@@ -224,6 +225,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     [scene, bits],
   );
   const barrow = useMemo(() => makeBarrow(), []);
+  const bushes = useMemo(() => makeBushes(), []);
   const lastT = useRef(0);
   const lastPop = useRef(0);
   const ball = useRef<BallGame | null>(null);
@@ -278,6 +280,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     if (rodeLast.current) {
       hay.reset(); // back to the card: the hay is stacked again
       barrow.reset();
+      bushes.reset();
       ball.current?.reset();
       treat.current?.reset();
       broke.current = [];
@@ -398,10 +401,10 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   const getTreat = useCallback((game: TreatGame | null) => void (treat.current = game), []);
   const getBall = useCallback((game: BallGame | null) => void (ball.current = game), []);
 
-  /** Explore: the sound of a hoof, duller in the snow than on the barn's floor. */
+  /** Explore: the sound of a hoof: it crunches in the snow, thuds on the road and knocks on the barn's floor. */
   function stepSound(hard: number) {
     const { x, z } = drive.current.at;
-    sound.step(hard, farmland.current?.inBarn(x, z) ?? false);
+    sound.step(hard, farmland.current?.inBarn(x, z) ? "barn" : offRoad(x, z) < 0.75 ? "road" : "snow");
   }
 
   function setTankUp() {
@@ -470,7 +473,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     d.full = 1;
     if (j.t < 1) return;
     jump.current = null;
-    sound.thud(0.5);
+    sound.land(1);
   }
 
   /** The first bale to break had a treat in it, and he picks it up by walking into it. */
@@ -481,6 +484,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     const { x, z } = drive.current.at;
     if (!treat.current?.take(x, z)) return;
     sound.treat();
+    setTimeout(() => sound.nicker(), 900);
     onFound("You found the hidden treat!");
   }
 
@@ -493,6 +497,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     if (!rodeLast.current) {
       hay.reset();
       barrow.reset();
+      bushes.reset();
       Object.assign(me, { effort: 0, facing: d.yaw, lean: 0 });
       sprint.current = 0;
       jump.current = null;
@@ -503,6 +508,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       flyOn(land, dt);
       hay.step(dt, land);
       barrow.step(dt, land);
+      bushes.step(dt, d.at, me.facing, [], trodOn);
       ball.current?.step(dt, land, hay);
       stepIce(dt);
       spillTank(dt);
@@ -615,9 +621,17 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     const here = land.height(d.at.x, d.at.z);
     d.yaw = me.facing;
     seat(Number.isNaN(here) ? d.at.y : here + land.hop(d.at.x, d.at.z), dt, level === 0);
+    bushes.step(dt, d.at, me.facing, BODY, trodOn);
     d.lean = me.lean;
     d.strides += strides;
     d.full = Math.min(1, Math.abs(me.effort));
+  }
+
+  /** He has stepped on a bush: its snow flies. */
+  function trodOn(x: number, z: number, reach: number) {
+    const y = farmland.current?.height(x, z) || 0, way = riding.current.facing;
+    sound.bush(1);
+    bits.burst("snow", x, y + 0.35, z, reach * 0.8, reach * 0.8, strong ? 26 : 12, Math.sin(way) * 0.8, Math.cos(way) * 0.8);
   }
 
   /** Explore: the camera rides along behind him; drag to look around him. View horse: it circles him, close by. */
@@ -800,8 +814,8 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
         <group position-y={-Y.inner}>
           <Words file={urls.words} shadeFile={urls.shade} write={write} />
           <Naji drive={drive} file={urls.naji} feet={feet} nose={nose} />
-          {level > 0 && !calm && <Vapors nose={nose} ground={drive} />}
-          <Kicks feet={feet} ground={drive} onStep={explore ? stepSound : undefined} press={press} inside={underRoof} />
+          {level > 0 && !calm && <Vapors nose={nose} ground={drive} inside={underRoof} />}
+          <Kicks feet={feet} ground={drive} onStep={explore || visit ? stepSound : undefined} press={press} inside={underRoof} />
         </group>
       </group>
       <group ref={extra} visible={false}>

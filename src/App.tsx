@@ -48,7 +48,7 @@ export function App({ name, from }: { name: string; from: string }) {
   const [music, setMusic] = useState(false); // starts as the card is clicked open, unless they have turned it off
   const [played, setPlayed] = useState(false); // the song has played through: the button offers it again
   const [quiet, setQuiet] = useState(false); // they turned Music off, before opening or after: it stays off
-  const [sounds, setSounds] = useState(false); // the same, for hooves and hay in Explore
+  const [sounds, setSounds] = useState(true); // hooves, wind and the rest, wherever you are down with him: on until they turn it off
   const [barn, setBarn] = useState(false); // the sign, the portrait, the TV and the ball
   const [hint, setHint] = useState(true); // how to ride, until it is closed or times out
   const [viewing, setViewing] = useState(false); // View horse: turning round him
@@ -70,11 +70,6 @@ export function App({ name, from }: { name: string; from: string }) {
       setPlayed(true);
     });
   };
-  const playSounds = (on: boolean) => {
-    setSounds(on);
-    sound.effects(on);
-  };
-
   const openCard = () => {
     if (open) return;
     setOpen(true);
@@ -90,7 +85,6 @@ export function App({ name, from }: { name: string; from: string }) {
 
   const closeCard = () => {
     playMusic(false);
-    playSounds(false);
     setOpen(false);
     setExploring(false);
     setViewing(false);
@@ -197,6 +191,7 @@ export function App({ name, from }: { name: string; from: string }) {
     setViewing(true);
   };
   const away = exploring || viewing;
+  useEffect(() => sound.effects(away && sounds), [away, sounds]);
   const goBack = () => {
     setExploring(false);
     setViewing(false);
@@ -391,8 +386,8 @@ export function App({ name, from }: { name: string; from: string }) {
           </div>
           {canPlay && (
             <div className="sound">
-              {exploring && (
-                <button aria-pressed={sounds} aria-label="Sounds" title={sounds ? "Turn the sounds off" : "Turn the sounds on"} onClick={() => playSounds(!sounds)}>
+              {away && (
+                <button aria-pressed={sounds} aria-label="Sounds" title={sounds ? "Turn the sounds off" : "Turn the sounds on"} onClick={() => setSounds(!sounds)}>
                   {sounds ? <Volume2 /> : <VolumeOff />}
                   <span>Sounds</span>
                 </button>

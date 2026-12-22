@@ -1,10 +1,10 @@
-// The muck barrow's looks (muck.ts is what it does): a green tray on one wheel, the heap, and the shovel. About 6,800
+// The muck barrow's looks (muck.ts is what it does): a green tray on one wheel, the heap, and the shovel. About 6,100
 // triangles in four draws, for everyone.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {
-  BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, IcosahedronGeometry, InstancedMesh, LatheGeometry,
-  Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, TorusGeometry, TubeGeometry, Vector2, Vector3,
+  BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, InstancedMesh, LatheGeometry,
+  Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, ShaderMaterial, TorusGeometry, TubeGeometry, Vector2, Vector3,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { LUMPS, type MuckBarrow } from "./muck";
@@ -240,22 +240,70 @@ function shovelShape() {
   return joined(parts);
 }
 
-/** One lump: a squashed ball, brown, with a powder of snow on its head. */
-function lumpShape() {
-  const shape = new IcosahedronGeometry(1, 0);
-  shape.scale(1, 0.8, 1).rotateX(0.55);
-  const at = shape.getAttribute("position"), color: number[] = [], c = new Color();
-  for (let i = 0; i < at.count; i++) {
-    const y = at.getY(i);
-    c.set(y > 0.62 ? "#d9d2ca" : y > 0.2 ? "#5f4226" : "#38230f");
-    color.push(c.r, c.g, c.b);
-  }
-  shape.setAttribute("color", new Float32BufferAttribute(color, 3));
-  // Round, not cut like a gem: each corner catches light as if the lump were a ball.
-  const n = new Float32Array(at.count * 3), v = new Vector3();
-  for (let i = 0; i < at.count; i++) v.fromBufferAttribute(at, i).normalize().toArray(n, i * 3);
-  shape.setAttribute("normal", new BufferAttribute(n, 3));
-  return shape;
+/**
+ * The lumps: each a square that always faces the eye, drawn as a ball, so 2 triangles each and rounder than 20 made them.
+ * They know how deep each dot of the ball lies, so they sink into one another and into the snow as real balls would.
+ */
+function makeLumps() {
+  const square = new BufferGeometry();
+  square.setAttribute("position", new Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
+  square.setIndex([0, 1, 2, 0, 2, 3]);
+  const vertexShader = /* glsl */ `
+    varying vec2 vAt;
+    varying vec3 vMid;
+    varying float vSize;
+    varying mat3 vTurn;
+    void main() {
+      vAt = position.xy;
+      vSize = max(length(instanceMatrix[0].xyz), 1e-5);
+      vTurn = mat3(instanceMatrix) / vSize;
+      vMid = (modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+      gl_Position = projectionMatrix * vec4(vMid + vec3(position.xy * vSize, 0.0), 1.0);
+    }`;
+  const look = new ShaderMaterial({
+    vertexShader,
+    fragmentShader: /* glsl */ `
+      uniform mat4 projectionMatrix;
+      varying vec2 vAt;
+      varying vec3 vMid;
+      varying float vSize;
+      varying mat3 vTurn;
+      float hash(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+      float bumps(vec3 p) {
+        vec3 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+          mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+      }
+      void main() {
+        // Each its own shape: the edge wanders a little as it goes round, and turns with the lump.
+        vec3 rim = (vec3(normalize(vAt + 1e-4), 0.0) * mat3(viewMatrix)) * vTurn;
+        float own = hash(floor(vec3(vSize * 9000.0))) * 40.0;
+        float round = 0.86 + 0.14 * bumps(rim * 1.6 + own), far = length(vAt) / round;
+        if (far > 1.0) discard;
+        vec3 seen = vec3(vAt / round, sqrt(1.0 - far * far));
+        vec4 deep = projectionMatrix * vec4(vMid + seen * vSize * 0.92, 1.0);
+        gl_FragDepth = deep.z / deep.w * 0.5 + 0.5;
+        vec3 n = seen * mat3(viewMatrix); // in the world
+        vec3 at = n * vTurn;              // on the lump
+        // Chewed hay: coarse, with paler stalks in it.
+        float grain = bumps(at * 5.0 + own), fine = bumps(at * 17.0 + own), stalk = bumps(at * vec3(5.0, 26.0, 9.0) + own);
+        vec3 color = mix(vec3(0.20, 0.125, 0.065), vec3(0.42, 0.29, 0.155), 0.65 * grain + 0.35 * fine);
+        color = mix(color, vec3(0.66, 0.54, 0.31), 0.7 * smoothstep(0.70, 0.80, stalk));
+        n = normalize(n + (vec3(fine, grain, stalk) - 0.5) * 0.45);
+        float sun = max(0.0, dot(n, vec3(-0.453, 0.665, 0.593)));
+        // A powder of snow, on what was its top while it lay in the barrow.
+        float snow = smoothstep(0.80, 1.08, at.y + 0.42 * at.z + 0.55 * (grain - 0.5) + 0.75 * (fine - 0.5));
+        color = mix(color, vec3(0.93, 0.95, 0.98), snow * 0.92);
+        color *= 0.50 + 0.22 * n.y + 0.62 * sun;
+        gl_FragColor = vec4(min(color, 1.0), 1.0);
+      }`,
+  });
+  const heap = new InstancedMesh(square, look, LUMPS);
+  heap.instanceMatrix.setUsage(DynamicDrawUsage);
+  // Their shadows are round too.
+  heap.customDepthMaterial = new ShaderMaterial({ vertexShader, fragmentShader: "varying vec2 vAt; void main() { if (length(vAt) > 0.92) discard; gl_FragColor = vec4(1.0); }" });
+  return heap;
 }
 
 /** The soft shade on the snow under it: his own shadow light only reaches round him. It falls away from the sun. */
@@ -277,8 +325,7 @@ function shadeShape() {
 function makeLook() {
   const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75, side: DoubleSide });
   const tray = new Mesh(barrowShape(), paint), shovel = new Mesh(shovelShape(), paint);
-  const heap = new InstancedMesh(lumpShape(), paint, LUMPS);
-  heap.instanceMatrix.setUsage(DynamicDrawUsage);
+  const heap = makeLumps();
   const shade = new Mesh(shadeShape(), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }));
   shade.renderOrder = 2;
   const parts = [tray, shovel, heap, shade];
@@ -312,6 +359,8 @@ function makeLook() {
     drop() {
       for (const part of parts) part.geometry.dispose();
       heap.dispose();
+      heap.material.dispose();
+      heap.customDepthMaterial?.dispose();
       paint.dispose();
       shade.material.dispose();
     },

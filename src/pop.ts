@@ -4,6 +4,7 @@
 // Fast devices get a real pop-up book: everything swings up from lying flat, the barn as a folding
 // box, and rocks a little before it stands still. Elsewhere each part just grows up.
 import { Matrix4, type Material } from "three";
+import { bent, BUSH_ORDER } from "./bushes";
 import { Y } from "./card";
 import { open, slosh, tank } from "./ice";
 import { strong } from "./strong";
@@ -46,6 +47,7 @@ export function popUp<M extends Material>(material: M, part: Part) {
     if (part === "ice") shader.uniforms.uSlosh = { value: slosh };
     const tips = strong && (part === "tagged" || part === "ice"); // the water tank can go over
     if (tips) Object.assign(shader.uniforms, { uTank: { value: tank.tank }, uJug: { value: tank.jug }, uSpilt: tank.spilt, uBroken: open.broken });
+    if (part === "tagged") shader.uniforms.uBent = { value: bent };
     const tagged = part === "tagged" || part === "hay" || part === "ice";
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -53,6 +55,7 @@ export function popUp<M extends Material>(material: M, part: Part) {
         /* glsl */ `#include <common>
         uniform float uPop;
         ${tagged ? "attribute vec2 _pop;" : ""}
+        ${part === "tagged" ? `uniform vec4 uBent[${bent.length}];` : ""}
         ${part === "ice" ? "attribute vec2 _mid; uniform vec4 uSlosh;" : ""}
         ${tips ? "uniform mat4 uTank; uniform mat4 uJug; uniform float uSpilt; uniform float uBroken;" : ""}
         ${part === "hay" ? `attribute float _cap; uniform mat4 uBales[${BALES}]; uniform float uCaps[${BALES}];` : ""}
@@ -67,6 +70,7 @@ export function popUp<M extends Material>(material: M, part: Part) {
           float up = popEase(uPop / ${GROUND.toFixed(2)});
           float hinge = ${Y.inner.toFixed(3)};
           ${tips && part === "tagged" ? TANK : ""}
+          ${part === "tagged" ? BENT : ""}
           ${SHAPE[part]}
           transformed = (spot - modelMatrix[3].xyz) / size;
         }`,
@@ -80,6 +84,14 @@ export function popUp<M extends Material>(material: M, part: Part) {
 const TANK = /* glsl */ `
           if (abs(_pop.y - 0.698) < 0.003 && abs(spot.x - ${TX}) < 0.5 && abs(spot.z - ${TZ}) < 0.75 && spot.y < 0.8)
             spot = (uTank * vec4(spot, 1.0)).xyz;`;
+
+/** A bush he steps on: it goes flat, and its twigs out to the sides (bushes.ts). */
+const BENT = BUSH_ORDER.map((order, i) => /* glsl */ `
+          if (abs(_pop.y - ${order.toFixed(3)}) < 0.004 && uBent[${i}].w != 0.0 && distance(spot.xz, uBent[${i}].xy) < uBent[${i}].z) {
+            float foot = ${LOW.toFixed(1)} + _pop.x * ${SPAN.toFixed(1)};
+            spot.xz = uBent[${i}].xy + (spot.xz - uBent[${i}].xy) * (1.0 + 0.3 * uBent[${i}].w);
+            spot.y = foot + (spot.y - foot) * (1.0 - 0.84 * uBent[${i}].w);
+          }`).join("");
 
 // The files' parts are only moved and sized, never turned, so "world to part" is a plain division.
 const stand = (base: string, order: string, over: string) => (strong ? fold(base, order, over) : grow(base, order));

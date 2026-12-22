@@ -37,30 +37,30 @@ function heights(x, z) {
 let seed = 25;
 const roll = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 const list = [];
-const hang = (x, z, y, long) => list.push([x, y + 0.012, z, long, 0.018 + long * 0.075].map((v) => Math.round(v * 1000) / 1000));
+const hang = (x, z, y, long) => list.push([x, y + 0.012, z, long, 0.011 + long * 0.04].map((v) => Math.round(v * 1000) / 1000));
 /** In little bunches, long ones next to short ones, never evenly spaced. */
 function* along(length, gap) {
-  for (let s = gap * roll(); s < length; s += gap * (0.35 + 1.3 * roll())) yield [s, roll() ** 1.3];
+  for (let s = gap * roll(); s < length; s += gap * (0.35 + 1.3 * roll())) yield [s, roll() ** 2.2];
 }
 
 // The barn: u runs along its aisle, v across.
 const [bx, , bz] = scene.spots.barn, cos = Math.cos(scene.spots.barnAisle), sin = Math.sin(scene.spots.barnAisle);
 const spot = (u, v) => [bx + u * cos - v * sin, bz - (u * sin + v * cos)];
 const under = (x, z, low, high = 9) => heights(x, z).find((y) => y > low && y < high);
-for (const [side, gap] of [[-1, 0.34], [1, 0.6]]) {
+for (const [side, gap] of [[-1, 0.17], [1, 0.3]]) {
   for (const [s, r] of along(6.1, gap)) {
     const [x, z] = spot(s - 3.05, side * 3.52), y = under(x, z, 1.9);
     if (y) hang(x, z, y, 0.18 + 0.6 * r);
   }
 }
-for (const [s, r] of along(6.6, 0.42)) {
+for (const [s, r] of along(6.6, 0.22)) {
   const v = s - 3.3, [x, z] = spot(3.1, v), y = under(x, z, 2);
   if (y && Math.abs(v) > 0.4) hang(x, z, y, 0.1 + 0.26 * r);
 }
 // The fences by the road and the field, and the short bit by the hens' gate. A rail's top board is the last two heights above it: its underside and its top.
 for (const i of [0, 1, 3, 4, 2, 5, 6, 8, 11]) {
   const [x0, z0, x1, z1] = scene.solid.rails[i], long = Math.hypot(x1 - x0, z1 - z0);
-  for (const [s, r] of along(long - 0.3, 0.3)) {
+  for (const [s, r] of along(long - 0.3, 0.19)) {
     const t = (s + 0.15) / long, x = x0 + (x1 - x0) * t, z = z0 + (z1 - z0) * t;
     const h = heights(x, z);
     if (h.length > 1 && h.at(-1) - h.at(-2) < 0.3) hang(x, z, h.at(-2), 0.09 + 0.2 * r);
@@ -69,7 +69,7 @@ for (const i of [0, 1, 3, 4, 2, 5, 6, 8, 11]) {
 // The hen house, both eaves.
 const { house, facing, floor } = scene.hens;
 for (const side of [-1, 1]) {
-  for (const [s, r] of along(1.4, 0.17)) {
+  for (const [s, r] of along(1.4, 0.11)) {
     const a = s - 0.7, b = side * 0.55;
     const x = house[0] + a * facing[0] - b * facing[1], z = house[1] + a * facing[1] + b * facing[0], y = under(x, z, floor + 0.75, floor + 1.5);
     if (y) hang(x, z, y, 0.07 + 0.14 * r);
@@ -77,4 +77,4 @@ for (const side of [-1, 1]) {
 }
 scene.icicles = list;
 writeFileSync(file, JSON.stringify(scene));
-console.log(list.length, "icicles", list.length * 4, "triangles; heights", Math.min(...list.map((i) => i[1])), "to", Math.max(...list.map((i) => i[1])));
+console.log(list.length, "icicles", list.length * 2, "triangles; heights", Math.min(...list.map((i) => i[1])), "to", Math.max(...list.map((i) => i[1])));

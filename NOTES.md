@@ -43,7 +43,7 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 | 3 to 6.2 | Close: Naji comes out of the barn and through the gate |
 | 6.2 | Cut to the back camera: the whole farm with him running |
 | About 9 to 11.7 | Cut to the hay camera: he goes away round the hay bales and comes back past them. At about 10.4 he brushes the near stack and three bales tip over behind him |
-| 11.7 to 13.2 | Back camera. The words start writing themselves in on the empty hill at 11.5, top line first, done at about 23 |
+| 11.7 to 13.2 | Back camera. The words start writing themselves in on the empty hill at 12.5, top line first, done at about 22 |
 | 13.2 to 15.1 | Close: down the hill toward us |
 | 15.1 to 16.6 | Back camera as he comes round to the fence |
 | 16.6 to 21.6 | As he hops the bottom rail, a slow hover up and over the words, ending straight above them |
@@ -103,6 +103,11 @@ the fence posts and takes out two trees and three bushes (6,750 triangles togeth
 `card_hens.py`, `card_hay.py` and then `yard_bake.py` on `naji-card.blend`, then `node yard.mjs <that folder>/.review/web-card`.
 It works on the finished `public/farm.glb`. Not tried yet: `slim.mjs` on a farm baked after `card_hay.py`. It knows a
 bale by having over 300 triangles, and the new ones have about 170.
+
+`tools/tail.mjs` runs on `naji.glb` after naji-blender's make_web.sh: it swaps his tail for one made from photos of the real one
+(3,672 triangles, was 6,146).
+
+`tools/doors.mjs` runs last of all and makes the barn doors plain boxes: 96 triangles each, was 768.
 
 `tools/icicles.mjs` (after yard.mjs) finds where icicles can hang and writes the list to `scene.json`.
 `tools/snow.mjs` (last of all) slims the snow on the trees and the barn, and the plain field round the farm.
@@ -246,10 +251,12 @@ flying bits and new ice bumps stop.
 | Barn | Once Explore is pressed: a small framed Naji in his stall, the "Horses > Reindeer" sign, and a 1990s TV (below) | None of it, and nothing downloaded |
 | Water tank | Frozen over, cracked only by the jug (`src/IceSheet.tsx`). Each bump runs the cracks further and frees the pieces under them, and more vapor rises. A gallop (4 m/s) once it is cracked, or 8 bumps, knocks it right over, and the water spreads over the snow | Still |
 | Hens | Five, in their yard behind the barn (`src/Hens.tsx`, `src/flock.ts`). They peck and stroll and run from him. The first one stays near the eggs. In Explore one or two at a time go out of the open gate, about 2 m at most, and come home | None. The yard, the lit hen house and the eggs in it are there for everyone |
-| Wheelbarrow | By the barn's near side, with a heap of manure, a dusting of snow and a shovel on top (`src/Barrow.tsx`, `src/muck.ts`), about 6,800 triangles. He knocks it over, and it is back when Explore starts again | Medium: the same. Slow: it stays put, on a simpler wheel |
+| Wheelbarrow | By the barn's near side, with a heap of manure, a dusting of snow and a shovel on top (`src/Barrow.tsx`, `src/muck.ts`), about 6,100 triangles. Each lump is 2 triangles, a flat square drawn as a ball. He knocks it over, and it is back when Explore starts again | Medium: the same. Slow: it stays put, on a simpler wheel |
 | Road and snow up close | Grit, stones, worn tracks, crisp edges and glints, all in the ground's shader (`src/road.ts`): no triangles, no download. It finds the dirt by its color in `farm-ground` | The same on medium. Slow: the plain picture |
 | Kicked-up snow | Each hoof throws clods back and a low puff of powder; on the road some is dirt, and in the barn it is all dust (`src/Kicks.tsx`). Dots, so no triangles: the page sends 8 numbers a hoofbeat and the shader makes 44 flakes of them | Medium: 28 flakes. Slow: 12 |
-| Icicles | 89 on the barn, the fences and the hen house, 4 triangles each and one draw (`src/Icicles.tsx`). In Explore the ones he can reach break off, fall and shatter, and hang there again next time | Slow: they stay put |
+| Icicles | 161 on the barn, the fences and the hen house, 2 triangles each and one draw: a flat strip that faces you, with rippled clear ice drawn on it (`src/Icicles.tsx`). In Explore the ones he can reach break off, fall and shatter, and hang there again next time | Slow: they stay put |
+| Slopes | His body stays stiff and tips to suit all four legs, and each foot goes to the ground under it (`src/legs.ts`) | The same, but riding on Low he tips with the hill in one piece |
+| Bushes | He steps on them: they go flat with a puff of snow and spring back (`src/bushes.ts`) | The same |
 | His bored twitch | Standing still, his head goes once round like a joystick, back almost to the saddle, then he is himself again (`src/twitch.ts`). At random, 3 to 6 and a half minutes apart, and it stops at once if he is asked to go | The same |
 | Hoofprints | One where each hoof lands, in the show and in Explore, none in the barn (`src/Prints.tsx`). The last 640 stay, and a replay starts with fresh snow | Medium: the last 240. Slow: none |
 | Vapor | His breath, and off the open water (`src/Vapors.tsx`) | Medium: his breath. Slow: none |
@@ -270,7 +277,10 @@ flying bits and new ice bumps stop.
   a soft Jingle Bells (`public/jingle-bells.mp3`, 650 KB) as the card is clicked open, and Joy to the World as rock
   'n' roll (`public/joy-to-the-world.mp3`, 800 KB) in Explore. Each is fetched when first wanted. If one won't come,
   the old chiptune plays instead. A song plays once, then the button says Play again. Turning it off sticks for the
-  visit. The hoof, hay, bump and ice sounds are made in code, with their own button in Explore, off to begin with.
+  visit. All other sounds are made in code: wind, hooves on snow, road and barn floor, breath, snorts
+  (with a puff of breath to match), a nicker for the treat, buckles, hens near and startled, hay, bushes, ice, and
+  whatever he bumps into. The barn rings and shuts the wind out. They play in Explore and View horse, on to begin with, and
+  have their own button there.
   Fast and medium devices get sound. The icons are Lucide's.
 - **Touch screens** have two pads in Explore (`src/Pad.tsx`): left (with the arrows) rides, right (the eye)
   turns the view, slowly near its middle. On an upright phone the camera rides 9.7 m behind him, not 6.5 (`away` in

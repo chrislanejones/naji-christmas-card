@@ -1,6 +1,7 @@
 // Where Naji may go in Explore: on the farm's own ground (its height from the "Farm ground"
-// mesh), not off its edge, and not through the barn's walls, the trees, the fences or the trough.
+// mesh), not off its edge, and not through the barn's walls, the trees, the fences or the trough. The bushes he steps on (bushes.ts).
 // Everything he bumps into is a circle or a thick line on the ground plan, never the real shapes.
+import { isBush } from "./bushes";
 import { Vector3, type Mesh } from "three";
 import type { SceneData } from "./scene";
 import { level } from "./strong";
@@ -207,12 +208,13 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     return false;
   };
   /**
-   * Near a fence (or a tree or a bush) he turns to go along it, a little more the closer he is, and curls round its end by himself.
+   * Near a fence (or a tree) he turns to go along it, a little more the closer he is, and curls round its end by himself.
    * Only where he is counts, never what he bumped into a moment ago: that made him shake against the boards.
    */
   const SIDE = 0.45, NOSE = 0.75; // how close his side may come, and how much further his chest reaches
-  // The fences, and as lines of no length the trees and bushes. Not the fence posts: the rails cover those.
-  const skirted = [...data.solid.rails.map((r) => [...r, 0]), ...data.solid.circles.filter((c) => c[2] > 0.2).map(([x, z, r]) => [x, z, x, z, r - 0.05])];
+  // The fences, and as lines of no length the trees. Not the fence posts: the rails cover those.
+  const circles = data.solid.circles.filter(([x, z]) => !isBush(x, z)); // he steps on those
+  const skirted = [...data.solid.rails.map((r) => [...r, 0]), ...circles.filter((c) => c[2] > 0.2).map(([x, z, r]) => [x, z, x, z, r - 0.05])];
   // Which way he went when he met it, and for how many more frames he sticks to that.
   let turnedTo = 0, sticks = 0;
   const alongFence = (at: Stance, goal: number) => {
@@ -314,7 +316,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
       spot.z = z + (dz / far) * (r + radius);
       touched = what;
     };
-    for (const [x, z, r] of data.solid.circles) from(x, z, r);
+    for (const [x, z, r] of circles) from(x, z, r);
     for (const [x, z, r] of added) from(x, z, r);
     lines.forEach(([x1, z1, x2, z2, r], i) => {
       if (noTrough && i === lines.length - 1) return;
