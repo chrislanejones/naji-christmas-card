@@ -2,7 +2,8 @@ import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, ty
 import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
 import { canPlay, sound } from "./sound";
-import { level } from "./strong";
+import { level, treats } from "./strong";
+import { TriangleButton } from "./TriangleButton";
 import { Pad } from "./Pad";
 import { useRideKeys } from "./ride";
 import { peel, show, TIME, unfold } from "./show";
@@ -54,6 +55,7 @@ export function App() {
   const [still, setStill] = useState(false); // the board has turned over and lies still
   const [exploring, setExploring] = useState(false); // riding Naji around the farm
   const [loud, setLoud] = useState(false); // the sound is on: only ever by its button
+  const [barn, setBarn] = useState(false); // the sign, the portrait and the TV
   const [hint, setHint] = useState(true); // how to ride, until it is closed or times out
   const [fading, setFading] = useState(false); // Replay: the farm is fading out
   const [takeover, setTakeover] = useState(false); // the 3D card has taken over from the page's closed card
@@ -66,7 +68,7 @@ export function App() {
 
   const hearIt = (on: boolean) => {
     setLoud(on);
-    if (on) sound.on();
+    if (on) sound.on(() => setLoud(false)); // the tune is over: muted, until it is pressed again
     else sound.off();
   };
 
@@ -181,6 +183,7 @@ export function App() {
     opener.current = from;
     peel.u = 0;
     setExploring(true);
+    if (treats()) setBarn(true); // the first time, this fetches what is in the barn
   };
   const wasExploring = useRef(false);
   useEffect(() => {
@@ -225,6 +228,7 @@ export function App() {
                 made={flipped}
                 still={still && flipped}
                 explore={exploring}
+                barn={barn}
                 loader={loader}
                 onShown={onShown}
                 onReady={onReady}
@@ -261,6 +265,7 @@ export function App() {
             </button>
             {hint && (
               <RideHint
+                barn={barn}
                 onGone={(byHand) => {
                   setHint(false);
                   if (byHand) backToCard.current?.focus(); // its own button has gone
@@ -297,6 +302,8 @@ export function App() {
           </nav>
         )}
       </div>
+
+      {!flipped && <TriangleButton />}
 
       {open && canPlay && (
         <button className="sound" aria-pressed={loud} aria-label="Music and sound" title={loud ? "Turn the sound off" : "Play Jingle Bells"} onClick={() => hearIt(!loud)}>
@@ -341,13 +348,13 @@ export function App() {
 }
 
 /** How to ride. It goes away by itself after half a minute, or with its x. */
-function RideHint({ onGone }: { onGone: (byHand: boolean) => void }) {
+function RideHint({ barn, onGone }: { barn: boolean; onGone: (byHand: boolean) => void }) {
   const gone = useRef(onGone);
   useEffect(() => {
     const timer = setTimeout(() => gone.current(false), 30_000);
     return () => clearTimeout(timer);
   }, []);
-  const hay = ["", " Go knock the hay around!", " Go knock the hay around, then look in the barn!"][level];
+  const hay = level === 0 ? "" : barn ? " Go knock the hay around, then look in the barn!" : " Go knock the hay around!";
   return (
     <div className="hint-ride">
       <p>

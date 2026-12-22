@@ -1,5 +1,6 @@
-// On the barn's empty wall: Naji's portrait in a frame, and what he thinks of reindeer. Fast devices
-// only (strong.ts), so nobody else downloads the picture. public/barn-sign.webp holds both, side by side.
+// In the barn: Naji's portrait, small, inside his stall, and what he thinks of reindeer on the wall across
+// from it. Only the fastest devices get them, once Explore is pressed (treats() in strong.ts), so nobody
+// else downloads the picture. public/barn-sign.webp holds both, side by side.
 import { useLoader } from "@react-three/fiber";
 import { useMemo } from "react";
 import { BoxGeometry, Float32BufferAttribute, Group, Mesh, MeshBasicMaterial, PlaneGeometry, SRGBColorSpace, TextureLoader } from "three";
@@ -7,16 +8,16 @@ import { popUp } from "./pop";
 import type { SceneData } from "./scene";
 
 const FILE = `${import.meta.env.BASE_URL}barn-sign.webp`;
-const TALL = 1.5;
-const UP = 1.55; // the middle of both, above the floor
-const RIM = 0.11;
-/** Along the wall: the middle, how wide, and which part of the picture. The door is to the right. */
+/**
+ * u along the aisle toward the doors, v across it toward the empty side: the middle of each, how high it
+ * hangs, its size, which way it faces, and which part of the picture it is.
+ */
 const HUNG = [
-  { u: 1.25, wide: 1.5, from: 0, to: 576 / 1344 },
-  { u: -0.85, wide: 2, from: 576 / 1344, to: 1 },
+  { u: -2.63, v: -2.1, up: 1.75, wide: 0.72, tall: 0.72, rim: 0.06, turn: Math.PI / 2, from: 0, to: 576 / 1344 },
+  { u: -0.75, v: 3.14, up: 1.55, wide: 2, tall: 1.5, rim: 0.11, turn: 0, from: 576 / 1344, to: 1 },
 ];
 
-export function BarnSign({ scene }: { scene: SceneData }) {
+export default function BarnSign({ scene }: { scene: SceneData }) {
   const picture = useLoader(TextureLoader, FILE, (loader) => loader.setCrossOrigin("anonymous"));
   const sign = useMemo(() => {
     const map = picture.clone();
@@ -27,10 +28,10 @@ export function BarnSign({ scene }: { scene: SceneData }) {
     const group = new Group();
     const [x, , z] = scene.spots.barn as number[];
     const angle = scene.spots.barnAisle as number;
-    const wall = (scene.spots.barnSize as number[])[1] / 2 - 0.16; // its inside face
     // Parts are only moved in the file's way of folding (pop.ts), so the turn goes into the points.
-    const add = (shape: BoxGeometry | PlaneGeometry, material: MeshBasicMaterial, u: number, y: number, out: number) => {
-      shape.translate(u, y, -wall + out).rotateY(angle).translate(x, 0, z);
+    type Spot = (typeof HUNG)[number];
+    const add = (shape: BoxGeometry | PlaneGeometry, material: MeshBasicMaterial, at: Spot, right: number, up: number, out: number) => {
+      shape.translate(right, at.up + up, out).rotateY(at.turn).translate(at.u, 0, -at.v).rotateY(angle).translate(x, 0, z);
       const mesh = new Mesh(shape, material);
       mesh.frustumCulled = false; // the shader moves the points
       group.add(mesh);
@@ -47,14 +48,15 @@ export function BarnSign({ scene }: { scene: SceneData }) {
       box.setAttribute("color", new Float32BufferAttribute(color, 3));
       return box;
     };
-    for (const { u, wide, from, to } of HUNG) {
-      const face = new PlaneGeometry(wide, TALL);
+    for (const at of HUNG) {
+      const { wide, tall, rim, from, to } = at;
+      const face = new PlaneGeometry(wide, tall);
       const uv = face.getAttribute("uv");
       for (let i = 0; i < uv.count; i++) uv.setX(i, from + (to - from) * uv.getX(i));
-      add(face, paint, u, UP, 0.035);
+      add(face, paint, at, 0, 0, 0.035);
       for (const side of [-1, 1]) {
-        add(board(wide + RIM * 2, RIM, 0.09), wood, u, UP + side * (TALL / 2 + RIM / 2), 0.045);
-        add(board(RIM, TALL, 0.09), wood, u + side * (wide / 2 + RIM / 2), UP, 0.045);
+        add(board(wide + rim * 2, rim, 0.09), wood, at, 0, side * (tall / 2 + rim / 2), 0.045);
+        add(board(rim, tall, 0.09), wood, at, side * (wide / 2 + rim / 2), 0, 0.045);
       }
     }
     return group;

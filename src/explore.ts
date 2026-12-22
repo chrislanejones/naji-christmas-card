@@ -17,6 +17,8 @@ export type Farmland = {
   allowed: (x: number, z: number) => boolean;
   /** Inside the barn's walls (for keeping the camera out). */
   inBarn: (x: number, z: number, margin?: number) => boolean;
+  /** Something new that stands on the farm (the barn's TV): a circle he can't walk through. */
+  putDown: (x: number, z: number, radius: number) => void;
   /** Brings the camera inside the barn walls (or its open doorway), for when he is in there. */
   indoors: (eye: { x: number; y: number; z: number }) => void;
   /** In among a tree's branches (for the camera too). */
@@ -114,6 +116,10 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   // Rails and the trough are thick lines: [x1, z1, x2, z2, half their thickness].
   const [tx, , tz] = data.spots.trough as number[];
   const lines = [...data.solid.rails.map((r) => [...r, 0.05]), [tx, tz - 0.32, tx, tz + 0.32, 0.42]];
+  const added: [number, number, number][] = [];
+  const putDown = (x: number, z: number, radius: number) => {
+    if (!added.some((a) => a[0] === x && a[1] === z)) added.push([x, z, radius]);
+  };
   const pushOut = (spot: { x: number; z: number }, radius: number) => {
     let touched = false as false | "solid" | "trough";
     const from = (x: number, z: number, r: number, what: "solid" | "trough" = "solid") => {
@@ -125,6 +131,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
       touched = what;
     };
     for (const [x, z, r] of data.solid.circles) from(x, z, r);
+    for (const [x, z, r] of added) from(x, z, r);
     lines.forEach(([x1, z1, x2, z2, r], i) => {
       const ex = x2 - x1, ez = z2 - z1;
       const along = Math.min(1, Math.max(0, ((spot.x - x1) * ex + (spot.z - z1) * ez) / (ex * ex + ez * ez)));
@@ -141,5 +148,5 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     return 0.62 * near * near * (3 - 2 * near);
   };
   const inTree = (x: number, z: number) => data.solid.trees.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r + 0.15);
-  return { height, allowed, inBarn, inTree, indoors, pushOut, hop };
+  return { height, allowed, inBarn, inTree, indoors, putDown, pushOut, hop };
 }

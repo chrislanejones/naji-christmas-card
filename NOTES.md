@@ -212,16 +212,25 @@ Playwright in Chromium, on this laptop, without a real graphics card (SwiftShade
 Add `?extras=fast`, `?extras=medium` or `?extras=slow` to the link to choose by hand. If frames get slow, the
 flying bits and new ice bumps stop.
 
+**Testing button:** the "High triangle" button (`src/TriangleButton.tsx`) reloads the card as medium, then low, then
+high again. Take it off before the card goes out.
+
 | | Fast | Medium and slow |
 |---|---|---|
 | Pop-up | The barn folds up like a box, trees swing up from flat, snow shakes off | Each part grows up |
 | Hay | He can knock bales about, and the third or fourth good knock breaks one into 6 flakes to kick around. Two topple in the show | Medium: he can knock them about, but they never break. Slow: solid |
-| Barn | A framed Naji and the "Horses > Reindeer" sign on the empty wall (`src/BarnSign.tsx`, `public/barn-sign.webp`, 45 KB) | Plain wall, picture not downloaded |
+| Barn | Once Explore is pressed: a small framed Naji in his stall, the "Horses > Reindeer" sign, and a 1990s TV (below) | None of it, and nothing downloaded |
 | Water tank | Ice and jug slosh, chips fly | Still |
 
+- **In the barn** (`src/BarnSign.tsx`, `src/BarnTv.tsx`): the code and the 45 KB picture are fetched the first
+  time Explore is pressed, and only if `treats()` in `src/strong.ts` says so: a fast device, smooth frames, and
+  5 Mbit/s or better with data saver off, where the browser says (Chrome does, Safari and Firefox don't). The TV
+  is made in code, with no picture file. It shows one title screen, Donkeys & Horses, and can't be changed or
+  turned off. Its cabinet stays shut. With reduced motion the screen holds still.
 - **Sound** (`src/sound.ts`): Jingle Bells on a music box, and quiet hoof, hay, bump and ice sounds in
   Explore. All of it is made in code, so there is no sound file. It is always off until the button in the
-  top right corner is pressed, and off again when the card closes. Fast and medium devices get it.
+  top right corner is pressed. The tune plays once, about 46 seconds, then everything mutes until the next
+  press. Closing the card mutes it too. Fast and medium devices get it.
 - Replay goes back to the closed card, which opens again by itself.
 - Hills: `seat()` in `src/World.tsx` stands his front and back feet on the ground and eases the bumps.
   `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he slows down on steep hills.

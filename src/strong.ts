@@ -1,5 +1,5 @@
 // A quick guess at how much power this device has to spare, for the extras that not everyone gets.
-//   fast    the fold-up farm, hay that breaks apart, ice that rocks in the trough, bits that fly, the barn sign
+//   fast    the fold-up farm, hay that breaks apart, ice that rocks in the trough, bits that fly, the things in the barn
 //   medium  (good phones too) hay he can knock about, and sound
 //   slow    neither. Nothing you'd miss is behind this.
 const cores = navigator.hardwareConcurrency ?? 4;
@@ -22,3 +22,14 @@ export function timeFrame(delta: number) {
   pace.frame += (Math.min(delta, 0.2) - pace.frame) * 0.02;
 }
 export const extras = () => strong && (asked !== null || pace.frame < 1 / 35);
+
+/**
+ * The barn's sign, portrait and TV: a fast device that has drawn the show smoothly, on good internet where
+ * the browser says (Chrome does). Asked when Explore is pressed, and nothing is fetched before that.
+ */
+export function treats() {
+  if (!extras()) return false;
+  const net = (navigator as { connection?: { effectiveType?: string; downlink?: number; saveData?: boolean } }).connection;
+  if (asked !== null || !net) return true;
+  return !net.saveData && (net.effectiveType ?? "4g") === "4g" && (net.downlink ?? 10) >= 5;
+}

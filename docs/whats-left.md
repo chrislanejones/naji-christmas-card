@@ -10,7 +10,8 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | 2 | Choose where it lives | On hold until Chris is ready. The Vercel preview updates with every push | Small |
 | 3 | Text yourself the link | To see the preview picture in Messages. It needs the real address | 1 min |
 | 4 | Listen to the music and the Explore sounds | Checked by measuring the notes, not by ear | 2 min |
-| 5 | Measuring page (the credit card and hands joke) | Not started. Needs the photo, with the card number covered | Medium |
+| 5 | Take off the High / Medium / Low triangle button | Only there for testing. See `src/TriangleButton.tsx` | Tiny |
+| 6 | Measuring page (the credit card and hands joke) | Not started. Needs the photo, with the card number covered | Medium |
 
 ## Done in this round
 
@@ -29,6 +30,7 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | Close the card | Fixed an old error that happened each time the card was closed |
 | Second round, 12-22-2026 | Replay from the closed card, hay that breaks, sloshing ice, fold-up barn and trees, better hills, the riding hint closes, and a 15-picture "How this was made". See "Fast devices get more" in NOTES.md |
 | Barn sign and sound, 12-22-2026 | The framed Naji and "Horses > Reindeer" (fast devices), Jingle Bells behind a volume button, and quiet Explore sounds |
+| 1990s TV, 12-22-2026 | A TV in the barn stuck on Donkeys & Horses, Naji's portrait moved into his stall. Fast devices only, fetched when Explore is pressed |
 
 ## Before and after
 

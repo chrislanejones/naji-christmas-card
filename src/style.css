@@ -158,15 +158,17 @@ dialog button {
   right: 16px;
   top: 16px;
   z-index: 2;
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  padding: 0;
+  padding: 10px; /* as tall as Close the card beside it, and square */
   border-radius: 6px;
   color: var(--pine-deep);
   background: var(--thread);
   box-shadow: 0 2px 8px rgb(23 58 44 / 0.18);
+}
+
+.sound svg {
+  display: block;
+  width: 1lh;
+  height: 1lh;
 }
 
 .sound[aria-pressed="true"] {
@@ -175,7 +177,31 @@ dialog button {
 }
 
 .overlay:has(~ .sound) .close {
-  right: 68px;
+  right: calc(16px + 20px + 1lh + 8px);
+}
+
+/* For testing (src/TriangleButton.tsx): the bottom right corner, above Skip, or above the links on upright phones. */
+.triangle {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 2;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 14px;
+  background: rgb(243 233 214 / 0.9);
+  box-shadow: 0 2px 8px rgb(23 58 44 / 0.18);
+}
+
+.overlay:has(.skip) ~ .triangle {
+  bottom: 72px;
+}
+
+@media (orientation: portrait) and (max-width: 700px) {
+  .triangle,
+  .overlay:has(.skip) ~ .triangle {
+    bottom: 124px;
+  }
 }
 
 .skip {

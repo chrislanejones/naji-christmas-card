@@ -1,6 +1,6 @@
 import { OrbitControls, useGLTF } from "@react-three/drei";
 import { Canvas, useFrame, useLoader, useThree } from "@react-three/fiber";
-import { Suspense, use, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode } from "react";
+import { lazy, Suspense, use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, type ComponentRef, type ReactNode } from "react";
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -32,7 +32,6 @@ import { makeFarmland, type Farmland } from "./explore";
 import { makeHay } from "./hay";
 import { bumpIce, stepIce, stillIce } from "./ice";
 import { FlyingBits, makeBits } from "./Bits";
-import { BarnSign } from "./BarnSign";
 import { Quiet } from "./Quiet";
 import { sound } from "./sound";
 import { extras, level, strong, timeFrame } from "./strong";
@@ -90,11 +89,17 @@ type Props = {
   still?: boolean;
   /** Riding Naji around the farm with the keys or the thumb pad. */
   explore?: boolean;
+  /** What is in the barn for the fastest devices: only fetched once this is on. */
+  barn?: boolean;
   onReady: () => void;
   onSettled: () => void;
   /** The board has turned over and lies still. */
   onPeeled: () => void;
 };
+
+// Their code is fetched along with them, after Explore is pressed.
+const BarnSign = lazy(() => import("./BarnSign"));
+const BarnTv = lazy(() => import("./BarnTv"));
 
 type WorldProps = Props & {
   /** The card is open (or opening): shut, the 3D card stands still behind the page's own. */
@@ -105,7 +110,7 @@ type WorldProps = Props & {
   onShown: () => void;
 };
 
-export default function World({ calm, made = false, still = false, explore = false, open, name, from, loader, onShown, onReady, onSettled, onPeeled }: WorldProps) {
+export default function World({ calm, made = false, still = false, explore = false, barn = false, open, name, from, loader, onShown, onReady, onSettled, onPeeled }: WorldProps) {
   return (
     <Canvas
       shadows="percentage"
@@ -128,13 +133,13 @@ export default function World({ calm, made = false, still = false, explore = fal
         onShown={onShown}
       />
       <Suspense fallback={null}>
-        <Farm calm={calm} made={made} explore={explore} onReady={onReady} onSettled={onSettled} onPeeled={onPeeled} />
+        <Farm calm={calm} made={made} explore={explore} barn={barn} onReady={onReady} onSettled={onSettled} onPeeled={onPeeled} />
       </Suspense>
     </Canvas>
   );
 }
 
-function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeeled }: Props) {
+function Farm({ calm, made = false, explore = false, barn = false, onReady, onSettled, onPeeled }: Props) {
   const urls = use(download());
   useEffect(() => {
     seen = urls;
@@ -295,6 +300,15 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
     }
     if (hay.busy() && farmland.current) hay.step(dt, farmland.current);
   }
+
+  /** The TV has been stood in the barn: he can't walk through it. */
+  const standsIn = useCallback(
+    (x: number, z: number, radius: number) => {
+      farmland.current ??= makeFarmland(findGround(world), scene);
+      farmland.current.putDown(x, z, radius);
+    },
+    [world, scene],
+  );
 
   /** Explore: the sound of a hoof, duller in the snow than on the barn's floor. */
   function stepSound(hard: number) {
@@ -518,13 +532,15 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
         </group>
       </group>
       {strong && <primitive object={hay.mesh} />}
-      {strong && (
-        <Quiet>
-          <Suspense fallback={null}>
-            <BarnSign scene={scene} />
-          </Suspense>
-        </Quiet>
-      )}
+      {barn &&
+        [
+          <BarnSign key="sign" scene={scene} />,
+          <BarnTv key="tv" scene={scene} calm={calm} onPlaced={standsIn} />,
+        ].map((thing) => (
+          <Quiet key={thing.key}>
+            <Suspense fallback={null}>{thing}</Suspense>
+          </Quiet>
+        ))}
       <FlyingBits bits={bits} height={() => farmland.current?.height} />
       <Sun at={drive} />
       <hemisphereLight args={["#e4eefa", "#b9b2a6", 1.5]} />

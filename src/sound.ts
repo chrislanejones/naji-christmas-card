@@ -33,7 +33,7 @@ const PARTS = [
 ];
 const BEAT = 60 / 168;
 const LINE = 16 * BEAT; // four bars. Both parts have four lines
-const REST = 8 * BEAT; // a breath before it comes round again
+const RING = 1.8; // seconds for the last notes to die away
 
 const pitch = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
@@ -150,15 +150,22 @@ let next = 0; // when the next line starts
 let which = 0;
 let timer = 0;
 let hush = 0;
+let over: (() => void) | undefined; // told when the tune has played through
 
-/** Lines up the next line a little before the last one ends. */
+/** Lines up the next line a little before the last one ends. After the eighth, the sound goes off. */
 function ahead() {
   if (!ctx || !band || !playing) return;
+  if (which === 8) {
+    if (ctx.currentTime < next + RING) return;
+    sound.off();
+    over?.();
+    return;
+  }
   if (ctx.currentTime < next - 1) return;
   const start = Math.max(next, ctx.currentTime + 0.08);
   band.line(which, start);
-  next = start + LINE + (which === 7 ? REST : 0);
-  which = (which + 1) % 8;
+  next = start + LINE;
+  which++;
 }
 
 const awake = () => {
@@ -168,10 +175,12 @@ const awake = () => {
 };
 
 export const sound = {
-  /** Turns it on. Only ever from a click. */
-  on() {
+  /** Turns it on. Only ever from a click. The tune plays once, then the sound goes off and `ended` runs. */
+  on(ended?: () => void) {
     if (!canPlay || playing) return;
     playing = true;
+    over = ended;
+    if (which === 8) which = next = 0; // from the top
     clearTimeout(hush);
     if (!ctx) {
       ctx = new AudioContext({ latencyHint: "interactive" });
