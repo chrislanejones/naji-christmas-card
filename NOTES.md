@@ -11,7 +11,8 @@ pnpm dev
 
 Then open http://localhost:5173/?to=Bob&from=Becky
 
-What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/whats-left.md).
+How the code fits together: [docs/architecture.md](docs/architecture.md). What each thing costs: [docs/object-inventory.md](docs/object-inventory.md).
+What's left: [docs/whats-left.md](docs/whats-left.md).
 
 ## What works now
 
@@ -32,7 +33,6 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 | Text-message preview | `public/preview.jpg`, 1200 × 630 |
 | Reduced motion | Opens straight on the greeting, no laps (he stands at the water trough), snow stands still, the card swaps sides without turning |
 | No WebGL or a failed download | A picture of the greeting, the words as text, Try again |
-| Other pages | None. The measuring page is not started |
 
 ## Scene 3: what happens
 
@@ -67,7 +67,7 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 
 ## The lettering and the farm
 
-Built in Blender, in `~/repo-tools/blender-tools/projects/naji`. To rebuild everything the card
+Built in Blender, in a folder of its own that is not in this repo. To rebuild everything the card
 downloads, run this there:
 
 ```sh
@@ -154,7 +154,7 @@ http://localhost:5173/play.html
 | Let go | He slows down and stands |
 | Drag, scroll | Look around, zoom |
 
-- To delete it, remove `play.html` and `src/play.tsx`. Keep `src/Naji.tsx`: the card needs it next.
+- To delete it, remove `play.html` and `src/play.tsx`. Keep `src/Naji.tsx`: the card needs it.
 - `pnpm build` leaves it out, so it never goes online with the card.
 - The outdoor background downloads from the internet (1.6 MB) the first time.
 
@@ -178,34 +178,9 @@ Each person's card is at `christmas.chrislanejones.com/` and eight random charac
 - On our own computers there is no door, and `/?to=Bob&from=Becky` puts names on the cover. `?door` tests the door.
 - Only letters, spaces and `. , & - '` get through, 40 characters at most.
 
-## Pages to make
-
-| Page | What goes on it |
-|---|---|
-| The card | What's here now, with the real Naji and his set |
-| How I was made | The real horse, the felt, the skeleton, the stitches, the gallop |
-| Measuring | Photo holding a credit card up to his body for scale |
-
-### The measuring joke
-
-I used a credit card, even though horses are measured in **hands**, and I have two of
-those with me at all times. Gotta love English measurements.
-
-| Unit | Size |
-|---|---|
-| 1 hand | **4 in** |
-| 1 credit card, long side | 3.37 in |
-| 1 hand in credit cards | about 1.2 |
-| The Blender Naji, at the withers | about **14.1 to 14.3 hands**, or 17 credit cards |
-| The **real** Naji, measured from two card photos | about **14 hands**, give or take 2 inches, or 16 to 17 credit cards |
-
-- "14.2 hands" means 14 hands and 2 inches, not 14 and two tenths.
-- The height is read off the 3D model. Swap in the real number if you know it.
-- **Cover the card number** before the photo goes online. An old gift card works too.
-
 ## The web Naji
 
-Built from the farm copy in `~/repo-tools/blender-tools/projects/naji`. To rebuild him, run this there:
+Built from the farm copy in the same Blender folder. To rebuild him, run this there:
 
 ```sh
 ./make_web.sh
@@ -222,7 +197,7 @@ The arrow-key page and the card share `src/Naji.tsx`. The card drives him from `
 
 ## Checked on 12-21-2026
 
-Playwright in Chromium, on this laptop, without a real graphics card (SwiftShader). Speed numbers from it don't mean anything.
+Playwright in Chromium, on a laptop, without a real graphics card (SwiftShader). Speed numbers from it don't mean anything.
 
 | Check | Result |
 |---|---|
@@ -260,7 +235,7 @@ keep up with. It uses nothing from this card or three.js, so it can go into othe
 - The hens, his breath, the ice, the hay and the trees always stay.
 - A new scene, loading, another tab and turning the phone don't count. Nor does the odd slow frame.
 - Some phones hold the screen to 30 to save the battery. Drawing less doesn't help there, so it notices and puts it all back.
-- `src/strong.ts` guesses only how sharp to start: 2, 1.5 or 1.
+- `src/quality.ts` guesses only how sharp to start: 2, 1.5 or 1.
 - The TV, sign and ball come for everyone when Explore is pressed, except with data saver on.
 
 For testing, `?extras=medium` or `?extras=slow` on the link leaves things out for good. Nobody gets those by themselves:
@@ -287,7 +262,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
 | Hills while riding | Feet on the ground front and back | Medium: the same. Slow: he tips in one piece, the old way |
 
 - **In the barn** (`src/BarnSign.tsx`, `src/BarnTv.tsx`): the code and the 45 KB picture are fetched the first
-  time Explore is pressed, unless data saver is on (`treats()` in `src/strong.ts`). The TV
+  time Explore is pressed, unless data saver is on (`treats()` in `src/quality.ts`). The TV
   is made in code, with no picture file. It shows one title screen, Donkeys & Horses, and can't be changed or
   turned off. Its cabinet stays shut. With reduced motion the screen holds still.
 - **The ball** (`src/Ball.tsx`): waits by the barn corner that faces the water tank, for the same devices and
@@ -304,12 +279,11 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
   Fast and medium devices get sound. The icons are Lucide's.
 - **Touch screens** have two pads in Explore (`src/Pad.tsx`): left (with the arrows) rides, right (the eye)
   looks around while it is held, further round the further it is pushed, and lets go to follow him again. The camera keeps itself
-  close behind him (`glance` and `lookAway` in `src/World.tsx` are how far you look away from there), and looking never steers him.
-  A small push of the left pad is slower. To a side he goes round in a curve, straight back turns him round. On an upright phone the camera rides 9.7 m behind him, not 6.5 (`away` in
-  `src/World.tsx`), and goes back there after the barn or a tree has pushed it in.
+  close behind him (`glance` in `src/world/rideCamera.ts` is how far you look away from there), and looking never steers him.
+  A small push of the left pad is slower. To a side he goes round in a curve, straight back turns him round. On an upright phone the camera rides 9.7 m behind him, not 6.5 (`src/world/rideCamera.ts`), and goes back there after the barn or a tree has pushed it in.
 - **The water tank**, once tipped and empty, slides, spins and tumbles when he hits it (`kickTank` in `src/ice.ts`).
 - Replay goes back to the closed card, which opens again by itself.
-- Hills: `seat()` in `src/World.tsx` stands his front and back feet on the ground and eases the bumps.
+- Hills: `src/world/seat.ts` stands his front and back feet on the ground and eases the bumps.
   `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he goes a little slower up
   hills and at full speed down. On fast devices each leg also reaches the ground under its own hoof (`reach`).
 - The riding hint goes away after 20 seconds, or with its x.
@@ -327,7 +301,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
 - **The tank going over** is in `src/ice.ts` (the fall), `src/pop.ts` (moves its points) and `src/Spill.tsx`
   (the puddle). Back to card stands it up again.
 - **Naji's shadow** lands on a see-through copy of the ground, because the ground's own light is baked in. Only the
-  triangles within 6 m of him are in the copy (`nearGround` in `src/World.tsx`), not the whole ground.
+  triangles within 6 m of him are in the copy (`src/world/Land.tsx`), not the whole ground.
 - The horse head on Explore is ours (`src/Icons.tsx`): Lucide has no horse.
 - `slim.mjs` turns the tank's water the right way up. Blender exports it facing down.
 
@@ -339,7 +313,6 @@ Not checked yet:
 
 - A real iPhone and Android phone.
 - A real graphics card for the frame rate.
-- A real web host. The subfolder check ran on this laptop.
 
 ### Better birds, and a farm that answers him (12-22-2026, latest)
 
@@ -389,9 +362,9 @@ Not checked yet:
   ears that turn and flick each by itself, a weight shift every 9 to 21 seconds with the free hind foot resting on its toe, his nose down
   in the snow, and a head shake once enough snow lies on him. The first of these that has something to say gets his head:
   the other horse, hens in a fright, a falling icicle or the martins, you in Meet Naji, the snow.
-- **Hello**: come to Meet Naji and the ear on your side is on you at once, even at a gallop. He pulls up in about two seconds (`runOn` in `src/World.tsx`,
+- **Hello**: come to Meet Naji and the ear on your side is on you at once, even at a gallop. He pulls up in about two seconds (`src/world/showRun.ts`,
   not over the low rail: he hops it first), turns to the camera, blinks twice and breathes out a cloud. Leave, and he goes on with his run, that much later.
-- **Grandma's nativity**: `overTheRope` in `src/World.tsx` is that view, `ROPE` where he stands and where the camera is. `mood.gaze` is what he looks at.
+- **Grandma's nativity**: `src/world/rideCamera.ts` has that view, and `ROPE` in `src/world/places.ts` is where he stands and where the camera is. `mood.gaze` is what he looks at.
 - **What he hears** goes through `src/mood.ts`: anything with a place calls `hear(what, x, z)`. His breath and his chest read it too.
 - **His ears** (`src/ears.ts`) come out through holes in the sides of his hat. In Blender they are folded down inside it, so these are
   made here from the same measurements and hang on his head joint.
@@ -410,11 +383,11 @@ Not checked yet:
   stalls with it, so the aisle and the doorway are wider. It is turned to 17 degrees. The road's start, the painted ground, the
   icicles and the two fences that end at it went along. `barnSize` in `scene.json` has the new sizes.
 - **No more spinning in there**: when the walls keep the view from swinging round behind him, he turns to where you point and
-  goes (`beside` in `src/World.tsx`).
+  goes (`src/world/reins.ts`).
 - **No doors**: the barn stands open, on every device.
 - **A new barn** (`src/barn.ts`, about 4,800 triangles; the old one was about 2,900 without real rafters): timbers, stalls, light switch, roof
   and a square tower on top, open below. In there, look up past the lowest view (drag up, or the right pad) and the view tips up to the
-  rafters and into the tower (`tipped` in `src/World.tsx`). It levels again when he rides off. The plank floor is drawn on the ground by
+  rafters and into the tower (`src/world/rideCamera.ts`). It levels again when he rides off. The plank floor is drawn on the ground by
   `src/road.ts`, so his shadow lands on it; with `?extras=slow` it is the old plain floor. No snow falls under the roof.
 - **The card stays in view** under the winter sky: its cream face and green edge lie in the snow (`makeMeadow` in `src/Sky.tsx`).
 - **The neighbors** (`src/house.ts`): a gravel turning circle 20 feet off the card by the trailer, its road to a white house with
@@ -429,7 +402,7 @@ All of it is drawn by code as the farm loads. No new picture or model is downloa
 - **How he moves** (`src/gaits.ts`): his walk and trot are worked out from his own legs, and he changes from one to the next by the
   speed he really covers, so his feet slide about half as much as before.
 - **Snow that settles** (`src/settle.ts`): it gathers on Naji while he stands or walks and flies off in clumps when he gallops
-  (`Light` in `src/World.tsx`, `dust` in `src/Bits.tsx`). It also lies on the trailer and the outhouse. The falling flakes are
+  (`src/world/Light.tsx`, `dust` in `src/Bits.tsx`). It also lies on the trailer and the outhouse. The falling flakes are
   uneven clumps of different sizes that turn as they fall. Low has the flakes only.
 - **Trees**: real firs (`src/firs.ts`) and leaves for the round ones (`src/leaves.ts`), on High and Medium.
 - **The hens** (`src/Hens.tsx`): fuller shapes, fan tails, pointed combs, and feathers drawn by their shader. One is barred.
@@ -442,17 +415,17 @@ All of it is drawn by code as the farm loads. No new picture or model is downloa
   it, the greeting from above and About too. Only the closed card lies on the green table.
 - **The martin house** (`src/Martins.tsx`, place in `src/privy.ts`): on a tall pole in the near corner on the right. Naji can run
   into the pole but not knock it down. It shivers, and two of its six birds fly off and come back about 20 seconds later.
-- **Slower devices**: `Ease` in `src/World.tsx` uses `src/steady.ts`, see "Everyone gets everything".
+- **Slower devices**: `src/world/Ease.tsx` uses `src/steady.ts`, see "Everyone gets everything".
 
 ### Winter sky, light, turns and the trailer (12-22-2026)
 
 - **The sky** (`src/Sky.tsx`, colors in `src/air.ts`) comes in when the camera is low or Naji is out. The green table stays
   for the closed card and the opening. The sun you see is painted lower than the real
   light (`SEEN` and `SUN`), so the shadows didn't have to move. The lens flare is High only.
-- **The light** is late afternoon while he is out (`Light` in `src/World.tsx`). `src/glow.ts` gives Naji a sun rim, a bounce
+- **The light** is late afternoon while he is out (`src/world/Light.tsx`). `src/glow.ts` gives Naji a sun rim, a bounce
   off the snow, sky in his eyes and, on High, light off the tank's ice. `src/HoofShades.tsx`: soft shade under each hoof, High only.
 - **About faces**: down and a side turns him right round, a side alone is a tight turn, straight down backs him up
-  (`rideOn` in `src/World.tsx`). On the thumb pad any pull back turns him round, so there is no backing up there.
+  (`src/world/reins.ts`). On the thumb pad any pull back turns him round, so there is no backing up there.
   `roomy` in `src/explore.ts` steps him to where there is room, off a fence or to the barn's open side.
 - **Fences** and other solid things (`skirted` in `src/explore.ts`): he keeps about 85 cm off, less at gaps, trees and the
   trailer, and eases out if he is closer. His turning builds up and eases off (`rate`), so nothing jerks.
@@ -462,7 +435,7 @@ All of it is drawn by code as the farm loads. No new picture or model is downloa
 
 ## Code notes
 
-- `eslint.config.js` turns off one React rule (`react-hooks/immutability`) for `World.tsx`,
+- `eslint.config.js` turns off one React rule (`react-hooks/immutability`) for `src/world/`,
   `Naji.tsx`, `Kicks.tsx` and `CardModel.tsx`. Three.js objects change every frame on purpose, and that
   rule can't tell.
 - Downloads go through `src/downloads.ts`, which counts bytes against the sizes Vite reads from
@@ -482,8 +455,8 @@ All of it is drawn by code as the farm loads. No new picture or model is downloa
 | `christmas.chrislanejones.com` | Cleanest link to text someone |
 | `chrislanejones.com/christmas/` | Also works, the build uses relative paths |
 
-- `pnpm build` makes the `dist` folder to upload. Nothing is online yet.
-- `src/Treat.tsx`: the carrot in the first bale he breaks. `onFound` in `src/World.tsx` sends the big words to the page.
+- `pnpm build` makes the `dist` folder to upload.
+- `src/Treat.tsx`: the carrot in the first bale he breaks. `onFound` in `src/world/Farm.tsx` sends the big words to the page.
 - `vercel.json` has Vercel build only `main`: branches starting `claude/` are skipped, because the free
   plan allows a limited number of deployments a day, shared by every project.
 - The text-message preview needs the card's full address. Vercel fills it in by itself. Anywhere

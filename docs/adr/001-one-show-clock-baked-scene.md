@@ -9,7 +9,7 @@ graphics in tests, and farm.glb alone is 1.0 MB (1,005,864 bytes).
 
 ## Decision
 - `src/show.ts` exports a mutable singleton `show = { t, state, manual }` and the
-  `TIME` landmarks. `World.tsx` advances it in a useFrame at priority -3. The
+  `TIME` landmarks. `src/world/clock.ts` advances it in a useFrame at priority -3. The
   horse drive and pen read it at -2, the camera director (`src/director.ts`,
   pure functions of t and aspect) at -1, Naji at 0. React re-renders only on
   open, settled and close.
@@ -19,7 +19,7 @@ graphics in tests, and farm.glb alone is 1.0 MB (1,005,864 bytes).
   greeting outline. `src/scene.ts` replays that table instead of simulating.
   Only Naji is lit live (one directional light plus a hemisphere); the farm is
   unlit MeshBasicMaterial.
-- `react-hooks/immutability` is off for `src/World.tsx` and `src/Naji.tsx` only
+- `react-hooks/immutability` is off for `src/world/`, `src/Naji.tsx`, `src/Kicks.tsx` and `src/CardModel.tsx` only
   (8 errors). three.js materials, uniforms and mixers change every frame on
   purpose, and the rule can't tell that from a React bug.
 - The Vite size warning on the lazy `World` chunk (1,018 KB, 272 KB gzip) stays.

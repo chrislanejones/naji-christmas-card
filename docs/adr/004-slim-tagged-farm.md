@@ -28,5 +28,5 @@ under things, which showed as a dark outline while the farm was flat.
   counts the script prints (9 trees, 6 bushes, 13 bales).
 - `BALES` in `src/pop.ts` must match the number of bales.
 - Fast devices fold the farm by leaning every point sideways by its height, so no part needs a pivot
-  of its own. `strong` in `src/strong.ts` picks the shader once, as the page opens.
+  of its own. `strong` in `src/quality.ts` picks the shader once, as the page opens.
 - The loose ice is a mesh of its own too, with each piece's middle in `_MID`.
