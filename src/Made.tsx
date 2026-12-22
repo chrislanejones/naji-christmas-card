@@ -20,7 +20,7 @@ const SIZES = {
   blender: [520, 693],
   refs: [900, 450],
   toy: [520, 520],
-  stitches: [800, 640],
+  horse: [520, 520],
   bones: [420, 280], // one of 16 side by side: a stride (style.css)
   gallop: [900, 600],
   farm: [1000, 562],
@@ -48,21 +48,19 @@ const PAGES: Page[] = [
   },
   {
     title: "How it was made",
-    pics: [["naji", "A chestnut horse with a white star looks into the camera under a wooden shelter, with a stem of hay in his mouth."]],
-    under: "This is the real Naji. The hay is always there.",
-  },
-  {
-    title: "First he was a toy",
-    words: ["The first Naji I built in Blender was a stuffed toy made of felt, with a Santa hat and a candy cane he could pick up. Every stitch in his seams is its own piece of thread."],
-    pics: [
-      ["stitches", "Close-up of the toy's big brown eye, with thread stitches running through fuzzy felt."],
-      ["toy", "The toy Naji in a Santa hat, holding a candy cane, with a boot on one front leg."],
+    words: [
+      "First he was a toy. I built him in Blender out of felt, with a Santa hat and a candy cane he could pick up. Every stitch in his seams is its own piece of thread.",
+      "Later I decided to use a real horse, so I started over and built Naji the way he really looks.",
     ],
-    under: "The boot is real too: he wears one some years to keep the flies off an old injury.",
+    pics: [
+      ["toy", "The toy Naji in a Santa hat, holding a candy cane, with a boot on one front leg."],
+      ["horse", "The realistic Blender Naji standing the same way on green grass, a chestnut horse with a long mane."],
+    ],
+    under: "From a toy to a real horse.",
   },
   {
     title: "Then he got real",
-    words: ["A toy wasn’t enough. I went back to dozens of photos and built him again: his head, the uneven star, the round hay belly, the two white feet, and four hooves in four different colors."],
+    words: ["I went back to dozens of photos for all of him: his head, the uneven star, the round hay belly, the two white feet, and four hooves in four different colors."],
     pics: [["refs", "Eight photos of the real horse: tail, legs, white feet, belly, ears and face."]],
     under: "A few of the photos I worked from.",
   },
@@ -89,8 +87,8 @@ const PAGES: Page[] = [
   },
   {
     title: "He got a farm",
-    words: ["The barn, the fences, the hay and the hills are all Blender too. It worked out how the winter sun lands on everything, and that light is painted on. Your screen only has to light Naji."],
-    pics: [["farm", "Naji gallops past the red barn with its lights on, the hens' yard and the outhouse behind him."]],
+    words: ["The fences, the hay and the hills are Blender too. The barn is all code, built board by board as the card loads. The winter sun is worked out ahead of time and painted on, so your screen only has to light Naji."],
+    pics: [["farm", "Naji gallops out of the red barn, hung with Christmas lights, with the outhouse and the blue mountains behind him."]],
     under: "The hens, the trailer and the outhouse moved in later.",
   },
   {
