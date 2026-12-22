@@ -18,7 +18,7 @@ export function glowing(material: MeshStandardMaterial) {
   material.userData.glowing = true;
   const eyes = material.name === "eyes";
   // Hair and fur let the light through at their edges. Leather and hooves hardly do.
-  const rim = { hair: 1.0, cloth: 0.7, coat: 0.6, hard: 0.2 }[material.name] ?? 0;
+  const rim = { hair: 1.0, cloth: 0.7, brass: 0.15, coat: 0.6, hard: 0.2 }[material.name] ?? 0;
   const before = material.onBeforeCompile, key = material.customProgramCacheKey();
   material.onBeforeCompile = (shader, renderer) => {
     before.call(material, shader, renderer);
@@ -41,6 +41,14 @@ export function glowing(material: MeshStandardMaterial) {
           : /* glsl */ `
           outgoingLight += ${rim.toFixed(2)} * edge * there * (0.12 + 1.9 * diffuseColor.rgb) * mix(0.35 * MIDDLE * MIDDLE, vec3(1.5, 1.08, 0.66), lit);
           outgoingLight += diffuseColor.rgb * smoothstep(0.1, 0.95, -n.y) * vec3(0.52, 0.60, 0.70) * there;`}
+          ${material.name !== "brass" ? "" : /* glsl */ `
+          if (diffuseColor.g > 0.5 * diffuseColor.r && diffuseColor.b < 0.4 * diffuseColor.g && diffuseColor.r > 0.2) {
+            // Polished brass: it shows the sky, the snow and the line of trees in its own color.
+            vec3 back = reflect(-eye, n), seen = back.y > 0.0 ? skyOf(back) : SNOWS * 0.55;
+            seen = mix(TREES * 0.12, seen, smoothstep(0.03, 0.2, abs(back.y)));
+            outgoingLight = outgoingLight * mix(1.0, 0.3, there) + diffuseColor.rgb * seen * 1.5 * there;
+            outgoingLight += vec3(1.0, 0.8, 0.45) * 2.0 * smoothstep(0.86, 0.97, dot(back, SEEN)) * there;
+          }`}
           if (uIce > 0.0) {
             // The sun comes up off the ice in slow bright threads.
             vec3 at = cameraPosition - turn * vViewPosition, to = uTank - at;

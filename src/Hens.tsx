@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import {
   BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Euler, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial,
-  MeshDepthMaterial, MeshStandardMaterial, Quaternion, RGBADepthPacking, Vector3, type WebGLProgramParametersWithUniforms,
+  DoubleSide, MeshDepthMaterial, MeshStandardMaterial, Quaternion, RGBADepthPacking, Vector3, type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { Farmland } from "./explore";
 import { HENS, makeFlock } from "./flock";
@@ -15,7 +15,7 @@ import { sound } from "./sound";
 
 const SIZE = 1.18;
 /** White, red, buff, slate and nearly black. */
-const FEATHERS = ["#f3eee4", "#8a3b1c", "#cf9145", "#7d8290", "#2e2a2e"];
+const FEATHERS = ["#f3eee4", "#8a3b1c", "#cf9145", "#7d8290", "#1f2126"];
 const RED = [0.62, 0.03, 0.03], YELLOW = [0.85, 0.48, 0.06], DARK = [0.012, 0.01, 0.01];
 
 /** One hen, facing +z, feet at 0. `bend`: how much of the neck's bend, which wing, which leg, and how feathery (else its own color). */
@@ -55,36 +55,63 @@ function henShape() {
   const WHITE = [1, 1, 1];
   // Tail, back, breast, neck and head, all in one.
   tube([
-    { z: -0.285, y: 0.4, w: 0.012, h: 0.045, tip: -0.7, shade: 0.55 },
-    { z: -0.235, y: 0.355, w: 0.035, h: 0.075, tip: -0.75, shade: 0.7 },
-    { z: -0.165, y: 0.285, w: 0.07, h: 0.09, tip: -0.6, shade: 0.88 },
-    { z: -0.08, y: 0.23, w: 0.105, h: 0.105, tip: -0.3 },
-    { z: 0.01, y: 0.21, w: 0.118, h: 0.112, tip: 0 },
-    { z: 0.09, y: 0.228, w: 0.108, h: 0.105, tip: 0.5 },
-    { z: 0.14, y: 0.275, w: 0.078, h: 0.078, tip: 1.05, neck: 0.25 },
-    { z: 0.163, y: 0.325, w: 0.052, h: 0.052, tip: 1.3, neck: 0.65 },
-    { z: 0.172, y: 0.37, w: 0.042, h: 0.043, tip: 1.4, neck: 1 },
-    { z: 0.18, y: 0.408, w: 0.045, h: 0.048, tip: 1.45, neck: 1 },
-    { z: 0.182, y: 0.44, w: 0.034, h: 0.037, tip: 1.5, neck: 1 },
-    { z: 0.18, y: 0.456, w: 0.012, h: 0.014, tip: 1.5, neck: 1 },
-  ], 9, WHITE, (neck) => [neck, 0, 0, 1]);
+    { z: -0.215, y: 0.325, w: 0.016, h: 0.03, tip: -0.7, shade: 0.75 },
+    { z: -0.18, y: 0.28, w: 0.06, h: 0.082, tip: -0.55, shade: 0.86 },
+    { z: -0.125, y: 0.238, w: 0.094, h: 0.11, tip: -0.3, shade: 0.95 },
+    { z: -0.055, y: 0.215, w: 0.115, h: 0.118, tip: -0.1 },
+    { z: 0.025, y: 0.208, w: 0.12, h: 0.12, tip: 0.1 },
+    { z: 0.085, y: 0.225, w: 0.108, h: 0.115, tip: 0.45 },
+    { z: 0.128, y: 0.262, w: 0.086, h: 0.092, tip: 0.85, neck: 0.15 },
+    { z: 0.152, y: 0.305, w: 0.066, h: 0.066, tip: 1.15, neck: 0.5 },
+    { z: 0.166, y: 0.345, w: 0.05, h: 0.05, tip: 1.32, neck: 0.85 },
+    { z: 0.175, y: 0.38, w: 0.04, h: 0.041, tip: 1.42, neck: 1 },
+    { z: 0.184, y: 0.41, w: 0.037, h: 0.044, tip: 1.45, neck: 1 },
+    { z: 0.186, y: 0.436, w: 0.03, h: 0.036, tip: 1.5, neck: 1 },
+    { z: 0.184, y: 0.452, w: 0.012, h: 0.015, tip: 1.5, neck: 1 },
+  ], 11, WHITE, (neck) => [neck, 0, 0, 1]);
+  /** A flat feather or a comb: strips from one edge to the other, seen from both sides. */
+  const blade = (rows: number[][][], c: (row: number) => number[], b: number[]) => {
+    const all = rows.map((row, k) => row.map((p) => point(p, c(k), b)));
+    for (let k = 0; k < all.length - 1; k++) index.push(all[k][0], all[k][1], all[k + 1][0], all[k][1], all[k + 1][1], all[k + 1][0]);
+  };
+  // The tail: feathers standing up in a tent, the longest in the middle.
+  for (let k = -4; k <= 4; k++) {
+    const side = k / 4, long = 0.2 - 0.055 * Math.abs(side), lean = 0.62 + 0.42 * Math.abs(side);
+    const rows = [0, 0.4, 0.78, 1].map((t) => {
+      const far = long * t, bow = lean + 0.45 * t * t, x = side * (0.022 + 0.055 * t), wide = [0.012, 0.024, 0.021, 0.004][Math.round(t * 3)];
+      const z = -0.155 - Math.sin(bow) * far, y = 0.3 + Math.cos(bow) * far;
+      return [-1, 1].map((e) => [x + e * 0.004, y + e * wide * Math.sin(bow), z - e * wide * Math.cos(bow)]);
+    });
+    blade(rows, (row) => WHITE.map((v) => v * (0.52 + 0.14 * row)), [0, 0, 0, 0.9]);
+  }
   const head = () => [1, 0, 0, 0];
   tube([{ z: 0.215, y: 0.408, w: 0.017, h: 0.016, tip: 0 }, { z: 0.268, y: 0.396, w: 0.003, h: 0.003, tip: 0 }], 4, YELLOW, head);
-  for (const [z, y, h] of [[0.212, 0.455, 0.022], [0.186, 0.47, 0.03], [0.156, 0.458, 0.024]]) tube([{ z: z - 0.018, y: y - 0.006, w: 0.008, h: h * 0.6, tip: 0.3 }, { z, y, w: 0.01, h, tip: 0 }, { z: z + 0.014, y: y - 0.008, w: 0.006, h: h * 0.4, tip: 0 }], 4, RED, head);
+  // Her comb: one thin red blade with five points.
+  const comb = [[0.224, 0.436, 0.446], [0.217, 0.444, 0.468], [0.21, 0.448, 0.456], [0.201, 0.45, 0.482], [0.194, 0.451, 0.462], [0.183, 0.451, 0.484], [0.175, 0.45, 0.462], [0.163, 0.447, 0.476], [0.157, 0.442, 0.456], [0.145, 0.438, 0.46]];
+  for (const e of [-1, 1]) blade(comb.map(([z, lo, hi]) => [[e * 0.006, lo - 0.006, z], [e * 0.0015, hi, z]]), (row) => RED.map((v) => v * (row % 2 ? 1 : 0.7)), [1, 0, 0, 0]);
   for (const s of [-1, 1]) {
     tube([{ x: s * 0.014, z: 0.2, y: 0.372, w: 0.008, h: 0.012, tip: 0 }, { x: s * 0.014, z: 0.215, y: 0.362, w: 0.012, h: 0.022, tip: 0 }, { x: s * 0.014, z: 0.226, y: 0.362, w: 0.005, h: 0.012, tip: 0 }], 4, RED, head);
-    tube([{ x: s * 0.0385, z: 0.193, y: 0.42, w: 0.005, h: 0.004, tip: 0 }, { x: s * 0.04, z: 0.2, y: 0.42, w: 0.007, h: 0.009, tip: 0 }, { x: s * 0.037, z: 0.207, y: 0.42, w: 0.004, h: 0.004, tip: 0 }], 4, DARK, head);
+    // Bare red skin round an orange eye with a black middle.
+    const round = (x: number, size: number, c: number[]) => {
+      const m = point([s * (x + 0.002), 0.417, 0.201], c, head()), rim = Array.from({ length: 7 }, (_, k) => point([s * x, 0.417 + Math.sin((k / 7) * Math.PI * 2) * size, 0.201 + Math.cos((k / 7) * Math.PI * 2) * size], c, head()));
+      rim.forEach((v, k) => index.push(m, v, rim[(k + 1) % 7]));
+    };
+    round(0.0345, 0.0165, RED);
+    round(0.0365, 0.0085, [0.7, 0.26, 0.03]);
+    round(0.0378, 0.005, DARK);
     // Wings, tight to its sides.
     tube([
-      { x: s * 0.075, z: -0.17, y: 0.265, w: 0.008, h: 0.014, tip: -0.3, shade: 0.6 },
-      { x: s * 0.105, z: -0.09, y: 0.245, w: 0.018, h: 0.048, tip: -0.2, shade: 0.78 },
-      { x: s * 0.117, z: 0.0, y: 0.24, w: 0.022, h: 0.066, tip: 0, shade: 0.9 },
-      { x: s * 0.106, z: 0.07, y: 0.25, w: 0.016, h: 0.045, tip: 0.2, shade: 0.98 },
-      { x: s * 0.095, z: 0.095, y: 0.255, w: 0.006, h: 0.016, tip: 0.2 },
-    ], 6, WHITE, () => [0, s, 0, 1]);
+      { x: s * 0.07, z: -0.195, y: 0.272, w: 0.006, h: 0.012, tip: -0.35, shade: 0.62 },
+      { x: s * 0.1, z: -0.12, y: 0.25, w: 0.016, h: 0.044, tip: -0.25, shade: 0.78 },
+      { x: s * 0.118, z: -0.03, y: 0.236, w: 0.021, h: 0.066, tip: -0.05, shade: 0.9 },
+      { x: s * 0.116, z: 0.045, y: 0.24, w: 0.018, h: 0.058, tip: 0.2, shade: 0.98 },
+      { x: s * 0.096, z: 0.095, y: 0.252, w: 0.006, h: 0.02, tip: 0.3 },
+    ], 7, WHITE, () => [0, s, 0, 0.8]);
+    // Thighs in soft feathers.
+    tube([{ x: s * 0.05, z: -0.01, y: 0.17, w: 0.045, h: 0.05, tip: -Math.PI / 2, shade: 0.8 }, { x: s * 0.047, z: 0.0, y: 0.115, w: 0.03, h: 0.032, tip: -Math.PI / 2, shade: 0.72 }, { x: s * 0.045, z: 0.002, y: 0.085, w: 0.013, h: 0.013, tip: -Math.PI / 2, shade: 0.66 }], 6, WHITE, () => [0, 0, s, 1]);
     // Legs and toes.
     const leg = () => [0, 0, s, 0];
-    tube([{ x: s * 0.045, z: 0.0, y: 0.15, w: 0.014, h: 0.014, tip: -Math.PI / 2 }, { x: s * 0.045, z: 0.004, y: 0.008, w: 0.008, h: 0.008, tip: -Math.PI / 2 }], 4, YELLOW, leg);
+    tube([{ x: s * 0.045, z: 0.0, y: 0.1, w: 0.0095, h: 0.0095, tip: -Math.PI / 2 }, { x: s * 0.045, z: 0.004, y: 0.008, w: 0.0075, h: 0.0075, tip: -Math.PI / 2 }], 4, YELLOW, leg);
     for (const a of [-0.55, 0, 0.55, Math.PI]) {
       const long = a > 3 ? 0.03 : 0.06, x = s * 0.045, d = [Math.sin(a), Math.cos(a)];
       const tri = [[x + d[1] * 0.009, 0.008, -d[0] * 0.009], [x - d[1] * 0.009, 0.008, d[0] * 0.009], [x + d[0] * long, 0.004, d[1] * long]].map((p) => point([p[0], p[1], p[2] + 0.004], YELLOW, leg()));
@@ -131,6 +158,42 @@ const bends = (shader: WebGLProgramParametersWithUniforms) => {
     // Only its feathers take each hen's own color.
     .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\nif (bend.w < 0.5) vColor.rgb = color;\n#endif");
 };
+/** Feathers, drawn: overlapping rows down her body and wings, long thin ones down her neck, each with a paler shaft and a darker edge. */
+const feathered = (shader: WebGLProgramParametersWithUniforms) => {
+  bends(shader);
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", "#include <common>\nattribute vec2 kind; varying vec3 vOwn; varying vec4 vBend; varying vec2 vKind;")
+    .replace("#include <begin_vertex>", "#include <begin_vertex>\nvOwn = position; vBend = bend; vKind = kind;");
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", /* glsl */ `#include <common>
+      varying vec3 vOwn; varying vec4 vBend; varying vec2 vKind;
+      float own(vec2 c) { return fract(sin(dot(c, vec2(12.99, 78.23))) * 43758.5); }`)
+    .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
+      if (vBend.w > 0.5) {
+        bool tail = vBend.w > 0.86 && vBend.w < 0.94, wing = abs(vBend.y) > 0.5;
+        float neck = smoothstep(0.1, 0.6, vBend.x);
+        // Down the feathers' way, and across them.
+        float along = mix(-vOwn.z + 0.35 * vOwn.y, -vOwn.y, neck), across = wing ? vOwn.y * 9.0 : atan(vOwn.x, vOwn.y - 0.2) * 1.3;
+        if (neck > 0.5) across = atan(vOwn.x, vOwn.z - 0.13) * 1.6;
+        vec2 cells = vec2(across * (wing ? 2.6 : 3.4), along * mix(wing ? 24.0 : 34.0, 26.0, neck));
+        if (!tail) {
+          float soft = clamp(1.0 - 0.9 * max(fwidth(vOwn.z), fwidth(vOwn.y)) * 60.0, 0.0, 1.0); // far off it is only a color
+          float row = floor(cells.y), lit = 0.0, edge = 0.0;
+          vec2 f = vec2(fract(cells.x + 0.5 * mod(row, 2.0)) - 0.5, fract(cells.y));
+          float tip = 0.45 + 0.55 * sqrt(max(0.0, 1.0 - 3.9 * f.x * f.x)); // each ends in a round edge
+          float into = f.y / max(tip, 0.05);
+          edge = smoothstep(0.62, 0.96, into) * (1.0 - smoothstep(1.0, 1.06, into));
+          float under = smoothstep(1.0, 1.1, into);
+          lit = 0.12 * (1.0 - smoothstep(0.0, 0.07, abs(f.x))) + 0.16 * (own(vec2(floor(cells.x + 0.5 * mod(row, 2.0)), row)) - 0.5);
+          diffuseColor.rgb *= 1.0 + soft * (lit - 0.34 * edge - 0.3 * under);
+        } else diffuseColor.rgb *= 0.9 + 0.2 * step(0.5, fract(vOwn.y * 60.0 + vOwn.z * 40.0));
+        // Some have a black tail and wing tips; one is barred all over.
+        float back = tail ? 1.0 : smoothstep(-0.1, -0.19, vOwn.z) * (wing ? 0.9 : 0.35);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.024, 0.024), back * vKind.x);
+        float bars = smoothstep(0.3, 0.7, 0.5 + 0.5 * sin(cells.y * 6.283 * (neck > 0.5 ? 1.5 : 1.35) + 0.9 * sin(cells.x * 6.283)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.055, 0.07), vec3(0.62, 0.63, 0.66), bars) * (0.6 + 0.4 * vColor.r / 0.25), vKind.y * (tail ? 0.7 : 1.0) * 0.85);
+      }`);
+};
 
 function shadeShape() {
   const at = [0, 0, 0], color = [0.12, 0.16, 0.24, 0.42], index: number[] = [];
@@ -152,8 +215,11 @@ function makeHens() {
   const shape = henShape();
   const poses = new InstancedBufferAttribute(new Float32Array(HENS * 4), 4).setUsage(DynamicDrawUsage);
   shape.setAttribute("pose", poses);
-  const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
-  paint.onBeforeCompile = bends;
+  // A black tail or not, barred or not: white, red, buff, slate, black.
+  shape.setAttribute("kind", new InstancedBufferAttribute(new Float32Array([0, 0, 0.9, 0, 0.85, 0, 0, 1, 0, 0]), 2));
+  const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: DoubleSide });
+  paint.onBeforeCompile = feathered;
+  paint.customProgramCacheKey = () => "hens";
   const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking });
   depth.onBeforeCompile = bends;
   const mesh = new InstancedMesh(shape, paint, HENS);

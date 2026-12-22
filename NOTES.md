@@ -335,6 +335,23 @@ Not checked yet:
   snow's shader. He can't leave the card.
 - **The outhouse** (`src/Outhouse.tsx`, place in `src/privy.ts`): brown, between the hens' fence and the fir, and solid.
 
+### Movement, snow, trees, hens and small things (12-22-2026, last)
+
+All of it is drawn by code as the farm loads. No new picture or model is downloaded.
+
+- **How he moves** (`src/gaits.ts`): his walk and trot are worked out from his own legs, and he changes from one to the next by the
+  speed he really covers, so his feet slide about half as much as before.
+- **Snow that settles** (`src/settle.ts`): it gathers on Naji while he stands or walks and flies off in clumps when he gallops
+  (`Light` in `src/World.tsx`, `dust` in `src/Bits.tsx`). It also lies on the trailer and the outhouse. The falling flakes are
+  uneven clumps of different sizes that turn as they fall. Low has the flakes only.
+- **Trees**: real firs (`src/firs.ts`) and leaves for the round ones (`src/leaves.ts`), on High and Medium.
+- **The hens** (`src/Hens.tsx`): fuller shapes, fan tails, pointed combs, and feathers drawn by their shader. One is barred.
+- **Buckles** (`src/buckles.ts`), High only: they take the place of the plain ones in his file, and show the sky like brass.
+- **The milk jug** (`src/jug.ts`) replaces the one in `farm.glb`.
+- **The other horse** (`src/Friend.tsx`), High only: after six minutes of riding, a dark shape of 96 triangles slides out in the
+  yard of the far red barn, calls for about ten seconds and then stands there. It never leaves its fence.
+- **Neighbors**: a square fence round the far barn, the water tower further off, and no windows in the shed.
+
 ### Winter sky, light, turns and the trailer (12-22-2026)
 
 - **The sky** (`src/Sky.tsx`, colors in `src/air.ts`) comes in when the camera is low or Naji is out. The green table stays

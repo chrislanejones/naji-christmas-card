@@ -32,6 +32,12 @@ const SNOW = "#eef3f8", WALL = "#fffaf0", ROOF = "#59606b", TRIM = "#ffffff", GL
 /** Way behind that, nearly lost in the haze. */
 const OTHER = { x: 292, z: 8, turn: -1.95, size: 1.6 }, BARN = { x: -128, z: -262, turn: 0.75, size: 1.75 }, TOWER = { x: 325, z: -190, size: 0.62 }; // smaller too, so it looks further off than the camera can see (400 m)
 
+/** A spot in the barn's yard, whose fence is 20 either way from its middle. */
+export const barnyard = (x: number, z: number) => {
+  const c = Math.cos(BARN.turn) * BARN.size, s = Math.sin(BARN.turn) * BARN.size;
+  return { x: BARN.x + x * c + z * s, z: BARN.z - x * s + z * c };
+};
+
 /** Everything here, with the sun already in its colors. */
 function shape(floor: number) {
   let m = maker(), glow = maker(), wall = WALL, roof = ROOF, blinds = "#2f4a3f";
@@ -132,6 +138,16 @@ function shape(floor: number) {
   box(0.08, 1.85, 0.1, 4.05, 10, 10.14, "#7c2822");
   box(-0.8, 0.8, 6.3, 7.9, 10, 10.1, TRIM);
   for (const [x, z, tall] of [[-13, -6, 11], [16, -9, 9]]) fir(x, z, tall);
+  // A square fence round it, with a gap in front of its doors. Stout, or it would be lost at this distance.
+  for (let k = 0; k <= 8; k++) for (const s of [-1, 1]) {
+    const a = -20 + k * 5;
+    box(s * 20 - 0.22, s * 20 + 0.22, 0, 2, a - 0.22, a + 0.22, "#6a5140");
+    if (k > 0 && k < 8 && !(s > 0 && k === 4)) box(a - 0.22, a + 0.22, 0, 2, s * 20 - 0.22, s * 20 + 0.22, "#6a5140");
+  }
+  for (const y of [0.75, 1.55]) {
+    for (const s of [-1, 1]) box(s * 20 - 0.1, s * 20 + 0.1, y, y + 0.26, -20, 20, "#7a5f4b");
+    for (const [x0, x1, z] of [[-20, 20, -20], [-20, -5, 20], [5, 20, 20]]) box(x0, x1, y, y + 0.26, z - 0.1, z + 0.1, "#7a5f4b");
+  }
   stand(BARN);
 
   if (strong) {

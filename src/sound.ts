@@ -297,6 +297,26 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
         o.stop(at + long + 0.05);
       }
     },
+    /** Another horse, a long way off, calling to him: high at first, then shaking its way down. */
+    whinny(at: number, near: number) {
+      const long = some(1.5, 2.1), own = some(0.9, 1.08);
+      const voice = new OscillatorNode(ctx, { type: "sawtooth", frequency: 700 }), all = new GainNode(ctx, { gain: 0 });
+      voice.frequency.setValueAtTime(620 * own, at).linearRampToValueAtTime(1020 * own, at + long * 0.16).linearRampToValueAtTime(880 * own, at + long * 0.4).exponentialRampToValueAtTime(330 * own, at + long);
+      const beat = new OscillatorNode(ctx, { type: "sine", frequency: 9 }), wave = new GainNode(ctx, { gain: 10 }), deep = new GainNode(ctx, { gain: 0.12 }), shake = new GainNode(ctx, { gain: 0.6 });
+      beat.frequency.setValueAtTime(8, at).linearRampToValueAtTime(12.5, at + long);
+      wave.gain.setValueAtTime(10, at).linearRampToValueAtTime(70, at + long * 0.55).linearRampToValueAtTime(30, at + long);
+      deep.gain.setValueAtTime(0.05, at).linearRampToValueAtTime(0.4, at + long * 0.6);
+      beat.connect(wave).connect(voice.frequency);
+      beat.connect(deep).connect(shake.gain);
+      for (const [hz, q, loud] of [[900, 2.2, 1], [1750, 3, 0.55], [2900, 4, 0.2]]) voice.connect(new BiquadFilterNode(ctx, { type: "bandpass", frequency: hz * own, Q: q })).connect(new GainNode(ctx, { gain: loud })).connect(shake);
+      // The cold air between them takes the edge off it.
+      shake.connect(new BiquadFilterNode(ctx, { type: "lowpass", frequency: 2400 })).connect(all).connect(effects);
+      all.gain.setValueAtTime(0, at).linearRampToValueAtTime(0.2 * near, at + 0.09).setValueAtTime(0.2 * near, at + long * 0.55).linearRampToValueAtTime(0, at + long);
+      for (const o of [voice, beat]) {
+        o.start(at);
+        o.stop(at + long + 0.05);
+      }
+    },
     /** A bush under his feet: twigs, leaves, and the snow coming off. */
     bush(at: number, hard: number) {
       puff(effects, at, "bandpass", 1500, 0.6, 0.26 * hard, 0.25, 0.03);
@@ -543,6 +563,7 @@ export const sound = {
   breath: (hard: number) => play("breath", (b, t) => b.breath(t, hard), 0.3),
   snort: (hard: number) => play("snort", (b, t) => b.snort(t, hard), 2),
   nicker: () => play("nicker", (b, t) => b.nicker(t), 3),
+  whinny: (near: number) => play("whinny", (b, t) => b.whinny(t, near), 1),
   bush: (hard: number) => play("bush", (b, t) => b.bush(t, hard), 0.3),
   land: (hard: number) => play("land", (b, t) => b.land(t, hard), 0.4),
   tinkle: (hard: number) => play("tinkle", (b, t) => b.tinkle(t, hard), 0.06),

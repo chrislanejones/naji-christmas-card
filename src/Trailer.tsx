@@ -12,6 +12,7 @@ import { BALES, baleMoves, baleSnow, barnUp, pop } from "./pop";
 import type { TrailerSpot } from "./scene";
 import { V, joined, maker, painted, pipe, rod, rough } from "./shapes";
 import { level, strong } from "./strong";
+import { settles } from "./settle";
 
 const BLACK = "#2a2e32", EDGE = "#363b40", SILVER = "#b4bbc0", SNOW = "#f4f8fc", RED = "#c4161c", STRAW = "#c79a4c", STRAP = "#5a3524";
 const TIRE = 0.33, HUB = 0.322, OUT = 0.9; // the tire's radius, the axle's height, and how far out the wheels stand
@@ -410,6 +411,7 @@ function makeTrailer(spot: TrailerSpot) {
   const group = new Group();
   for (const part of parts) {
     part.castShadow = part.receiveShadow = true;
+    settles(part, 0.17);
     group.add(part);
   }
   group.position.fromArray(spot.at);

@@ -47,7 +47,7 @@ import { Hens } from "./Hens";
 import { Icicles } from "./Icicles";
 import { IceSheet } from "./IceSheet";
 import { bumpIce, open, kickTank, standTank, stepIce, stepLoose, stepTank, stillIce, tank, tipTank } from "./ice";
-import { FlyingBits, makeBits } from "./Bits";
+import { FlyingBits, makeBits, type Bits } from "./Bits";
 import { Quiet } from "./Quiet";
 import { sound } from "./sound";
 import { breeze } from "./strands";
@@ -55,6 +55,11 @@ import { extras, level, strong, timeFrame } from "./strong";
 import { Vapors, type Nose } from "./Vapors";
 import { look, ride } from "./ride";
 import { offRoad, upClose } from "./road";
+import { plantFirs } from "./firs";
+import { growLeaves } from "./leaves";
+import { Friend } from "./Friend";
+import { onHim } from "./settle";
+import { makeJug } from "./jug";
 import { barnUp, pop, popUp } from "./pop";
 import { download, type Urls } from "./downloads";
 import { makeRoad, makeRun, smooth, smoother, type SceneData } from "./scene";
@@ -850,7 +855,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   useEffect(() => {
     gl.compile(world, camera);
     farmland.current ??= makeFarmland(findGround(world), scene); // now, so it never stalls the show
-    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardBarrow: barrow, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current, cardTreat: () => treat.current, cardTank: tank, cardIce: { open, bumpIce, tipTank }, cardJump: () => jump.current, cardSprint: () => sprint.current }); // for tests
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardBarrow: barrow, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current, cardTreat: () => treat.current, cardTank: tank, cardDust: onHim, cardIce: { open, bumpIce, tipTank }, cardJump: () => jump.current, cardSprint: () => sprint.current }); // for tests
     onReady();
   }, [gl, world, camera, onReady, director, road, run, scene, hay, barrow, bits, passesHay]);
 
@@ -874,7 +879,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   return (
     <>
       <group ref={land} visible={false}>
-        <Land file={urls.farm} doors={scene.doors} road={scene.road.points} explore={explore} near={explore || visit} at={drive} />
+        <Land file={urls.farm} doors={scene.doors} trees={scene.solid.trees} road={scene.road.points} explore={explore} near={explore || visit} at={drive} />
       </group>
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>
@@ -893,6 +898,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
         {scene.icicles && <Icicles list={scene.icicles} land={getLand} bits={bits} drive={drive} nose={nose} free={explore} />}
         {level > 0 && <Prints land={getLand} pressRef={press} />}
         {strong && <HoofShades feet={feet} land={getLand} />}
+        {strong && <Friend drive={drive} riding={explore} calm={calm} onFound={onFound} />}
         {strong && <Hens land={getLand} drive={drive} calm={calm} free={explore || visit} />}
         {barn &&
           [
@@ -909,7 +915,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
         <FlyingBits bits={bits} height={() => farmland.current?.height} />
       </group>
       <Sky table={TABLE} out={explore || visit} land={getLand} him={drive} />
-      <Light at={drive} inside={underRoof} />
+      <Light at={drive} inside={underRoof} bits={bits} />
       <Snow calm={calm} />
       <OrbitControls
         ref={orbit}
@@ -982,7 +988,7 @@ function nearGround(ground: Mesh) {
   };
 }
 
-function Land({ file, doors, road, explore, near, at }: { file: string; doors: SceneData["doors"]; road: number[][]; explore: boolean; near: boolean; at: { current: Drive } }) {
+function Land({ file, doors, trees, road, explore, near, at }: { file: string; doors: SceneData["doors"]; trees: number[][]; road: number[][]; explore: boolean; near: boolean; at: { current: Drive } }) {
   const shade = useRef<ReturnType<typeof nearGround> | null>(null);
   const { scene } = useGLTF(file);
   const catcher = useMemo(() => popUp(new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -16, clippingPlanes: EDGES }), "ground"), []);
@@ -1012,6 +1018,7 @@ function Land({ file, doors, road, explore, near, at }: { file: string; doors: S
   });
   useLayoutEffect(() => {
     let ground: Mesh | undefined;
+    const farm: Mesh[] = [], added: (Mesh | null)[] = [];
     scene.traverse((part) => {
       const mesh = part as Mesh;
       if (mesh.userData.near) shade.current = mesh.userData.near as ReturnType<typeof nearGround>;
@@ -1025,6 +1032,8 @@ function Land({ file, doors, road, explore, near, at }: { file: string; doors: S
         fog: false,
         clippingPlanes: EDGES,
       }), kind);
+      if (kind === "tagged") farm.push(mesh);
+      if (kind === "ice") added.push(makeJug(mesh));
       if (kind === "ground" || kind === "field") upClose(mesh.material, kind, road);
       // The card lies on a table: the snow stops at the board's edge.
       if (kind === "field") evenOut(mesh);
@@ -1033,6 +1042,8 @@ function Land({ file, doors, road, explore, near, at }: { file: string; doors: S
       mesh.userData.painted = true;
       if (/ground/i.test(mesh.name)) ground = mesh;
     });
+    if (level > 0) added.push(...farm.map((mesh) => plantFirs(mesh, trees)), ...farm.map((mesh) => growLeaves(mesh, trees)));
+    for (const mesh of added) if (mesh) scene.add(mesh);
     // Naji's shadow lands on a see-through copy of the ground.
     if (ground && !ground.userData.catcher) {
       const copy = ground.clone();
@@ -1046,7 +1057,7 @@ function Land({ file, doors, road, explore, near, at }: { file: string; doors: S
       ground.userData.near = shade.current;
       ground.parent?.add(copy);
     }
-  }, [scene, catcher, road]);
+  }, [scene, catcher, road, trees]);
   return <primitive object={scene} />;
 }
 
@@ -1161,7 +1172,7 @@ const NOON = { sun: new Color("#fff3e2"), sky: new Color("#e4eefa"), snow: new C
 const LATE = { sun: new Color("#ffe2b5"), sky: new Color("#cfe0f0"), snow: new Color("#c6ccd6") };
 
 /** Sunlight for Naji alone, from where Blender's sun is, with a tight shadow that follows him. */
-function Light({ at, inside }: { at: { current: Drive }; inside: (x: number, z: number) => boolean }) {
+function Light({ at, inside, bits }: { at: { current: Drive }; bits: Bits; inside: (x: number, z: number) => boolean }) {
   const sun = useRef<DirectionalLight>(null), sky = useRef<HemisphereLight>(null);
   const aim = useMemo(() => new Object3D(), []);
   useFrame((_, delta) => {
@@ -1176,6 +1187,18 @@ function Light({ at, inside }: { at: { current: Drive }; inside: (x: number, z: 
     const { x, z } = at.current.at;
     glow.uOut.value += ((inside(x, z) ? 0 : 1) - glow.uOut.value) * Math.min(1, delta * 5);
     glow.uTime.value += Math.min(0.1, delta);
+    // Snow gathers on his back in a minute or so, and is gone a few strides into a gallop.
+    const { full } = at.current, out = !inside(x, z);
+    if (show.state === "opening" || show.state === "closed") onHim.value = 0;
+    else if (full > 0.85) {
+      onHim.value *= 1 - Math.min(1, delta * 0.9);
+      // It rolls off his back and his blanket in clumps, behind him as he goes.
+      if (level > 0 && onHim.value > 0.08 && Math.random() < delta * (strong ? 22 : 10)) {
+        const { y } = at.current.at, yaw = at.current.yaw, long = 0.5 - Math.random() * 1.1;
+        bits.burst("dust", x + Math.sin(yaw) * long, y + 1.35, z + Math.cos(yaw) * long, 0.24, 0.24, 3, Math.sin(yaw) * 4, Math.cos(yaw) * 4);
+      }
+    }
+    else if (out) onHim.value += (0.4 - onHim.value) * (1 - Math.exp(-Math.min(0.1, delta) / 38));
     glow.uIce.value = strong && open.broken.value < 1 && tank.spilt.value < 0.5 ? air.value * smooth((3.4 - Math.hypot(x - tank.at.x, z - tank.at.z)) / 1.4) : 0;
     glow.uTank.value.copy(tank.at).y += 0.57;
     aim.position.copy(at.current.at);
@@ -1218,25 +1241,35 @@ function Snow({ calm, count = 1800 }: { calm: boolean; count?: number }) {
           uniform vec3 uBox;
           uniform float uScale;
           varying float vFade;
+          varying vec2 vOwn;
           void main() {
             vec3 box = uBox;
             vec3 p = position * box;
-            float speed = 0.45 + 0.35 * fract(position.x * 91.7);
+            // Most are small. A few are big wet clumps, and those come down faster and swing less.
+            float big = pow(fract(position.y * 53.1), 4.0);
+            float speed = 0.42 + 0.3 * fract(position.x * 91.7) + 0.3 * big;
             p.y -= uTime * speed;
-            p.x += sin(uTime * 0.5 + position.z * 40.0) * 0.3;
-            p.z += cos(uTime * 0.4 + position.x * 30.0) * 0.2;
+            float gust = 0.5 * sin(uTime * 0.21) + 0.3 * sin(uTime * 0.13 + 2.0); // now and then the air moves them all
+            float swing = 0.3 - 0.15 * big, own = position.z * 40.0;
+            p.x += sin(uTime * (0.5 + 0.4 * fract(own)) + own) * swing + gust;
+            p.z += cos(uTime * (0.4 + 0.3 * fract(own * 1.7)) + position.x * 30.0) * swing * 0.7 + 0.4 * gust;
+            vOwn = vec2(fract(own * 3.1) * 6.28 + uTime * (fract(own * 5.3) - 0.5) * 1.6, 0.35 + 0.65 * fract(own * 7.7));
             vec3 low = uCenter - box * 0.5;
             p = mod(p - low, box) + low;
             vec4 mv = modelViewMatrix * vec4(p, 1.0);
-            float size = 0.03 + 0.03 * fract(position.y * 53.1);
+            float size = 0.026 + 0.05 * big + 0.012 * fract(position.x * 37.0);
             gl_PointSize = clamp(size * uScale / -mv.z, 1.0, 9.0);
             vFade = smoothstep(0.3, 1.2, -mv.z);
             gl_Position = projectionMatrix * mv;
           }`,
         fragmentShader: /* glsl */ `
           varying float vFade;
+          varying vec2 vOwn;
           void main() {
-            float r = length(gl_PointCoord - 0.5);
+            // Clumps of crystals, no two alike, turning as they fall.
+            vec2 at = gl_PointCoord - 0.5;
+            float round = atan(at.y, at.x) + vOwn.x;
+            float r = length(at) * (1.12 + 0.16 * vOwn.y * sin(round * 3.0) + 0.1 * sin(round * 5.0 + vOwn.y * 9.0));
             if (r > 0.5) discard;
             gl_FragColor = vec4(vec3(1.0), (1.0 - smoothstep(0.25, 0.5, r)) * 0.85 * vFade);
           }`,

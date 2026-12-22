@@ -14,12 +14,14 @@ import {
 } from "three";
 
 import type { Nose } from "./Vapors";
+import { buckleUp } from "./buckles";
 import { sewn } from "./cloth";
 import { makeGait, makeStepper, TROT, WALK } from "./gaits";
 import { glowing } from "./glow";
 import { brushed } from "./strands";
 import { makeLegs } from "./legs";
-import { level } from "./strong";
+import { onHim, settles } from "./settle";
+import { level, strong } from "./strong";
 import { makeTwitch } from "./twitch";
 
 /** Built in Blender: run ./make_web.sh in the Naji folder. The card hands in its own copy (a blob: URL). */
@@ -189,6 +191,11 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
   }, [twitch, drive, stepper, animations]);
 
   useEffect(() => {
+    if (strong) {
+      const parts: Mesh[] = [];
+      scene.traverse((part) => void parts.push(part as Mesh));
+      parts.forEach(buckleUp);
+    }
     scene.traverse((part) => {
       const mesh = part as Mesh;
       if (!mesh.isMesh) return;
@@ -201,16 +208,21 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet, nose }: Steer
         look.bumpScale = 1.5;
         look.roughness = 0.85; // hair, not wet skin
       }
-      if (look.name === "cloth" && level > 0) sewn(look);
+      const fresh = !look.userData.dressed; // once: sewing it again would take off the snow and the glow added after
+      look.userData.dressed = true;
+      if (fresh && look.name === "cloth" && level > 0) sewn(look);
       if (look.name === "hair") {
         look.transparent = false;
         look.alphaTest = 0.35;
         look.alphaToCoverage = true;
         look.depthWrite = true;
         look.roughness = 0.9;
-        brushed(look);
+        if (fresh) brushed(look);
       }
-      if (level > 0) glowing(look);
+      if (level > 0) {
+        if (look.name !== "eyes" && look.name !== "brass") settles(mesh, onHim);
+        glowing(look);
+      }
       look.needsUpdate = true;
     });
     for (const action of Object.values(actions)) action?.play();

@@ -6,6 +6,7 @@ import { OUTHOUSE } from "./privy";
 import { barnUp, pop } from "./pop";
 import { joined, maker, painted, rod, rough, V } from "./shapes";
 import { level } from "./strong";
+import { settles } from "./settle";
 
 const BROWN = "#7d5638", DARK = "#4f3524", LIGHT = "#94694a", SNOW = "#eef3f8";
 const W = 0.56, D = 0.6, FRONT = 2.2, BACK = 1.86; // half its width and depth, and how high its walls are
@@ -94,6 +95,7 @@ function shade() {
 
 function makeOuthouse() {
   const wood = new Mesh(build(), new MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: DoubleSide }));
+  settles(wood, 0.5);
   const soft = new Mesh(shade(), new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, toneMapped: false }));
   wood.castShadow = wood.receiveShadow = true;
   wood.rotation.y = OUTHOUSE.turn;
