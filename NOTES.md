@@ -85,7 +85,7 @@ cd tools && npm install && node slim.mjs ~/card-raw ../public && node clothes.mj
 
 | File | What | From Blender | Slim |
 |---|---|---|---|
-| `farm.glb` | The farm, with the light painted on | 827 KB | **411 KB** |
+| `farm.glb` | The farm, with the light painted on | 827 KB | **410 KB** |
 | `greeting.glb` | The felt words, and when the pen reaches each part | 1,106 KB | **76 KB** |
 | `card-shade.webp` | The words' shadow on the snow (`.png` from Blender) | 144 KB | 73 KB |
 | `scene.json` | His road and his run, and what he can bump into | 32 KB | 34 KB |

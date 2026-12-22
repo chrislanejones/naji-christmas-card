@@ -7,7 +7,7 @@
 // Safe to run again: it takes out what it put in before.
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
-import { meshopt, prune } from "@gltf-transform/functions";
+import { dequantize, meshopt, prune } from "@gltf-transform/functions";
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from "meshoptimizer";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -22,6 +22,22 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const farm = await io.read(join(to, "farm.glb"));
 const root = farm.getRoot();
 const buffer = root.listBuffers()[0];
+/** Where each part reaches to, in meters: packing the file again must not move any of it. */
+const reach = (doc) => new Map(doc.getRoot().listNodes().filter((n) => n.getMesh()).map((n) => {
+  const m = n.getWorldMatrix(), pos = n.getMesh().listPrimitives()[0].getAttribute("POSITION"), p = [];
+  const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < pos.getCount(); i++) {
+    pos.getElement(i, p);
+    for (let k = 0; k < 3; k++) {
+      const at = m[k * 5] * p[k] + m[12 + k];
+      lo[k] = Math.min(lo[k], at);
+      hi[k] = Math.max(hi[k], at);
+    }
+  }
+  return [n.getName(), [...lo, ...hi]];
+}));
+const before = reach(farm);
+await farm.transform(dequantize({ pattern: /^POSITION$/ })); // or packing it again slides the parts that were packed before
 const parts = Object.fromEntries(JSON.parse(readFileSync(join(from, "yard.json"), "utf8")).map((p) => [p.name.slice(6), p]));
 const node = (name) => root.listNodes().find((n) => n.getName() === name);
 const web = ([x, y, z]) => [x, z, -y]; // Blender's z is up
@@ -187,5 +203,10 @@ build("Farm hay", [{ p: hay, tris: hay.tris.flat(), tag: (i) => [(lowest[hay.bal
 }
 
 await farm.transform(prune({ keepAttributes: true }), meshopt({ encoder: MeshoptEncoder, level: "high", quantizePosition: 16, quantizeGeneric: 8 }));
+for (const [name, now] of reach(farm)) {
+  if (/hen yard|hay|boards/.test(name)) continue; // these are meant to change
+  const off = Math.max(...now.map((v, k) => Math.abs(v - before.get(name)[k])));
+  if (off > 0.004) throw new Error(`${name} has moved by ${off.toFixed(3)} m: farm.glb is not written`);
+}
 await io.write(join(to, "farm.glb"), farm);
 console.log("farm.glb", statSync(join(to, "farm.glb")).size, "bytes");
