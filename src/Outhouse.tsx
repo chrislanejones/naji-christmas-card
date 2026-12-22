@@ -1,10 +1,11 @@
 // A small brown outhouse: weathered boards, a moon cut in the door, a wreath under it, and snow on its slanting roof.
 // When Naji bumps into it, or trots by close in front, it rocks, and the door swings open a little and claps shut. A lantern hangs inside:
-// its light comes out through the moon and the cracks between the boards, and you can see the toilet through them.
+// its light comes out through the moon and the cracks in the door, and you can see the toilet through them.
+// The other walls are tight. It has stood there a long time, and leans.
 // The third time he runs into it, the door stays open, and there is a framed sign over the toilet.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
-import { CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Shape, ShapeGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3, type BufferGeometry } from "three";
+import { AdditiveBlending, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Shape, ShapeGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3, type BufferGeometry } from "three";
 import { OUTHOUSE } from "./privy";
 import { barnUp, pop } from "./pop";
 import { joined, maker, painted, rod, rough, V } from "./shapes";
@@ -14,7 +15,8 @@ import { settles } from "./settle";
 
 const BROWN = "#7d5638", DARK = "#4f3524", LIGHT = "#94694a", SNOW = "#eef3f8";
 const W = 0.56, D = 0.6, FRONT = 2.2, BACK = 1.86; // half its width and depth, and how high its walls are
-const N = level === 0 ? 4 : 6, CRACK = 0.02; // boards to a side, and half the crack between two
+const N = level === 0 ? 4 : 6; // boards to a side
+const LEAN = { x: -0.028, z: 0.062 }; // how it has settled: back a little, and over to one side
 const DOOR = 0.36, SILL = 0.1, LINTEL = 1.9; // half the doorway's width, and where it starts and ends
 
 /** The lantern hangs where the moon shows it. */
@@ -48,9 +50,9 @@ function roof(m: ReturnType<typeof maker>, top: (z: number) => number) {
 function build() {
   const m = maker(), parts: BufferGeometry[] = [], box = boxes(m);
   const top = (z: number) => BACK + ((z + D) / (2 * D)) * (FRONT - BACK);
-  // Upright boards, each its own brown, shrunk with age: you can see in between them.
+  // Upright boards, each its own brown, with a dark gap between.
   for (let k = 0; k < N; k++) {
-    const a = k / N, b = (k + 1) / N, gap = CRACK * (0.55 + 0.75 * rough(k * 3 + 1)), tone = (i: number) => 0.84 + 0.3 * rough(k * 7 + i);
+    const a = k / N, b = (k + 1) / N, gap = 0.007 + 0.009 * rough(k * 3 + 1), tone = (i: number) => 0.84 + 0.3 * rough(k * 7 + i);
     for (const s of [-1, 1]) {
       const z0 = -D + a * 2 * D + gap, z1 = -D + b * 2 * D - gap;
       m.quad([V(s * W, -0.25, z0), V(s * W, -0.25, z1), V(s * W, top(z1), z1), V(s * W, top(z0), z0)], BROWN, tone(s + 3));
@@ -60,6 +62,7 @@ function build() {
     }
   }
   for (const s of [-1, 1]) {
+    m.quad([V(s * (W - 0.01), -0.25, -D), V(s * (W - 0.01), -0.25, D), V(s * (W - 0.01), FRONT, D), V(s * (W - 0.01), BACK, -D)], DARK, 0.7);
     // The front: a board each side of the doorway, and one over it.
     m.quad([V(s * DOOR, -0.25, D), V(s * W, -0.25, D), V(s * W, FRONT, D), V(s * DOOR, FRONT, D)], BROWN, 0.9 + 0.1 * s);
     // Corner posts: only the two sides of each that show.
@@ -69,6 +72,7 @@ function build() {
       m.quad([V(x, -0.25, z), V(x, -0.25, z0), V(x, y, z0), V(x, y, z)], DARK, 1.15);
     }
   }
+  m.quad([V(-W, -0.25, 0.01 - D), V(W, -0.25, 0.01 - D), V(W, BACK, 0.01 - D), V(-W, BACK, 0.01 - D)], DARK, 0.7);
   m.quad([V(-DOOR, LINTEL, D), V(DOOR, LINTEL, D), V(DOOR, FRONT, D), V(-DOOR, FRONT, D)], BROWN, 1.05);
   box(-0.42, 0.42, -0.25, 0.07, D, D + 0.32, BROWN, 0.9); // the step
   box(-0.4, 0.4, 0.07, 0.115, D + 0.09, D + 0.31, SNOW);
@@ -160,12 +164,12 @@ function toilet() {
 function inside() {
   const m = maker(), parts: BufferGeometry[] = [], d = 0.02;
   m.quad([V(-W + d, 0.11, -D + d), V(-W + d, 0.11, D), V(W - d, 0.11, D), V(W - d, 0.11, -D + d)], DARK, 0.62);
-  // The inner faces of the same boards, with the same cracks.
+  // The inner faces of the same boards, dark between.
   const top = (z: number) => BACK + ((z + D) / (2 * D)) * (FRONT - BACK);
   for (let k = 0; k < N; k++) {
-    const a = k / N, b = (k + 1) / N, gap = CRACK * (0.55 + 0.75 * rough(k * 3 + 1)), z0 = -D + a * 2 * D + gap, z1 = -D + b * 2 * D - gap, x0 = -W + a * 2 * W + gap, x1 = -W + b * 2 * W - gap;
-    for (const s of [-1, 1]) m.quad([V(s * (W - 0.012), 0, z0), V(s * (W - 0.012), 0, z1), V(s * (W - 0.012), top(z1), z1), V(s * (W - 0.012), top(z0), z0)], BROWN, 0.8);
-    for (const [y0, y1] of [[0, 1.1], [1.1, 1.5], [1.5, BACK]]) m.quad([V(x0, y0, 0.012 - D), V(x1, y0, 0.012 - D), V(x1, y1, 0.012 - D), V(x0, y1, 0.012 - D)], BROWN, 0.8);
+    const a = k / N, b = (k + 1) / N, gap = 0.007, z0 = -D + a * 2 * D + gap, z1 = -D + b * 2 * D - gap, x0 = -W + a * 2 * W + gap, x1 = -W + b * 2 * W - gap;
+    for (const s of [-1, 1]) m.quad([V(s * (W - 0.03), 0, z0), V(s * (W - 0.03), 0, z1), V(s * (W - 0.03), top(z1), z1), V(s * (W - 0.03), top(z0), z0)], BROWN, 0.8);
+    for (const [y0, y1] of [[0, 1.1], [1.1, 1.5], [1.5, BACK]]) m.quad([V(x0, y0, 0.03 - D), V(x1, y0, 0.03 - D), V(x1, y1, 0.03 - D), V(x0, y1, 0.03 - D)], BROWN, 0.8);
   }
   for (let k = 0; k < 4; k++) m.quad([V(-W + (k * W) / 2 + 0.01, 0, d - D), V(-W + ((k + 1) * W) / 2 - 0.01, 0, d - D), V(-W + ((k + 1) * W) / 2 - 0.01, BACK, d - D), V(-W + (k * W) / 2 + 0.01, BACK, d - D)], BROWN, 0.46 + 0.1 * rough(k + 9));
   parts.push(...toilet());
@@ -209,9 +213,26 @@ function sign() {
   const map = new CanvasTexture(c);
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 4;
-  const mesh = new Mesh(new PlaneGeometry(0.72, 0.495).translate(0, 1.29, 0.035 - D), new MeshBasicMaterial({ map, color: "#ffe9c4", toneMapped: false }));
+  const mesh = new Mesh(new PlaneGeometry(0.72, 0.495).translate(0, 1.29, 0.05 - D), new MeshBasicMaterial({ map, color: "#ffe9c4", toneMapped: false }));
   mesh.name = "senators";
   return mesh;
+}
+
+/** The lantern's light outside: round the moon, on the frame of the door, and in a pool on the step and the snow. Colors only, no lamp. */
+function makeGlow() {
+  const c = document.createElement("canvas"), g = c.getContext("2d")!;
+  c.width = c.height = 64;
+  const soft = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, much] of [[0, 1], [0.25, 0.6], [0.55, 0.2], [1, 0]]) soft.addColorStop(at, `rgb(${255 * much} ${168 * much} ${74 * much})`);
+  g.fillStyle = soft;
+  g.fillRect(0, 0, 64, 64);
+  const map = new CanvasTexture(c);
+  map.colorSpace = SRGBColorSpace;
+  const look = () => new MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false });
+  const moon = new Mesh(new PlaneGeometry(0.85, 0.7).translate(DOOR - 0.02, 1.7, 0.075), look());
+  const pool = new Mesh(new PlaneGeometry(1.7, 2).rotateX(-Math.PI / 2).translate(0, 0.13, D + 0.55), look());
+  const inner = new Mesh(new PlaneGeometry(1.1, 1.1).translate(LAMP.x, LAMP.y, LAMP.z + 0.03), look());
+  return { map, moon, pool, inner };
 }
 
 /** Its soft shade on the snow, away from the sun. */
@@ -235,14 +256,18 @@ function makeOuthouse() {
   const soft = new Mesh(shade(), new MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.34, depthWrite: false, toneMapped: false }));
   wood.castShadow = wood.receiveShadow = true;
   wood.rotation.y = OUTHOUSE.turn;
-  wood.rotation.z = 0.018; // it has stood there a while
+  wood.rotation.x = LEAN.x;
+  wood.rotation.z = LEAN.z;
   const leaf = new Mesh(door(), wood.material), room = new Mesh(inside(), new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, toneMapped: false }));
   leaf.castShadow = leaf.receiveShadow = true;
   leaf.position.set(-DOOR, 0, D);
+  leaf.rotation.z = -0.012; // it hangs down a little from its hinges
   room.visible = false; // drawn only from near, or while the door is open
   const words = sign();
-  room.add(words);
-  wood.add(leaf, room);
+  const glow = makeGlow();
+  room.add(words, glow.inner);
+  leaf.add(glow.moon);
+  wood.add(leaf, room, glow.pool);
   const group = new Group();
   group.add(soft, wood);
   group.position.set(OUTHOUSE.x, OUTHOUSE.y, OUTHOUSE.z);
@@ -294,19 +319,23 @@ function makeOuthouse() {
       moving = rest > 0 || (hits >= HITS ? Math.abs(swing) > 0.01 || Math.abs(WIDE - open) > 0.01 : open > 0 || swing > 0);
       if (!moving) Object.assign(lean, { x: 0, z: 0, vx: 0, vz: 0 });
       leaf.rotation.y = -open;
-      wood.rotation.x = lean.z;
-      wood.rotation.z = 0.018 - lean.x;
+      wood.rotation.x = LEAN.x + lean.z;
+      wood.rotation.z = LEAN.z - lean.x;
     },
     /** Shut again, for a new ride. */
     shut() {
       hits = open = swing = rest = 0;
       moving = false;
       leaf.rotation.y = 0;
-      wood.rotation.x = 0;
-      wood.rotation.z = 0.018;
+      wood.rotation.x = LEAN.x;
+      wood.rotation.z = LEAN.z;
     },
     follow(eye: Vector3) {
       room.visible = open > 0 || (level > 0 && Math.hypot(eye.x - OUTHOUSE.x, eye.y - OUTHOUSE.y, eye.z - OUTHOUSE.z) < SEEN);
+      // Shut, only the cracks let some out. In the afternoon light it never gets strong.
+      glow.pool.material.opacity = 0.16 + 0.42 * Math.min(1, open / 0.9);
+      glow.moon.material.opacity = 0.42;
+      glow.inner.material.opacity = 0.6;
       const up = Math.max(0, Math.min(1, pop.value * 8 - 7)) * barnUp();
       if (up === shown) return;
       shown = up;
@@ -315,7 +344,8 @@ function makeOuthouse() {
     },
     drop() {
       words.material.map?.dispose();
-      for (const mesh of [wood, soft, leaf, room, words]) {
+      glow.map.dispose();
+      for (const mesh of [wood, soft, leaf, room, words, glow.moon, glow.pool, glow.inner]) {
         mesh.geometry.dispose();
         mesh.material.dispose();
       }

@@ -357,14 +357,18 @@ Not checked yet:
   opening and Naji stays out of that stall (`STALLS` in `src/explore.ts`). He can look in over the rope.
 - **The outhouse** (`src/Outhouse.tsx`): when he bumps into it, or goes by close in front (the fence keeps him off it there), it rocks, the door creaks open a little and claps shut. From the
   hens' side you can see the toilet in there. The third time he runs into it the door stays open, and there is a framed sign
-  over the toilet: "Please flush twice. It's a long way to Washington." The boards have gaps, and a crescent moon is sawn through the door, so you
-  can look in. The lantern's light is only colors. The inside is drawn from within 15 meters, or while the door is open.
+  over the toilet: "Please flush twice. It's a long way to Washington." The door has gaps between its boards, and a crescent moon sawn through it, so you
+  can look in; the other walls are tight. It leans: it has stood there a long time. The lantern's light is only colors. The inside is drawn from within 15 meters, or while the door is open.
 - **The Blue Ridge** (`public/blue-ridge.webp`, 101 KB): the real mountains by Afton and Crozet, Virginia, all the way round, drawn by
   `tools/ridge.py` from the measured height of the land (open Terrain Tiles on AWS; for Virginia the data comes from the US
   Geological Survey). They are twice as steep as they really are, with winter woods, snow and blue air. The sky's shader looks each
   spot up once, so they cost no triangles. Until the picture is there, and with `?extras=slow`, there are plain hills.
 - **The water tank**: bumped, it rocks on its edge in one piece, ice and jug with it (`rockTank` in `src/ice.ts`). Tipped over it
   is empty: the water's face goes, and `makeLining` in `src/Spill.tsx` shows its inside, with the line where the water stood.
+- **Five in the afternoon**: most of the neighbors' windows are dark, five are lit (`windows` in `src/house.ts`), and so are most bulbs
+  inside the barn. Along its front they are on, red, green, gold and blue, and the light on the boards has those colors too. `tools/lamps.mjs`
+  decides which are which and paints it. Over the doorway, where the crossed loft door was, hangs an old round barn lamp, off (`YardLamp` in `src/Bulbs.tsx`).
+- **The hat's ear holes** (`hole` in `src/cloth.ts`): the cloth is left out round each ear by its shader, with white fluff at the edge.
 - **The firs far off** are one surface for each tier now (`fir` in `src/house.ts`). Two cones nearly in the same place flickered.
 - **The hay bales** (`src/bale.ts`): straw drawn as the page loads (no download), slices, two strings of twine, loose straws and
   a soft pillow of snow. The farm's bales, the two on the trailer and the slices of a broken bale all use it. The plain boxes

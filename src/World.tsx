@@ -68,7 +68,7 @@ import { hear, mood } from "./mood";
 import { onHim } from "./settle";
 import { makeJug } from "./jug";
 import { barnUp, pop, popUp } from "./pop";
-import { Bulbs } from "./Bulbs";
+import { Bulbs, YardLamp } from "./Bulbs";
 import { download, type Urls } from "./downloads";
 import { makeRoad, makeRun, smooth, smoother, type Bale, type SceneData } from "./scene";
 import { clear, PEEL, peel, show, TIME, WHITE, written } from "./show";
@@ -957,6 +957,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       <group ref={land} visible={false}>
         <Land file={urls.farm} trees={scene.solid.trees} bales={scene.solid.bales} road={scene.road.points} barn={barnSpot} near={explore || visit} at={drive} />
         <Bulbs at={scene.bulbs} />
+        <YardLamp scene={scene} />
       </group>
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>

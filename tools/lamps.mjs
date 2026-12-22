@@ -1,8 +1,10 @@
 // Lights the barn with its own bulbs, in paint: rays from every bulb onto the boards and the floor, with their shadows, and the
-// light that comes back off the walls. The day's flat light inside goes down, so the corners get dim and the bulbs' amber shows.
+// light that comes back off the walls. The day's flat light inside goes down, so the corners get dim and the bulbs' light shows:
+// amber inside, where most are off, and Christmas colors along the front.
 // It costs the card nothing: the same pictures, only repainted. The bulbs themselves were balls of 40 triangles each. They come
 // out, and src/Bulbs.tsx draws them as dots of light, at the places this writes in scene.json. Their wires get a plainer shape.
-// The barn's two sliding doors go too (it stands open now), and every face of a board that is buried against another.
+// The barn's two sliding doors go too (it stands open now), and the crossed loft door over the doorway, which never opened: an old lamp
+// hangs there instead (src/Bulbs.tsx). So does every face of a board that is buried against another.
 // Run it once, last (after barn.mjs, stalls.mjs and trailer.mjs). It takes a few minutes:
 //
 //   node lamps.mjs [../public]
@@ -16,9 +18,10 @@ import { MeshBVH } from "three-mesh-bvh";
 import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const AMBER = [1.0, 0.56, 0.2]; // the bulbs' light
-const POWER = 0.66; // how strong one bulb is
-const DIM = 0.3; // how much of the day's light stays, deep inside
+// The kinds of bulb, as src/Bulbs.tsx knows them too: off, amber, red, green, gold, blue. The light each throws:
+const KINDS = [null, [1.55, 0.87, 0.31], [1.25, 0.16, 0.08], [0.2, 0.85, 0.24], [1.1, 0.68, 0.2], [0.2, 0.36, 1.2]];
+const INSIDE = [2, 5, 8]; // which of the ten on each string inside are on: it is five in the afternoon, so most are not
+const DIM = 0.34; // how much of the day's light stays, deep inside
 const RAYS = 28; // for the light off the walls
 
 const to = process.argv[2] ?? "../public", file = join(to, "farm.glb"), list = join(to, "scene.json");
@@ -42,6 +45,7 @@ function open(name) {
   return { node, prim, at, get, back, index: [...prim.getIndices().getArray()] };
 }
 const near = (p) => Math.abs(p[0]) < 3.7 && Math.abs(p[2]) < 3.8;
+const loft = (p, more = 0) => p[0] > 2.79 && p[0] < 2.87 && p[1] > 3.29 - more && p[1] < 4.21 + more && Math.abs(p[2] - 0.075) < 0.62 + more;
 
 // ---------------------------------------------------------------- the bulbs and their wires come out
 const points = open("Farm points"), color = points.get("COLOR_0");
@@ -64,6 +68,7 @@ console.log(bulbs.length, "bulbs and", wires, "wires,", (points.index.length - k
 if (bulbs.length !== 39 || wires !== 6) throw new Error("these are not the bulbs it knows");
 const strings = [bulbs.filter((b) => b[2] < -1 && b[0] < 2.8), bulbs.filter((b) => b[2] > 1 && b[0] < 2.8)].map((s) => s.sort((a, b) => a[0] - b[0]));
 strings.push(bulbs.filter((b) => b[0] > 2.8).sort((a, b) => a[2] - b[2])); // up one side of the front and down the other
+strings.forEach((s, k) => s.forEach((b, i) => (b[3] = k === 2 ? 2 + (i % 4) : INSIDE.includes(i) ? 1 : 0))); // Christmas colors outside
 const fresh = [];
 for (const string of strings) string.slice(1).forEach((b, i) => {
   const a = string[i], way = new Vector3().subVectors(new Vector3(...b), new Vector3(...a)).normalize(), out = new Vector3().crossVectors(way, new Vector3(0, 1, 0)).normalize(), high = new Vector3().crossVectors(out, way);
@@ -96,6 +101,7 @@ delete data.doors;
   const stay = [];
   for (let i = 0; i < boards.index.length; i += 3) {
     const tri = boards.index.slice(i, i + 3), p = tri.map((k) => boards.at[k]);
+    if (p.every((q) => loft(q))) continue;
     let seen = !p.every(near);
     if (!seen) {
       a.set(...p[0]); b.set(...p[1]); c.set(...p[2]);
@@ -115,7 +121,7 @@ delete data.doors;
   console.log("boards:", boards.index.length / 3, "triangles, now", stay.length / 3);
   redo(boards, stay);
 }
-data.bulbs = bulbs.map(([u, y, v]) => [bx + u * cos - v * sin, y, bz - (u * sin + v * cos)].map((n) => +n.toFixed(3)));
+data.bulbs = bulbs.map(([u, y, v, kind]) => [...[bx + u * cos - v * sin, y, bz - (u * sin + v * cos)].map((n) => +n.toFixed(3)), kind]);
 
 // ---------------------------------------------------------------- what the light lands on
 const parts = await Promise.all(["Farm boards", "Farm ground"].map(async (name) => {
@@ -151,10 +157,25 @@ for (const part of parts) {
         if (had >= 0 && (part.texels[had].inside || !inside)) continue;
         const at = [0, 1, 2].map((d) => p[0][d] + q * (p[1][d] - p[0][d]) + r * (p[2][d] - p[0][d]));
         if (part.name === "Farm ground" && !(Math.abs(at[0]) < 2.84 && Math.abs(at[2]) < 3.44)) continue;
-        const texel = { k, x, y, at, normal, inside, paint: [0, 1, 2].map((d) => LIGHT[part.old[k * 3 + d]]), amber: 0, sky: 0, off: 0 };
+        const texel = { k, x, y, at, normal, inside, paint: [0, 1, 2].map((d) => LIGHT[part.old[k * 3 + d]]), lamp: [0, 0, 0], sky: 0, off: [0, 0, 0] };
         if (had >= 0) part.texels[had] = texel; else part.map[k] = part.texels.push(texel) - 1;
       }
   }
+}
+// The loft door has left its shade on the wall: that gets the wall's own red, from beside it at the same height.
+{
+  const wall = parts[0].texels.filter((t) => t.normal[0] > 0.9 && t.at[0] < 2.82 && loft(t.at, 0.5)), was = (t) => loft(t.at, 0.12), rows = new Map();
+  for (const t of wall) if (!loft(t.at, 0.18)) {
+    const k = Math.round(t.at[1] / 0.08), row = rows.get(k) ?? rows.set(k, [0, 0, 0, 0]).get(k);
+    t.paint.forEach((v, d) => (row[d] += v));
+    row[3]++;
+  }
+  for (const t of wall) if (was(t)) {
+    const all = [0, 0, 0, 0];
+    for (let k = -3; k <= 3; k++) rows.get(Math.round(t.at[1] / 0.08) + k)?.forEach((v, d) => (all[d] += v));
+    if (all[3]) t.paint = all.slice(0, 3).map((v) => v / all[3]);
+  }
+  console.log("patched", wall.filter(was).length, "dots of", wall.length);
 }
 const solid = new BufferGeometry().setAttribute("position", new BufferAttribute(new Float32Array(corners), 3));
 solid.setIndex([...Array(corners.length / 3).keys()]);
@@ -169,11 +190,12 @@ for (const part of parts) for (const t of part.texels) {
   t.seen = true;
   t.from = t.at.map((v, d) => v + t.normal[d] * 0.012);
   for (const b of bulbs) {
-    const way = b.map((v, d) => v - t.from[d]), far = Math.hypot(...way);
+    if (!b[3]) continue;
+    const way = t.from.map((v, d) => b[d] - v), far = Math.hypot(...way);
     if (far > 6) continue;
     const slope = way.reduce((s, v, d) => s + v * t.normal[d], 0) / far;
     if (slope <= 0 || hit(t.from, way.map((v) => v / far), far - 0.09)) continue;
-    t.amber += (POWER * slope) / (far * far + 0.35);
+    KINDS[b[3]].forEach((c, d) => (t.lamp[d] += (0.66 * c * slope) / (far * far + 0.35)));
   }
 }
 // Then what comes back off the walls, and how much of the sky each spot sees.
@@ -192,7 +214,7 @@ for (const part of parts) for (const t of part.texels) {
     const [p, tri] = owner[h.faceIndex], bary = barycentric(h.point, h.faceIndex);
     const x = Math.round(tri.reduce((s, k, j) => s + p.uv[k][0] * bary[j], 0) * p.w - 0.5), y = Math.round(tri.reduce((s, k, j) => s + p.uv[k][1] * bary[j], 0) * p.h - 0.5);
     const k = Math.min(p.h - 1, Math.max(0, y)) * p.w + Math.min(p.w - 1, Math.max(0, x)), own = p.texels[p.map[k]], there = own?.seen ? own : p.texels[p.map[k ^ 1]];
-    if (there) t.off += (there.amber * (0.25 + 0.75 * there.paint[0])) / RAYS;
+    if (there) there.lamp.forEach((v, d) => (t.off[d] += (v * (0.25 + 0.75 * there.paint[0])) / RAYS));
   }
 }
 function barycentric(point, face) {
@@ -208,19 +230,20 @@ for (const part of parts) {
   const picture = Buffer.from(part.old), wide = part.name === "Farm boards" ? 5 : 2;
   let most = 0;
   for (const t of part.texels) {
-    let off = 0, sky = 0, amber = 0, weight = 0, sharp = 0;
+    const off = [0, 0, 0], lamp = [0, 0, 0];
+    let sky = 0, weight = 0, sharp = 0;
     for (let y = -wide; y <= wide; y++) for (let x = -wide; x <= wide; x++) {
       if (t.x + x < 0 || t.x + x >= part.w || t.y + y < 0 || t.y + y >= part.h) continue;
       const n = part.texels[part.map[t.k + y * part.w + x]];
       if (!n || n.normal[0] * t.normal[0] + n.normal[1] * t.normal[1] + n.normal[2] * t.normal[2] < 0.95 || Math.hypot(n.at[0] - t.at[0], n.at[1] - t.at[1], n.at[2] - t.at[2]) > 0.3) continue;
-      if (n.seen) { off += n.off; sky += n.sky; weight++; }
-      if (n.seen && Math.abs(x) < 2 && Math.abs(y) < 2) { amber += n.amber; sharp++; }
+      if (n.seen) { n.off.forEach((v, d) => (off[d] += v)); sky += n.sky; weight++; }
+      if (n.seen && Math.abs(x) < 2 && Math.abs(y) < 2) { n.lamp.forEach((v, d) => (lamp[d] += v)); sharp++; }
     }
-    if (weight) { off /= weight; sky /= weight; }
-    const glow = amber / (sharp || 1) + off * 2.2, day = DIM + (1 - DIM) * Math.min(1, sky / 0.4) ** 0.8;
+    if (weight) sky /= weight;
+    const glow = lamp.map((v, d) => v / (sharp || 1) + (off[d] / (weight || 1)) * 2.2), day = DIM + (1 - DIM) * Math.min(1, sky / 0.4) ** 0.8;
     const [r, g, b] = t.paint, gray = 0.3 * r + 0.6 * g + 0.1 * b;
     [r, g, b].forEach((v, d) => {
-      const out = v * day + (v * 0.8 + gray * 0.2 + 0.018) * AMBER[d] * glow, e = Math.min(1, out / (1 + Math.max(0, out - 0.7) * 0.5));
+      const out = v * day + (v * 0.8 + gray * 0.2 + 0.018) * glow[d], e = Math.min(1, out / (1 + Math.max(0, out - 0.7) * 0.5));
       most = Math.max(most, e);
       picture[t.k * 3 + d] = Math.round(255 * (e <= 0.0031308 ? e * 12.92 : 1.055 * e ** (1 / 2.4) - 0.055));
     });

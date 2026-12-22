@@ -11,6 +11,7 @@ import {
   type AnimationAction,
   type Group,
   type Object3D,
+  type SkinnedMesh,
 } from "three";
 
 import type { Nose } from "./Vapors";
@@ -18,7 +19,7 @@ import { makeAlive } from "./alive";
 import { breathes } from "./breathes";
 import { buckleUp } from "./buckles";
 import { sewn } from "./cloth";
-import { makeEars } from "./ears";
+import { makeEars, toEars } from "./ears";
 import { makeGait, makeStepper, TROT, WALK } from "./gaits";
 import { glowing } from "./glow";
 import { brushed } from "./strands";
@@ -224,7 +225,10 @@ export function Naji({ heading, at, drive, calm = false, file = NAJI_FILE, feet,
       }
       const fresh = !look.userData.dressed; // once: sewing it again would take off the snow and the glow added after
       look.userData.dressed = true;
-      if (fresh && look.name === "cloth" && level > 0) sewn(look);
+      if (fresh && look.name === "cloth" && level > 0) {
+        const { skeleton, bindMatrix } = part as SkinnedMesh, joint = skeleton.bones.findIndex((bone) => bone.name === "Head");
+        sewn(look, toEars().map((to) => to.multiply(skeleton.boneInverses[joint]).multiply(bindMatrix)));
+      }
       if (look.name === "hair") {
         look.transparent = false;
         look.alphaTest = 0.35;

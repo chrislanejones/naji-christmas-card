@@ -1,6 +1,6 @@
 // His ears, out through the holes in the sides of his hat. In Blender they were folded down inside it (tuck_ears in
 // blanket_naji.py), so these are made again from the same measurements (real_naji.py), hung on his head joint so they can turn.
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Matrix4, Mesh, MeshStandardMaterial, Vector3 } from "three";
 import { glowing } from "./glow";
 
 const ROWS = 13, COLS = 11, LONG = 0.19;
@@ -45,15 +45,23 @@ function leaf() {
 /** Seen from his head joint: x to his left, y down his face, z back to his jaw. */
 const SPOT = new Vector3(0.088, -0.03, -0.045), POINTS = new Vector3(0.46, -0.74, -0.52).normalize(), OPENS = new Vector3(0.3, 0.5, -0.8);
 
+/** From his left ear to his head joint. */
+function base() {
+  const up = POINTS, z = OPENS.clone().addScaledVector(up, -OPENS.dot(up)).normalize();
+  return new Matrix4().makeBasis(new Vector3().crossVectors(up, z), up, z).setPosition(SPOT);
+}
+/** From his head joint to his left ear, and to his right one as if it were the left: for the holes in the hat (cloth.ts). */
+export const toEars = () => [base().invert(), base().invert().multiply(new Matrix4().makeScale(-1, 1, 1))];
+
 /** His left ear and his right one, to hang on his head. Turn the first child of each. */
 export function makeEars() {
   const shape = leaf();
   const skin = new MeshStandardMaterial({ name: "coat", vertexColors: true, roughness: 0.88, side: DoubleSide });
   glowing(skin);
   const holders = [1, -1].map((side) => {
-    const hold = new Group(), up = POINTS.clone(), z = OPENS.clone().addScaledVector(up, -OPENS.dot(up)).normalize(), x = new Vector3().crossVectors(up, z);
+    const hold = new Group();
     // The right one is the left one in a mirror, so its triangles face the other way: the material shows both sides.
-    hold.matrix.makeBasis(x, up, z).setPosition(SPOT);
+    hold.matrix.copy(base());
     hold.matrixAutoUpdate = false;
     const ear = new Group();
     const mesh = new Mesh(shape, skin);

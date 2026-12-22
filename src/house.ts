@@ -64,11 +64,11 @@ function shape(floor: number) {
       for (const a of [a0 - over, a1 + over]) m.quad([P(a, foot, b + out), P(a, foot + 0.5, b + out), P(a, high + rise + 0.32, mid), P(a, high + rise, mid)], TRIM);
     }
   };
-  /** Windows on the front (z = at), lit. */
-  const windows = (at: number, xs: number[], y: number, w = 0.55, h = 0.85) => {
+  /** Windows on the front (z = at). It is five in the afternoon: only those at `on` have a light, the others are dark and hold a little sky. */
+  const windows = (at: number, xs: number[], y: number, on: number[] = [], w = 0.55, h = 0.85) => {
     for (const x of xs) {
       box(x - w - 0.16, x + w + 0.16, y - h - 0.16, y + h + 0.16, at, at + 0.06, TRIM);
-      for (const s of [-1, 1]) for (const t of [-1, 1]) glow.quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => V(x + (s * w) / 2 + i * (w / 2 - 0.05), y + (t * h) / 2 + k * (h / 2 - 0.05), at + 0.09)), GLOW);
+      for (const s of [-1, 1]) for (const t of [-1, 1]) (on.includes(x) ? glow : m).quad([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, k]) => V(x + (s * w) / 2 + i * (w / 2 - 0.05), y + (t * h) / 2 + k * (h / 2 - 0.05), at + 0.09)), on.includes(x) ? GLOW : t > 0 ? "#6d8196" : "#52657a");
       for (const s of [-1, 1]) box(x + s * (w + 0.42) - 0.24, x + s * (w + 0.42) + 0.24, y - h - 0.1, y + h + 0.1, at, at + 0.08, blinds);
     }
   };
@@ -76,10 +76,10 @@ function shape(floor: number) {
   wing(-9, 9, -5, 4, 6.4, 3.6, true);
   wing(-3, 3, 1, 5.4, 6.8, 2.6, false);
   wing(9, 17, -4, 3, 3.4, 2.6, true);
-  windows(4, [-7.2, -4.6, 4.6, 7.2], 4.9);
-  windows(4, [-7.2, -4.6, 4.6, 7.2], 1.75, 0.6, 0.95);
+  windows(4, [-7.2, -4.6, 4.6, 7.2], 4.9, [-4.6]);
+  windows(4, [-7.2, -4.6, 4.6, 7.2], 1.75, [4.6, 7.2], 0.6, 0.95);
   windows(5.4, [-1.3, 1.3], 5.1);
-  windows(3, [11, 13, 15], 1.8);
+  windows(3, [11, 13, 15], 1.8, [11]);
   // The porch across the front, its posts, and the red door.
   box(-9, 9, 0, 0.35, 4, 7.6, "#b9b4a8");
   m.quad([V(-9.4, 2.95, 8), V(9.4, 2.95, 8), V(9.4, 3.75, 4), V(-9.4, 3.75, 4)], SNOW);
@@ -123,8 +123,8 @@ function shape(floor: number) {
   wing(-5, 5, -10, 4, 6, 4.4, false);
   wing(5, 12, -8, 0, 3.2, 2.2, true);
   windows(4, [-2.6, 2.6], 4.6);
-  windows(4, [-2.6, 2.6], 1.7);
-  windows(4, [0], 7.4, 0.45, 0.6);
+  windows(4, [-2.6, 2.6], 1.7, [2.6]);
+  windows(4, [0], 7.4, [], 0.45, 0.6);
   windows(0, [7, 10], 1.7);
   box(-0.6, 0.6, 0, 2.3, 4, 4.1, "#2f5a44");
   box(-3.2, -2.2, 7, 11.4, -5, -4, "#8a4a3d");

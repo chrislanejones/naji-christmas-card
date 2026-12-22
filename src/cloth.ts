@@ -1,21 +1,31 @@
-import type { MeshStandardMaterial } from "three";
+import { DoubleSide, type Matrix4, type MeshStandardMaterial } from "three";
 
 /**
  * His blanket and Santa hat, drawn with texture instead of triangles: padded diamonds stitched into
  * the blanket, soft folds in the velvet, and fluff on the white fur. It only tilts the light, so the
  * shapes themselves can be very simple (tools/clothes.mjs makes them so).
+ * The hat has a hole for each ear with white fluff round it. `ears` takes the cloth as built to his left ear: across it, along it, and
+ * front to back (ears.ts). The right one is the same in a mirror, which `mirror` takes it to.
  * Everything hangs on `vRest`, the shape he was built in, so it stays put as he moves.
  */
-export function sewn(material: MeshStandardMaterial) {
+export function sewn(material: MeshStandardMaterial, ears: Matrix4[]) {
+  material.side = DoubleSide; // you can see into the hat through the holes
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.uEars = { value: ears };
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vRest;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position * 1.08; // HAT_GROW in tools/clothes.mjs");
+      .replace("#include <common>", "#include <common>\nvarying vec3 vRest;\nuniform mat4 uEars[2];\nvarying vec3 vEarL, vEarR;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position * 1.08; // HAT_GROW in tools/clothes.mjs\nvEarL = (uEars[0] * vec4(position, 1.0)).xyz;\nvEarR = (uEars[1] * vec4(position, 1.0)).xyz;");
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         /* glsl */ `#include <common>
-        varying vec3 vRest;
+        varying vec3 vRest, vEarL, vEarR;
+        /** How far this spot of the hat is out from the edge of an ear's hole, in meters. Inside it, less than 0. */
+        float hole(vec3 p) {
+          if (p.y < -0.03 || p.y > 0.17) return 1.0;
+          vec2 q = (p.xz - vec2(0.0, -0.004)) / vec2(0.041, 0.031);
+          return (length(q) - 1.0) * 0.036;
+        }
         float speck(vec3 p) {
           p = fract(p * 0.3183099 + 0.1);
           p *= 17.0;
@@ -50,7 +60,18 @@ export function sewn(material: MeshStandardMaterial) {
         float seam = 0.0;
         {
           bool red = vColor.r > 3.0 * vColor.g;
-          int kind = red ? (vRest.y < 0.0 ? 0 : 1) : (vRest.y > 0.0 && vColor.g > 0.3 ? 2 : 3);
+          if (vRest.y > 0.0) {
+            float beyond = min(hole(vEarL), hole(vEarR));
+            if (red) {
+              if (beyond < 0.0) discard;
+              if (beyond < 0.017) {
+                red = false;
+                diffuseColor.rgb = vec3(0.86, 0.88, 0.9) * (0.55 + 0.45 * smoothstep(0.0, 0.007, min(beyond, 0.017 - beyond)));
+              } else diffuseColor.rgb *= 0.62 + 0.38 * smoothstep(0.017, 0.028, beyond); // its shade on the velvet
+            }
+            if (!gl_FrontFacing) diffuseColor.rgb *= 0.1; // dark in there
+          }
+          int kind = red ? (vRest.y < 0.0 ? 0 : 1) : (vRest.y > 0.0 && diffuseColor.g > 0.3 ? 2 : 3);
           if (kind < 3) {
             // How much cloth one pixel covers: too much, and the pattern would shimmer.
             float size = length(fwidth(vRest));

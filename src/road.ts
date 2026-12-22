@@ -176,5 +176,5 @@ const GROUND = /* glsl */ `
     vec2 at = vSpot.xz - uBarn.xy;
     float out_ = at.x * uBarn.z - at.y * uBarn.w - 2.8, side = abs(at.x * uBarn.w + at.y * uBarn.z);
     float spill = smoothstep(-0.5, 0.15, out_) * exp(-max(out_, 0.0) * 0.42) * (1.0 - smoothstep(0.75 + 0.35 * out_, 1.35 + 0.75 * out_, side));
-    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 0.74, 0.36) + vec3(0.06, 0.022, 0.0), 0.95 * spill);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.12, 0.74, 0.36) + vec3(0.06, 0.022, 0.0), 0.6 * spill);
   }`;
