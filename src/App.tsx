@@ -48,7 +48,7 @@ export function App({ name, from }: { name: string; from: string }) {
   const [exploring, setExploring] = useState(false); // riding Naji around the farm
   const [music, setMusic] = useState(false); // starts as the card is clicked open, unless they have turned it off
   const [played, setPlayed] = useState(false); // the song has played through: the button offers it again
-  const quiet = useRef(false); // they pressed Music to turn it off: opened again, it stays off
+  const [quiet, setQuiet] = useState(false); // they turned Music off, before opening or after: it stays off
   const [sounds, setSounds] = useState(false); // the same, for hooves and hay in Explore
   const [barn, setBarn] = useState(false); // the sign, the portrait, the TV and the ball
   const [hint, setHint] = useState(true); // how to ride, until it is closed or times out
@@ -77,7 +77,7 @@ export function App({ name, from }: { name: string; from: string }) {
   const openCard = () => {
     if (open) return;
     setOpen(true);
-    if (canPlay && !quiet.current) playMusic(true); // browsers allow it: this is a click
+    if (canPlay && !quiet) playMusic(true); // browsers allow it: this is a click
     setSettled(false);
     setFull(false);
     setGone(false);
@@ -184,7 +184,7 @@ export function App({ name, from }: { name: string; from: string }) {
     peel.u = 0;
     setExploring(true);
     setFound((last) => ({ ...last, words: "" }));
-    if (canPlay && !quiet.current) playMusic(true); // Explore's own song, even if the first one is over
+    if (canPlay && !quiet) playMusic(true); // Explore's own song, even if the first one is over
     if (treats()) setBarn(true); // the first time, this fetches what is in the barn
   };
   useEffect(() => sound.ride(exploring), [exploring]);
@@ -218,6 +218,7 @@ export function App({ name, from }: { name: string; from: string }) {
 
   return (
     <main className="table">
+      <h1 className="sr-only">A Christmas card from Chris, Becky and Naji</h1>
       {/* The card lies open on the green table: the whole window is the 3D view. */}
       {!failed && (
         <div className="scene" role="img" aria-label={sceneWords} data-shown={open && takeover} data-fading={fading}>
@@ -254,13 +255,14 @@ export function App({ name, from }: { name: string; from: string }) {
           <span className="hint">
             <span className="click">Click the card to open</span>
             <span className="tap">Tap the card to open</span>
+            {canPlay && <span className="plays">{quiet ? "Music is off" : "It plays music"}</span>}
           </span>
         </button>
       </div>
 
       <div className="overlay" data-hidden={flipped} inert={!open || flipped}>
         <p className="sr-only" role="status">
-          {settled ? GREETING : ""}
+          {settled ? GREETING : full ? "The card is open. Naji is galloping round his snowy farm. You can skip to the greeting." : ""}
         </p>
         {exploring && (
           <div className="riding">
@@ -285,6 +287,18 @@ export function App({ name, from }: { name: string; from: string }) {
           </div>
         )}
       </div>
+
+      {/* Shut, the card already offers its Music button, so nobody is surprised by a song. */}
+      {!open && canPlay && (
+        <div className="bar">
+          <div className="sound">
+            <button aria-pressed={!quiet} aria-label="Music" title={quiet ? "Open it with music" : "Open it without music"} onClick={() => setQuiet(!quiet)}>
+              <Music>{quiet && <path d="m2 2 20 20" />}</Music>
+              <span>Music</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Every button in one row, the sound ones last. On phones they are squares, icon over word (style.css). */}
       {open && (
@@ -348,7 +362,7 @@ export function App({ name, from }: { name: string; from: string }) {
                 aria-label={played ? "Play the song again" : "Music"}
                 title={played ? "Play the song again" : music ? "Turn the music off" : "Turn the music on"}
                 onClick={() => {
-                  quiet.current = music;
+                  setQuiet(music);
                   playMusic(!music);
                 }}
               >

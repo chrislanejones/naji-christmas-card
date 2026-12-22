@@ -120,6 +120,14 @@ http://localhost:5173/play.html
 - `pnpm build` leaves it out, so it never goes online with the card.
 - The outdoor background downloads from the internet (1.6 MB) the first time.
 
+## Accessibility
+
+- The closed card says "It plays music", and its Music button turns that off before opening.
+- Everything works with the keyboard. Escape closes About and Explore, and the arrow keys ride Naji.
+- Screen readers hear who the card is for, that the show is playing, and the greeting. The farm has a written description.
+- With reduced motion on, the show is skipped and the greeting is just there.
+- Checked with axe-core on every screen on 12-22-2026: nothing found. Not tried with a real screen reader yet.
+
 ## Everyone's own link
 
 Each person's card is at `christmas.chrislanejones.com/` and eight random characters, like `/7f3a9c2e`.

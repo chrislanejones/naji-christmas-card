@@ -465,6 +465,11 @@ button {
   font-size: clamp(0.8rem, var(--h) * 0.03, 1.15rem);
 }
 
+.plays {
+  display: block;
+  margin-top: 0.35em;
+}
+
 /* Mouse users read "Click", touch users read "Tap". Either works on any device. */
 .click {
   display: none;
@@ -489,7 +494,7 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid #b3202c;
+  outline: 3px solid #10281e; /* dark enough to see on the table, the snow and the buttons */
   outline-offset: 4px;
 }
 
