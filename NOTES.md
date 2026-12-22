@@ -240,11 +240,11 @@ Playwright in Chromium, on this laptop, without a real graphics card (SwiftShade
 
 `src/strong.ts` guesses once, as the page opens:
 
-- **Fast:** a mouse, 6 or more processor cores, and 8 GB of memory where the browser says.
-- **Medium:** 4 or more cores and 4 GB, so good phones too.
+- **Fast:** 8 GB of memory where the browser says, and 4 or more processor cores, or 6 on phones and tablets. A Pixel 5 gets in.
+- **Medium:** 4 or more cores and 4 GB, so most other phones.
 - **Slow:** the rest.
 
-Add `?extras=fast`, `?extras=medium` or `?extras=slow` to the link to choose by hand. If frames get slow, the
+Add `?extras=fast`, `?extras=medium` or `?extras=slow` to the link to choose by hand, or press the triangle on the closed card (`src/TriangleButton.tsx`), which goes round High, Medium and Low. If frames get slow, the
 flying bits and new ice bumps stop.
 
 | | Fast | Medium and slow |
