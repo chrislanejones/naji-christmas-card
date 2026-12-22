@@ -13,6 +13,9 @@ import {
   type Object3D,
 } from "three";
 
+import { sewn } from "./cloth";
+import { level } from "./strong";
+
 /** Built in Blender: run ./make_web.sh in the Naji folder. The card hands in its own copy (a blob: URL). */
 export const NAJI_FILE = `${import.meta.env.BASE_URL}naji.glb`;
 
@@ -133,6 +136,7 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
         look.bumpScale = 1.5;
         look.roughness = 0.85; // hair, not wet skin
       }
+      if (look.name === "cloth" && level > 0) sewn(look);
       if (look.name === "hair") {
         look.transparent = false;
         look.alphaTest = 0.35;

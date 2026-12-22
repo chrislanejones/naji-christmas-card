@@ -159,10 +159,10 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
         </group>
       </group>
 
-      {/* Right where "Merry Christmas from Chris, Becky and Naji" writes itself in (the greeting's
+      {/* Right where "Merry Christmas from Chris, Becky, Naji and the cats" writes itself in (the greeting's
           middle in scene.json), and about as big as the words. It stays here, empty, once the wreath
           has gone: taking Html away makes it clean up twice, which threw an error on Close. */}
-      <Html transform rotation-x={-Math.PI / 2} position={[6.23, Y.inner + 0.05, -0.5]} distanceFactor={13} pointerEvents="none" zIndexRange={[5, 0]}>
+      <Html transform rotation-x={-Math.PI / 2} position={[5.98, Y.inner + 0.05, -2]} distanceFactor={13} pointerEvents="none" zIndexRange={[5, 0]}>
         <div ref={loaderBox} style={{ opacity: 0 }}>
           {loader}
         </div>

@@ -10,8 +10,7 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | 2 | Private links: turn them on | Built. Needs the Convex deploy, the website push, then this card pushed, in that order | Small |
 | 3 | Text yourself the link | To see the preview picture in Messages. It needs the real address | 1 min |
 | 4 | Listen to the music and the Explore sounds | Checked by measuring the notes, not by ear | 2 min |
-| 5 | Take off the High / Medium / Low triangle button | Only there for testing. See `src/TriangleButton.tsx` | Tiny |
-| 6 | Measuring page (the credit card and hands joke) | Not started. Needs the photo, with the card number covered | Medium |
+| 5 | Measuring page (the credit card and hands joke) | Not started. Needs the photo, with the card number covered | Medium |
 
 ## Done in this round
 
@@ -29,6 +28,7 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 | Long names | Everything on the cover is sized from the card, so it fits on short screens |
 | Close the card | Fixed an old error that happened each time the card was closed |
 | Second round, 12-22-2026 | Replay from the closed card, hay that breaks, sloshing ice, fold-up barn and trees, better hills, the riding hint closes, and a 15-picture "How this was made". See "Fast devices get more" in NOTES.md |
+| Signature, hat and blanket, 12-22-2026 | "from Chris, Becky, Naji and the cats", from a new Blender bake, and it starts writing as he comes round to the jump. Quilted blanket with straps, fluffy hat. The two bushes by the barn moved to the empty front right corner. The triangle button is gone, and the riding hint leaves after 20 seconds |
 | Barn sign and sound, 12-22-2026 | The framed Naji and "Horses > Reindeer" (fast devices), Jingle Bells behind a volume button, and quiet Explore sounds |
 | Two sound buttons, 12-22-2026 | Music everywhere, and hoof and hay sounds in Explore. The music ending leaves the sounds on |
 | Naji's ball, 12-22-2026 | A red, cream and green ball by the barn that he can bump around. Fast devices only, fetched when Explore is pressed |
@@ -57,5 +57,7 @@ Updated 12-22-2026. `main` in `christmas-card` has everything below.
 
 - Let him into the two stalls on the left. He can use the rest of the barn now, and fast devices have a sign on its wall.
 - A short message per person in the link.
-- Naji's hair (13,500 triangles) and the red words (13,300) are the biggest things left. Both show if thinned.
+- Naji's hair (13,500 triangles) is the biggest thing left. It shows if thinned.
+- `naji-real.blend` and the other files with Naji himself don't have the straps and the new hat fur yet: those are added by `tools/clothes.mjs`.
+- The barn's TV and sign are only in the page. They could go into the Blender farm at full detail.
 - `make_card.sh` in `naji-blender` could run `tools/slim.mjs` itself, so a new bake can't skip it.

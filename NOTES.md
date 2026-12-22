@@ -23,7 +23,7 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 | The run | **Done**: the first run, then 3 laps with a hop over the fence's bottom rail. The greeting settles at 26 s and he stops at the water trough at about 54 s |
 | Naji | The real one, with his Santa hat and red blanket, lit live |
 | Farm | Baked in Blender, the U road, snow falling over the board (none over the table), cut off at the board's edges |
-| Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky and Naji" |
+| Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky, Naji and the cats" |
 | Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, About. All squares, icon over word, in one row at the top right with the sound buttons last. On upright phones Replay, Explore and About run along the bottom |
 | Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Down backs him up slowly. He bumps into trees, fences, the trough and the barn, hops the low rail, and knocks the hay over. Back to card or Escape |
 | About | Thirteen short pages that never scroll, from Chris and Becky and how it was made to About Naji, turned with square Back, Previous and Next buttons or the arrow keys. It all dissolves to white, then the board's right half (taped, not glued) turns over onto the left and shows the foil, the battery, the speaker and the chip board. The notes are on the page under it (below the card on upright phones) |
@@ -44,9 +44,8 @@ What's left, the parking lot and what costs the most: [docs/whats-left.md](docs/
 | About 9 to 11.7 | Cut to the hay camera: he goes away round the hay bales and comes back past them |
 | 11.7 to 13.2 | Back camera |
 | 13.2 to 15.1 | Close: down the hill toward us |
-| 15.1 to 16.6 | Back camera as he comes round to the fence |
+| 15.1 to 16.6 | Back camera as he comes round to the fence. At 15.8 the words start writing themselves in on the empty hill, top line first, done at about 25 |
 | 16.6 to 21.6 | As he hops the bottom rail, a slow hover up and over the words, ending straight above them |
-| 19.8 | The words start writing themselves in, top line first |
 | 26 on | It holds on the greeting. He runs round the road at its edges, and hops at 27.3 and 38.1 |
 | About 54 | Naji stops at the water trough |
 
@@ -81,28 +80,35 @@ over an hour on the CPU):
 
 ```sh
 mkdir -p ~/card-raw && mv public/{farm,greeting,naji}.glb public/{card-shade.png,scene.json} ~/card-raw/
-cd tools && npm install && node slim.mjs ~/card-raw ../public
+cd tools && npm install && node slim.mjs ~/card-raw ../public && node clothes.mjs ../public/naji.glb ../public/naji.glb
 ```
 
 | File | What | From Blender | Slim |
 |---|---|---|---|
 | `farm.glb` | The farm, with the light painted on | 827 KB | **559 KB** |
-| `greeting.glb` | The felt words, and when the pen reaches each part | 213 KB | **105 KB** |
+| `greeting.glb` | The felt words, and when the pen reaches each part | 1,106 KB | **76 KB** |
 | `card-shade.webp` | The words' shadow on the snow (`.png` from Blender) | 144 KB | 73 KB |
 | `scene.json` | His road and his run, and what he can bump into | 32 KB | 34 KB |
-| `naji.glb` | Naji, with his hat and blanket | 652 KB | 639 KB |
+| `naji.glb` | Naji, with his hat, blanket and its straps | 652 KB | 655 KB |
 
 `tools/slim.mjs` also paints over the black rim and black patches in the ground picture, and tags
 every tree, fence, bush and bale. See ADR-004.
 
+`tools/clothes.mjs` dresses Naji: his blanket goes from 6,000 triangles to 1,800, it gets its straps (two
+crossed under his belly, one round each hind leg), and his hat gets a plump cuff and pompom. The quilting,
+the folds and the fluff are drawn by `src/cloth.ts` with light only, on high and medium devices.
+
+Every stitch on the words was a little pillow of 18 triangles or more. `slim.mjs` retraces each as a flat dash of
+four, and thins the letters: 10,000 triangles for the longer line, was 13,300.
+
 | Other file | What | Size |
 |---|---|---|
-| `naji-hat.jpg`, `reveal-*.jpg` | Cover art, the fallback greeting | 23 to 57 KB each |
+| `naji-hat.jpg`, `reveal-*.jpg` | Cover art, the fallback greeting | 23 to 78 KB each |
 
 To change the words, see the top of `card_naji.py` in the Naji folder. The cover uses the same
 font, Pacifico.
 
-The signature says "from Chris, Becky and Naji" since 12-21-2026. The second line is a little
+The signature says "from Chris, Becky, Naji and the cats" since 12-22-2026. The second line is a little
 smaller so it still fits beside the road.
 
 ## The arrow-key field
@@ -175,7 +181,7 @@ Built from the farm copy in `~/repo-tools/blender-tools/projects/naji`. To rebui
 
 | | In Blender | On the web |
 |---|---|---|
-| Triangles | about 630,000, plus all his fur | **39,000** |
+| Triangles | about 630,000, plus all his fur | **35,000** |
 | Hair | Real strands | 1,200 flat ribbons |
 | Moves | The whole farm run | Gallop and stand, blended live |
 | File | 153 MB with the farm | **0.64 MB** (`public/naji.glb`) |
@@ -217,9 +223,6 @@ Playwright in Chromium, on this laptop, without a real graphics card (SwiftShade
 Add `?extras=fast`, `?extras=medium` or `?extras=slow` to the link to choose by hand. If frames get slow, the
 flying bits and new ice bumps stop.
 
-**Testing button:** the "High triangle" button (`src/TriangleButton.tsx`) reloads the card as medium, then low, then
-high again. Take it off before the card goes out.
-
 | | Fast | Medium and slow |
 |---|---|---|
 | Pop-up | The barn folds up like a box, trees swing up from flat, snow shakes off | Each part grows up |
@@ -252,7 +255,7 @@ high again. Take it off before the card goes out.
 - Hills: `seat()` in `src/World.tsx` stands his front and back feet on the ground and eases the bumps.
   `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he goes a little slower up
   hills and at full speed down. On fast devices each leg also reaches the ground under its own hoof (`reach`).
-- The riding hint goes away after 30 seconds, or with its x.
+- The riding hint goes away after 20 seconds, or with its x.
 - The story pictures are in `public/made/` (16 webp files, about 800 KB). Each is fetched as
   its page in About comes up, one page ahead. They come from the photos and renders in `naji-blender`, and from the card.
 - He can walk into the barn's empty side, and the camera stays inside the walls with him (`indoors` in

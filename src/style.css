@@ -210,19 +210,6 @@ button {
   }
 }
 
-/* For testing (src/TriangleButton.tsx): the bottom right corner, or above the links on upright phones. */
-.triangle {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 2;
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 14px;
-  background: rgb(243 233 214 / 0.9);
-  box-shadow: 0 2px 8px rgb(23 58 44 / 0.18);
-}
-
 /* Upright phones: every button by the thumb, in the bottom right corner, three to a row. Riding, the pads are
    under them. The show's links fill the bottom row, with Close and Music on top of them. */
 @media (orientation: portrait) and (max-width: 700px) {
@@ -249,15 +236,6 @@ button {
     top: 12px;
     bottom: auto;
   }
-
-  .bar ~ .triangle {
-    right: 12px;
-    bottom: 100px;
-  }
-
-  .bar:has(.links:not([hidden])) ~ .triangle {
-    bottom: 180px;
-  }
 }
 
 /* The wreath lies on the card's board while the farm's files come in, then fades as it grows. */
@@ -272,7 +250,7 @@ button {
 }
 
 /* The wreath loader: eight parts, dim until their eighth of the farm has arrived. */
-/* It sits where "from Chris, Becky and Naji" writes itself in at the end (measured from the
+/* It sits where "from Chris, Becky, Naji and the cats" writes itself in at the end (measured from the
    last view: 58% across, 66% down on a wide card, 72% on an upright one). */
 .wreath {
   position: relative;
@@ -846,13 +824,6 @@ button {
   stroke-width: 3;
 }
 
-/* Narrow windows: clear of the triangle button. */
-@media (max-width: 980px) {
-  .hint-ride {
-    bottom: 64px;
-  }
-}
-
 .pad {
   position: absolute;
   left: 22px;
@@ -883,13 +854,6 @@ button {
   }
 }
 
-/* The test button keeps clear of the view pad. */
-@media not ((hover: hover) and (pointer: fine)) {
-  .bar:has(.back-to-card) ~ .triangle {
-    right: 154px;
-  }
-}
-
 /* Upright phones have nothing at the top now, so the hint goes there, and the pad keeps clear of the buttons. */
 @media (orientation: portrait) and (max-width: 700px) and (not ((hover: hover) and (pointer: fine))) {
   .hint-ride {
@@ -906,10 +870,6 @@ button {
   /* The squares go on top of the view pad. */
   .bar:has(.back-to-card) {
     bottom: 144px;
-  }
-  .bar:has(.back-to-card) ~ .triangle {
-    right: 12px;
-    bottom: 228px;
   }
 }
 

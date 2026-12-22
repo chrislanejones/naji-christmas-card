@@ -5,7 +5,6 @@ import { Made } from "./Made";
 import { canPlay, sound } from "./sound";
 import { level, treats } from "./strong";
 import { HorseHead } from "./Icons";
-import { TriangleButton } from "./TriangleButton";
 import { Pad } from "./Pad";
 import { useRideKeys } from "./ride";
 import { peel, show, TIME, unfold } from "./show";
@@ -29,7 +28,7 @@ function canDraw3D() {
 
 const has3D = canDraw3D();
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const GREETING = "Merry Christmas from Chris, Becky and Naji";
+const GREETING = "Merry Christmas from Chris, Becky, Naji and the cats";
 
 // For tests and the video recorder: the card's clock, from the browser console.
 if (import.meta.env.DEV) Object.assign(window, { cardShow: show, cardTime: TIME });
@@ -218,7 +217,7 @@ export function App({ name, from }: { name: string; from: string }) {
 
   return (
     <main className="table">
-      <h1 className="sr-only">A Christmas card from Chris, Becky and Naji</h1>
+      <h1 className="sr-only">A Christmas card from Chris, Becky, Naji and the cats</h1>
       {/* The card lies open on the green table: the whole window is the 3D view. */}
       {!failed && (
         <div className="scene" role="img" aria-label={sceneWords} data-shown={open && takeover} data-fading={fading}>
@@ -375,7 +374,6 @@ export function App({ name, from }: { name: string; from: string }) {
         </div>
       )}
 
-      {!flipped && <TriangleButton />}
 
       {/* The words on the page under the farm, once its board has turned over. */}
       {done && !failed && <Made back={false} shown={flipped && still} onBack={turnBack} />}
@@ -398,11 +396,11 @@ export function App({ name, from }: { name: string; from: string }) {
   );
 }
 
-/** How to ride. It goes away by itself after half a minute, or with its x. */
+/** How to ride. It goes away by itself after 20 seconds, or with its x. */
 function RideHint({ barn, onGone }: { barn: boolean; onGone: (byHand: boolean) => void }) {
   const gone = useRef(onGone);
   useEffect(() => {
-    const timer = setTimeout(() => gone.current(false), 30_000);
+    const timer = setTimeout(() => gone.current(false), 20_000);
     return () => clearTimeout(timer);
   }, []);
   const hay = level === 0 ? "" : barn ? " Go knock the hay around, then look in the barn!" : " Go knock the hay around!";
@@ -424,7 +422,7 @@ const sceneWords =
   "The card lies open on a green table and a snowy farm grows up out of it like a pop-up card. " +
   "The barn doors slide open and Naji, a chestnut horse in a Santa hat and red blanket, gallops out. " +
   "He gallops round the hay and down the hill, and as he hops the low rail of the field fence the view hovers up over the card " +
-  "until it looks straight down on “Merry Christmas from Chris, Becky and Naji”, writing itself in red felt on the snow, " +
+  "until it looks straight down on “Merry Christmas from Chris, Becky, Naji and the cats”, writing itself in red felt on the snow, " +
   "while he finishes his laps and stops to look at an iced-over water trough with an old milk jug floating in it.";
 
 /** The same view as the end of the card, as a picture, with the words also as text. */
@@ -433,10 +431,10 @@ function Fallback({ canRetry, onRetry }: { canRetry: boolean; onRetry: () => voi
     <div className="fallback">
       <picture>
         <source media="(max-aspect-ratio: 1/1)" srcSet={`${BASE}reveal-tall.jpg`} />
-        <img src={`${BASE}reveal-wide.jpg`} alt="“Merry Christmas from Chris, Becky and Naji” in red felt letters on a snowy hill." />
+        <img src={`${BASE}reveal-wide.jpg`} alt="“Merry Christmas from Chris, Becky, Naji and the cats” in red felt letters on a snowy hill." />
       </picture>
       <p className="fallback-words">
-        Merry Christmas <span>from Chris, Becky and Naji</span>
+        Merry Christmas <span>from Chris, Becky, Naji and the cats</span>
       </p>
       {canRetry ? (
         <button onClick={onRetry}>Try again</button>

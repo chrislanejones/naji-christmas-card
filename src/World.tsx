@@ -890,7 +890,7 @@ function placeAbout(cam: PerspectiveCamera, width: number, height: number, spare
   for (const [name, value] of [["x", x0], ["y", y0], ["w", x1 - x0], ["h", y1 - y0]] as const) style.setProperty(`--about-${name}`, `${value.toFixed(1)}px`);
 }
 
-/** "Merry Christmas / from Chris, Becky and Naji", written in as the pen moves (write: 0 to 2). */
+/** "Merry Christmas / from Chris, Becky, Naji and the cats", written in as the pen moves (write: 0 to 2). */
 function Words({ file, shadeFile, write }: { file: string; shadeFile: string; write: { value: number } }) {
   const { scene } = useGLTF(file);
   const shadeMap = useLoader(TextureLoader, shadeFile) as Texture;
@@ -930,7 +930,7 @@ function penMaterial(write: { value: number }) {
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvWrite = write;");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform float uWrite;\nvarying vec2 vWrite;")
-      .replace("void main() {", "void main() {\n  if (step(0.5, vWrite.y) + vWrite.x > uWrite) discard;");
+      .replace("void main() {", "void main() {\n  if (uWrite <= 0.0 || step(0.5, vWrite.y) + vWrite.x > uWrite) discard;");
   };
   mat.customProgramCacheKey = () => "pen";
   return mat;
