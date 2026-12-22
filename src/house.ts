@@ -12,7 +12,7 @@ const RING = { r: 4.1, half: 1.45, x: SPREAD.x + SPREAD.w / 2 + 6.1 + 4.1 + 1.45
 const HOUSE = { x: 186, z: -58, turn: -1.3, size: 1.35 }; // out where the firs and the hills begin
 
 /** By the turning circle, on fast devices only: a large shed. */
-const SHED = { x: 41.5, z: -1.6, turn: -1.87, size: 1 };
+const SHED = { x: 74, z: 11, turn: -2.0, size: 0.8 };
 
 const f = (n: number) => n.toFixed(2);
 const bends = new CatmullRomCurve3([[RING.x + RING.r, RING.z - 0.6], [43, -12.5], [54, -11], [68, -17], [84, -28], [104, -30], [124, -36], [146, -49], [166, -51], [178, -55.5]].map(([x, z]) => V(x, 0, z))).getPoints(22);
@@ -23,7 +23,7 @@ export const LANE = /* glsl */ `
   vec2 lane(vec2 p) {
     float ring = abs(length(p - vec2(${f(RING.x)}, ${f(RING.z)})) - ${f(RING.r)}), way = 99.0;
     ${bends.slice(1).map((b, i) => `way = min(way, bit(p, vec2(${f(bends[i].x)}, ${f(bends[i].z)}), vec2(${f(b.x)}, ${f(b.z)})));`).join("\n    ")}
-    ${strong ? `way = min(way, bit(p, vec2(${f(RING.x + 3.4)}, ${f(RING.z + 2.4)}), vec2(${f(SHED.x + Math.sin(SHED.turn) * 3.4)}, ${f(SHED.z + Math.cos(SHED.turn) * 3.4)})) - 0.35);` : ""}
+    ${strong ? `way = min(way, bit(p, vec2(${f(RING.x + 3.4)}, ${f(RING.z + 2.4)}), vec2(${f(SHED.x + Math.sin(SHED.turn) * 3.4 * SHED.size)}, ${f(SHED.z + Math.cos(SHED.turn) * 3.4 * SHED.size)})) - 0.35);` : ""}
     return vec2(min(ring - ${f(RING.half)}, way - 1.55 - 0.012 * max(0.0, p.x - 50.0)), min(ring, way));
   }`;
 

@@ -317,6 +317,18 @@ export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
         o.stop(at + long + 0.05);
       }
     },
+    /** The pole of the martins' house rings, and the birds go off scolding. */
+    martins(at: number, hard: number) {
+      tone(effects, at, 410, 0.16 * hard, 0.7, "sine", 402);
+      tone(effects, at, 1130, 0.08 * hard, 0.4, "sine", 1120);
+      let t = at + 0.12;
+      for (let i = 0; i < 13; i++) {
+        const hz = some(2300, 3600);
+        tone(effects, t, hz, some(0.03, 0.055) * (1 - i * 0.055), some(0.05, 0.12), "triangle", hz * some(0.62, 1.35));
+        t += some(0.07, 0.22);
+      }
+      for (let i = 0; i < 8; i++) puff(effects, at + 0.1 + i * 0.075, "bandpass", some(900, 1500), 1, 0.07 * (1 - i * 0.1), 0.05, 0.01); // wings
+    },
     /** A bush under his feet: twigs, leaves, and the snow coming off. */
     bush(at: number, hard: number) {
       puff(effects, at, "bandpass", 1500, 0.6, 0.26 * hard, 0.25, 0.03);
@@ -564,6 +576,7 @@ export const sound = {
   snort: (hard: number) => play("snort", (b, t) => b.snort(t, hard), 2),
   nicker: () => play("nicker", (b, t) => b.nicker(t), 3),
   whinny: (near: number) => play("whinny", (b, t) => b.whinny(t, near), 1),
+  martins: (hard: number) => play("martins", (b, t) => b.martins(t, hard), 1),
   bush: (hard: number) => play("bush", (b, t) => b.bush(t, hard), 0.3),
   land: (hard: number) => play("land", (b, t) => b.land(t, hard), 0.4),
   tinkle: (hard: number) => play("tinkle", (b, t) => b.tinkle(t, hard), 0.06),

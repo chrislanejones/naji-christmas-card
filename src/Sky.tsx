@@ -12,7 +12,7 @@ import { AIR, SEEN, air } from "./air";
 import { SPREAD, Y } from "./card";
 import type { Farmland } from "./explore";
 import { LANE, makeHouse } from "./house";
-import { peel, show, TIME } from "./show";
+import { show, TIME } from "./show";
 import { level, strong } from "./strong";
 
 const smooth = (a: number, b: number, x: number) => {
@@ -256,13 +256,12 @@ function makeSky(table: string) {
     /** Returns true while it is still changing. */
     step(cam: PerspectiveCamera, aspect: number, delta: number, { out, land, him }: Look) {
       cam.updateMatrixWorld();
-      // The afternoon comes in as the farm pops up. It goes as the camera climbs to look straight down on the words:
-      // from up there it is a card on a table again, and stays one.
-      const steep = -cam.getWorldDirection(way).y;
-      const want = out ? 1 : show.state === "playing" ? smooth(0.35, TIME.grow + 0.5, show.t) * (1 - smooth(0.68, 0.94, steep)) * (1 - smooth(0, 0.6, peel.u)) : 0;
+      // The afternoon comes in as the farm pops up, with the neighbors in it, and stays for every view after that:
+      // the greeting from above, About, and riding. Only the closed card lies on the table.
+      const want = out || show.state === "done" ? 1 : show.state === "playing" ? smooth(0.35, TIME.grow + 0.5, show.t) : 0;
       const most = show.manual ? 1 : Math.min(0.05, delta) * 1.5;
       air.value += Math.max(-most, Math.min(most, want - air.value));
-      near.value = out ? air.value : Math.min(air.value, 1 - smooth(0.26, 0.42, steep));
+      near.value = air.value;
       dome.mesh.visible = air.value > 0.002;
       meadow.visible = house.visible = near.value > 0.002;
       // Once it is all there it is drawn like any ground.

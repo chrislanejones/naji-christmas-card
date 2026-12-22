@@ -1,7 +1,7 @@
 // Where Naji may go in Explore: on the farm's own ground (its height from the "Farm ground"
 // mesh), not off its edge, and not through the barn's walls, the trees, the fences or the trough. The bushes he steps on (bushes.ts).
 // Everything he bumps into is a circle or a thick line on the ground plan, never the real shapes.
-import { OUTHOUSE } from "./privy";
+import { MARTINS, OUTHOUSE } from "./privy";
 import { isBush } from "./bushes";
 import { Vector3, type Mesh } from "three";
 import type { SceneData } from "./scene";
@@ -243,7 +243,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
    * Only where he is counts, never what he bumped into a moment ago: that made him shake against the boards.
    */
   const SIDE = 0.85, TIGHTER = 0.45, NOSE = 0.85; // how close his side comes (less at a gap or a tree), and how much further his chest reaches
-  const circles = [...data.solid.circles.filter(([x, z]) => !isBush(x, z)), [OUTHOUSE.x, OUTHOUSE.z, OUTHOUSE.r]]; // he steps on the bushes
+  const circles = [...data.solid.circles.filter(([x, z]) => !isBush(x, z)), [OUTHOUSE.x, OUTHOUSE.z, OUTHOUSE.r], [MARTINS.x, MARTINS.z, MARTINS.r]]; // he steps on the bushes
   type Skirt = { x1: number; z1: number; ex: number; ez: number; long: number; r: number; side: number; loose: [boolean, boolean]; what: "fence" | "barn" | "edge" };
   const skirted: Skirt[] = [];
   const skirt = ([x1, z1, x2, z2]: number[], r: number, side: number, what: Skirt["what"] = "fence", loose: [boolean, boolean] = [false, false]) =>

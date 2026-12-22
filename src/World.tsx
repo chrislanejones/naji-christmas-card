@@ -56,6 +56,8 @@ import { Vapors, type Nose } from "./Vapors";
 import { look, ride } from "./ride";
 import { offRoad, upClose } from "./road";
 import { plantFirs } from "./firs";
+import { knockPole, Martins } from "./Martins";
+import { MARTINS } from "./privy";
 import { growLeaves } from "./leaves";
 import { Friend } from "./Friend";
 import { onHim } from "./settle";
@@ -627,6 +629,10 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       const touched = land.pushOut(probe, 0.34) || ((stack || muck === "solid") && "solid");
       if (!touched) continue;
       solid = true;
+      if (Math.hypot(probe.x - MARTINS.x, probe.z - MARTINS.z) < MARTINS.r + 0.36) {
+        const hard = knockPole(vx, vz);
+        if (hard > 0) sound.martins(0.4 + 0.6 * hard);
+      }
       if (touched === "trough" && strong && tipTank(d.at.x, vx, vz)) {
         sound.spill(1);
         land.moveTrough(tank.at);
@@ -894,6 +900,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
         <Barrow barrow={barrow} land={getLand} />
         {scene.trailer && <Trailer spot={scene.trailer} />}
         <Outhouse />
+        <Martins land={getLand} />
         {strong && <IceSheet file={urls.farm} />}
         {scene.icicles && <Icicles list={scene.icicles} land={getLand} bits={bits} drive={drive} nose={nose} free={explore} />}
         {level > 0 && <Prints land={getLand} pressRef={press} />}
