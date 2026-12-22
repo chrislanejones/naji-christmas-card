@@ -140,10 +140,29 @@ export default function World({ calm, made = false, still = false, explore = fal
         onShown={onShown}
       />
       <Suspense fallback={null}>
+        <Depth />
         <Farm calm={calm} made={made} explore={explore} barn={barn} onReady={onReady} onSettled={onSettled} onPeeled={onPeeled} onFound={onFound} />
       </Suspense>
     </Canvas>
   );
+}
+
+/**
+ * Phones tell close surfaces apart badly when the camera is made to see from 10 cm to 400 m: the paper
+ * flickered against the card under it. From far off nothing is near, so start seeing further out.
+ */
+function Depth() {
+  useFrame(({ camera }) => {
+    const cam = camera as PerspectiveCamera;
+    const { x, y, z } = cam.position;
+    // How far the camera is from everything on the table, a swinging page (19 high) included.
+    const away = Math.hypot(Math.max(0, Math.abs(x) - 20), Math.max(0, y - 20), Math.max(0, Math.abs(z + 4) - 15));
+    const near = Math.max(0.15, away * 0.6);
+    if (Math.abs(near - cam.near) < near * 0.02) return;
+    cam.near = near;
+    cam.updateProjectionMatrix();
+  }, -0.5);
+  return null;
 }
 
 function Farm({ calm, made = false, explore = false, barn = false, onReady, onSettled, onPeeled, onFound }: Props) {

@@ -142,7 +142,7 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
           <primitive object={halves[1]} />
           <primitive object={halves[1].snow} />
           {/* Its underside: the foil, the battery and the chip board. */}
-          <mesh ref={under} visible={false} rotation-x={Math.PI / 2} position={[right - 0.75, Y.inner - Y.innerT - 0.006, (INNER.z0 + INNER.z1) / 2]}>
+          <mesh ref={under} visible={false} rotation-x={Math.PI / 2} position={[right - 0.75, Y.inner - Y.innerT - 0.02, (INNER.z0 + INNER.z1) / 2]}>
             <planeGeometry args={[PAGE.w - 1.5, INNER.z1 - INNER.z0]} />
             <meshBasicMaterial map={insides} toneMapped={false} />
           </mesh>
@@ -151,7 +151,7 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
       {/* The tape that held it, left on the page. */}
       <group ref={tapes} visible={false}>
         {[-11.5, 3.5].map((z, i) => (
-          <mesh key={z} rotation={[-Math.PI / 2, 0, i ? 0.12 : -0.08]} position={[INNER.x1 + 0.1, Y.outer + 0.012, z]}>
+          <mesh key={z} rotation={[-Math.PI / 2, 0, i ? 0.12 : -0.08]} position={[INNER.x1 + 0.1, Y.outer + 0.045, z]}>
             <planeGeometry args={[1.9, 1.1]} />
             <meshBasicMaterial color="#dccb95" transparent opacity={0.75} toneMapped={false} />
           </mesh>
@@ -163,7 +163,7 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
         <primitive object={halves[0].snow} />
       </group>
       {/* The fold line, where the margins show it. */}
-      <mesh rotation-x={-Math.PI / 2} position={[SPREAD.x, Y.outer + 0.006, SPREAD.z]}>
+      <mesh rotation-x={-Math.PI / 2} position={[SPREAD.x, Y.outer + 0.03, SPREAD.z]}>
         <planeGeometry args={[0.08, PAGE.h - 2 * EDGE]} />
         <meshBasicMaterial color="#b9b29f" toneMapped={false} />
       </mesh>
@@ -172,7 +172,7 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
       <group ref={cover} position={[SPREAD.x, pivot, 0]}>
         <group position={[0, -pivot, 0]}>
           <Page x={left} outerY={outerY} innerY={innerY} outerBox={outerBox} innerBox={innerBox} outerMats={outerMats} innerMats={innerMats} side={-1} />
-          <mesh rotation-x={Math.PI / 2} position={[left, Y.outer - Y.outerT - 0.004, SPREAD.z]}>
+          <mesh rotation-x={Math.PI / 2} position={[left, Y.outer - Y.outerT - 0.015, SPREAD.z]}>
             <planeGeometry args={[PAGE.w, PAGE.h]} />
             <meshBasicMaterial map={front.texture} toneMapped={false} />
           </mesh>
@@ -210,7 +210,7 @@ function Page({ x, outerY, innerY, outerBox, innerBox, outerMats, innerMats, sid
     <group>
       <mesh geometry={outerBox} material={outerMats} position={[x, outerY, SPREAD.z]} />
       {/* The cream face runs right up to the fold; the green stock shows on the other three sides. */}
-      <mesh rotation-x={-Math.PI / 2} position={[x - (side * EDGE) / 2, Y.outer + 0.003, SPREAD.z]}>
+      <mesh rotation-x={-Math.PI / 2} position={[x - (side * EDGE) / 2, Y.outer + 0.015, SPREAD.z]}>
         <planeGeometry args={[PAGE.w - EDGE, PAGE.h - 2 * EDGE]} />
         <meshBasicMaterial color={CREAM} toneMapped={false} />
       </mesh>
