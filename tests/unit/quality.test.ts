@@ -54,6 +54,90 @@ describe("easing off when frames get slow", () => {
     expect(steady.now).toEqual({ sharp: 2, cut: 0 });
   });
 
+  /** The same few frames over and over. Returns each change as "sharp/cut". */
+  const repeat = (steady: ReturnType<typeof make>, cycle: number[], seconds: number) => {
+    const changes: string[] = [];
+    for (let i = 0, t = 0; t < seconds; i++) {
+      t += cycle[i % cycle.length];
+      if (steady.frame(cycle[i % cycle.length])) changes.push(`${steady.now.sharp}/${steady.now.cut}`);
+    }
+    return changes;
+  };
+  const smooth = (n: number) => Array<number>(n).fill(1 / 60);
+
+  it("leaves 120 a second alone, and one half-second hitch", () => {
+    expect(repeat(make(), [1 / 120], 30)).toEqual([]);
+    const steady = make();
+    repeat(steady, smooth(1), 10);
+    steady.frame(0.5);
+    expect(repeat(steady, smooth(1), 60)).toEqual([]);
+  });
+
+  for (const [name, cycle] of [["120 ms", [...smooth(53), 0.12]], ["500 ms", [...smooth(30), 0.5]]] satisfies [string, number[]][])
+    it(`tries once when a ${name} gap keeps coming, and takes it back when that doesn't help`, () => {
+      const steady = make();
+      expect(repeat(steady, cycle, 30)).toEqual(["2/1", "2/0"]);
+      expect(repeat(steady, cycle, 240).length).toBeLessThanOrEqual(6); // it waits longer each time
+      expect(steady.now).toEqual({ sharp: 2, cut: 0 });
+    });
+
+  it("keeps what it left out when that did help, and brings it back later", () => {
+    const steady = make();
+    expect(repeat(steady, [...smooth(53), 0.12], 7)).toEqual(["2/1"]);
+    expect(repeat(steady, smooth(1), 10)).toEqual([]);
+    expect(repeat(steady, smooth(1), 10)).toEqual(["2/0"]);
+  });
+
+  it("takes a step away again at once if it was too much, and waits longer with it", () => {
+    const told: string[] = [];
+    const steady = makeSteady({ sharp: 2, most: 2, cuts: 2, tell: ({ why }) => told.push(why) });
+    repeat(steady, [1 / 25], 3.5);
+    repeat(steady, smooth(1), 13.5);
+    expect(steady.now).toEqual({ sharp: 1.5, cut: 0 });
+    repeat(steady, [1 / 33], 3.5);
+    expect(steady.now).toEqual({ sharp: 1.5, cut: 1 });
+    expect(repeat(steady, smooth(1), 20)).toEqual([]);
+    expect(told).toEqual(["slow", "smooth again", "too soon"]);
+  });
+
+  it("comes back from 18 a second in steps", () => {
+    const steady = make();
+    repeat(steady, [1 / 18], 15);
+    expect(steady.now).toEqual({ sharp: 1, cut: 2 });
+    expect(repeat(steady, smooth(1), 150)).toEqual(["1/1", "1/0", "1.25/0", "1.5/0", "1.75/0", "2/0"]);
+  });
+
+  it("finds out that a phone holds itself to 30, and stays at full detail when it stops", () => {
+    const steady = make();
+    repeat(steady, [1 / 30], 60);
+    expect(steady.now).toEqual({ sharp: 2, cut: 0 });
+    expect(repeat(steady, [1 / 30], 60)).toEqual([]);
+    expect(repeat(steady, smooth(1), 60)).toEqual([]);
+  });
+
+  it("keeps what it chose through a pause, and forgets the gap", () => {
+    const steady = make();
+    repeat(steady, [1 / 25], 3.5);
+    const { sharp, cut } = steady.now;
+    for (let i = 0; i < 5; i++) {
+      steady.pause();
+      steady.frame(30);
+      repeat(steady, smooth(1), 1);
+    }
+    expect(steady.now).toEqual({ sharp, cut });
+  });
+
+  it("gives up only after ten seconds with nothing left to leave out", () => {
+    const steady = make();
+    repeat(steady, [1 / 10], 9);
+    expect(steady.hopeless()).toBe(false);
+    repeat(steady, [1 / 10], 12);
+    expect(steady.hopeless()).toBe(true);
+    const slow = make();
+    repeat(slow, [1 / 18], 60);
+    expect(slow.hopeless()).toBe(false);
+  });
+
   it("does not count a pause or one long gap", () => {
     const steady = make();
     run(steady, 60, 2);
