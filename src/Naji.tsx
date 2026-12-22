@@ -26,11 +26,11 @@ import { brushed } from "./strands";
 import { makeLegs } from "./legs";
 import { mood } from "./mood";
 import { onHim, settles } from "./settle";
-import { level, strong } from "./strong";
+import { level, strong } from "./quality";
 import { makeTwitch } from "./twitch";
 
 /** Built in Blender: run ./make_web.sh in the Naji folder. The card hands in its own copy (a blob: URL). */
-export const NAJI_FILE = `${import.meta.env.BASE_URL}naji.glb`;
+const NAJI_FILE = `${import.meta.env.BASE_URL}naji.glb`;
 
 const STRIDE = 3.65; // meters he covers in one stride, at a full gallop
 const STRIDE_SECONDS = 0.8;

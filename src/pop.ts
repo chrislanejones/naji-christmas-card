@@ -9,7 +9,7 @@ import { bent, BUSH_ORDER } from "./bushes";
 import { air } from "./air";
 import { Y } from "./card";
 import { open, slosh, tank } from "./ice";
-import { strong } from "./strong";
+import { strong } from "./quality";
 import { pushed, shiver } from "./trees";
 
 /** 0 folded flat into the board, 1 standing. The one number the whole farm grows by. */
@@ -42,7 +42,7 @@ export const baleMoves = Array.from({ length: BALES + LOADED }, () => new Matrix
 /** 1 while a bale still has its cap of snow on (hay.ts). */
 export const baleSnow = Array.from({ length: BALES + LOADED }, () => 1);
 
-export type Part = "ground" | "field" | "tagged" | "barn" | "hay" | "ice";
+type Part = "ground" | "field" | "tagged" | "barn" | "hay" | "ice";
 
 /** Makes a material fold its shape flat by pop.value. */
 export function popUp<M extends Material>(material: M, part: Part) {

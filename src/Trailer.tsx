@@ -14,7 +14,7 @@ import type { Farmland } from "./explore";
 import { sag, sagging, settle, share } from "./sag";
 import type { TrailerSpot } from "./scene";
 import { V, joined, maker, painted, pipe, rod, rough } from "./shapes";
-import { level, strong } from "./strong";
+import { level, strong } from "./quality";
 import { settles } from "./settle";
 
 const BLACK = "#2a2e32", EDGE = "#363b40", SILVER = "#b4bbc0", SNOW = "#f4f8fc", RED = "#c4161c";

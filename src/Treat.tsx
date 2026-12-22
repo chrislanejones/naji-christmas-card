@@ -1,6 +1,6 @@
 // The hidden treat: the first bale he breaks had a carrot in it. It turns in a glowing blue ring, the way
 // things to pick up do in old video games, until he walks into it. Fetched with the ball and the TV
-// (treats() in strong.ts). The ring is one flat picture that always faces you, the carrot about 60 triangles.
+// (treats() in quality.ts). The ring is one flat picture that always faces you, the carrot about 60 triangles.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { CanvasTexture, ConeGeometry, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Sprite, SpriteMaterial, Vector3 } from "three";

@@ -15,7 +15,7 @@ import { hear } from "./mood";
 import { sound } from "./sound";
 import type { Drive } from "./Naji";
 import { curved, joined, maker, painted, rod, V } from "./shapes";
-import { level } from "./strong";
+import { level } from "./quality";
 
 const TALL = 3.5, FLOOR = 0.4, W = 0.6, IN = 0.27, OUT = 0.46; // the pole, one floor, half its width, and the walls and porches from the middle
 const TAN = "#c9b48e", GREEN = "#1f4038", WHITE = "#f1f1ec", HOLE = "#15130f";

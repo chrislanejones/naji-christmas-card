@@ -13,7 +13,7 @@ import { SPREAD, Y } from "./card";
 import type { Farmland } from "./explore";
 import { LANE, makeHouse } from "./house";
 import { show, TIME } from "./show";
-import { eased, level, strong } from "./strong";
+import { eased, level, strong } from "./quality";
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -291,7 +291,7 @@ function makeSky(table: string) {
       air.value += Math.max(-most, Math.min(most, want - air.value));
       near.value = air.value;
       dome.mesh.visible = air.value > 0.002;
-      // What is far off goes when frames get slow, and comes back when they don't: first the neighbors, then all of it (strong.ts).
+      // What is far off goes when frames get slow, and comes back when they don't: first the neighbors, then all of it (quality.ts).
       const ease = show.manual ? 1 : Math.min(0.05, delta) * 1.2;
       const toward = (now: number, to: number) => now + Math.max(-ease, Math.min(ease, to - now));
       const u = dome.uniforms;
@@ -340,7 +340,7 @@ function makeSky(table: string) {
 export function Sky({ table, ...look }: Props) {
   const sky = useMemo(() => makeSky(table), [table]);
   useEffect(() => () => sky.drop(), [sky]);
-  // After the camera has been placed (World.tsx).
+  // After the camera has been placed (world/Farm.tsx).
   useFrame(({ camera, size, invalidate }, delta) => {
     if (sky.step(camera as PerspectiveCamera, size.width / Math.max(1, size.height), delta, look)) invalidate();
   }, -0.4);

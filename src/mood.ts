@@ -2,7 +2,7 @@
 // he reads it (alive.ts), and his breath (Vapors.tsx) and the snow on him follow.
 import { Vector3 } from "three";
 
-export type Heard = "hens" | "horse" | "ice" | "birds" | "cluck";
+type Heard = "hens" | "horse" | "ice" | "birds" | "cluck";
 
 export const mood = {
   /** You have come to meet him (Meet Naji). */

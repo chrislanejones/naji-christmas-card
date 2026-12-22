@@ -14,7 +14,7 @@ import {
 } from "three";
 import { popUp } from "./pop";
 import { SUN } from "./air";
-import { strong } from "./strong";
+import { strong } from "./quality";
 
 /** The same row of chances every time, so the trees are the same on every visit. */
 function chances(seed: number) {

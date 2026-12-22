@@ -10,7 +10,7 @@ import { barnyard } from "./house";
 import type { Drive } from "./Naji";
 import { hear, mood } from "./mood";
 import { sound } from "./sound";
-import { eased } from "./strong";
+import { eased } from "./quality";
 
 const AFTER = 360; // seconds of riding
 const FROM = barnyard(-16, -9), TO = barnyard(-9.5, 16.5); // both inside the fence

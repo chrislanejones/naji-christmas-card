@@ -1,5 +1,5 @@
 // Wood, drawn by the shader: for the barn's boards (Barn.tsx) and its floor (road.ts).
-import { level } from "./strong";
+import { level } from "./quality";
 
 /** Streaks along the wood. */
 export const GRAIN = /* glsl */ `

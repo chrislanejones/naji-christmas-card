@@ -4,7 +4,7 @@
 import { LONG, WIDE as ACROSS } from "./barn";
 import { GRAIN } from "./grain";
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, Vector4, type Material } from "three";
-import { level } from "./strong";
+import { level } from "./quality";
 
 const SIZE = 512; // dots across the grain, which repeats every TILE meters
 const TILE = 3.1;

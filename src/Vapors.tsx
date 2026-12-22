@@ -8,7 +8,7 @@ import { JUG, open, STANDS, tank } from "./ice";
 import { BREATH, fullness, mood, OUT } from "./mood";
 import { pop } from "./pop";
 import { show } from "./show";
-import { strong } from "./strong";
+import { strong } from "./quality";
 import { hash, makeVapor } from "./vapor";
 import { sound } from "./sound";
 

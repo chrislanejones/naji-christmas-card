@@ -1,5 +1,5 @@
 // The broken ice in the water trough. Bump the trough and the water sloshes: the pieces and the milk
-// jug slide together, and each one rocks on its own. Fast devices only (strong.ts); elsewhere the ice
+// jug slide together, and each one rocks on its own. Fast devices only (quality.ts); elsewhere the ice
 // lies still. The moving is done in the shader (pop.ts) from these four numbers. It starts out frozen over
 // (IceSheet.tsx) and cracks a little more with every bump.
 import { Matrix4, Quaternion, Vector3, Vector4 } from "three";

@@ -446,7 +446,7 @@ const round = (v) => Math.round(v * 1000) / 1000;
   const node = named(farm, "Farm snow field");
   const snow = read(node, ["COLOR_0"]);
   const { list, size } = snow.attrs.COLOR_0;
-  // The page lifts the dark points to the usual brightness (evenOut in src/World.tsx). Do it here, where
+  // The page lifts the dark points to the usual brightness (evenOut in src/world/Land.tsx). Do it here, where
   // the usual is still that of the whole field.
   const sum = (v) => list[v * size] + list[v * size + 1] + list[v * size + 2];
   const usual = [...Array(snow.n).keys()].sort((x, y) => sum(x) - sum(y))[Math.floor(snow.n * 0.75)];

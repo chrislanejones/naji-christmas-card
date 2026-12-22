@@ -12,7 +12,7 @@ export const SPREAD = { w: 38, h: 26.6, x: 0, z: -4 };
 export const PAGE = { w: SPREAD.w / 2, h: SPREAD.h };
 /** The green edge of the card stock, then its cream face, then the glued-in board. */
 export const EDGE = 0.5;
-export const MARGIN = 1.5;
+const MARGIN = 1.5;
 export const INNER = {
   x0: SPREAD.x - SPREAD.w / 2 + MARGIN,
   x1: SPREAD.x + SPREAD.w / 2 - MARGIN,
@@ -23,7 +23,7 @@ export const INNER = {
 export const Y = { inner: -0.42, innerT: 0.3, outerT: 0.4, outer: -0.72 }; // outer: the card's top
 
 /** The cover stands this far open while closed, so it reads as a card you can open. */
-export const AJAR = 12;
+const AJAR = 12;
 /** Seconds for the cover to swing open, before the clock starts. */
 export const UNFOLD = 1.8;
 
@@ -68,7 +68,7 @@ export function aboutView(width: number, height: number, out: View): Sheet {
   return { x, z: top + (h * px) / 2, w: PAGE.w, h: h * px };
 }
 /** The spread's corners, and the farm board's, for framing. */
-export const spreadCorners = () => {
+const spreadCorners = () => {
   const x0 = SPREAD.x - SPREAD.w / 2, x1 = SPREAD.x + SPREAD.w / 2;
   const z0 = SPREAD.z - SPREAD.h / 2, z1 = SPREAD.z + SPREAD.h / 2;
   return [new Vector3(x0, Y.outer, z0), new Vector3(x1, Y.outer, z0), new Vector3(x0, Y.outer, z1), new Vector3(x1, Y.outer, z1)];

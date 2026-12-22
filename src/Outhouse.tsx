@@ -10,7 +10,7 @@ import { OUTHOUSE } from "./privy";
 import { barnUp, pop } from "./pop";
 import { joined, maker, painted, rod, rough, V } from "./shapes";
 import { sound } from "./sound";
-import { level } from "./strong";
+import { level } from "./quality";
 import { settles } from "./settle";
 
 const BROWN = "#7d5638", DARK = "#4f3524", LIGHT = "#94694a", SNOW = "#eef3f8";

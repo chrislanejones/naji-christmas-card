@@ -2,6 +2,7 @@
 // Save Image puts it in Photos. Everything else downloads it.
 import { ImageDown } from "lucide-react";
 import { useState } from "react";
+import { device } from "./device";
 
 const NAME = "Christmas card from Chris and Becky.jpg";
 
@@ -10,7 +11,7 @@ async function save() {
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(String(answer.status));
   const file = new File([await answer.blob()], NAME, { type: "image/jpeg" });
-  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+  if (device.touch && navigator.canShare?.({ files: [file] })) {
     try {
       return await navigator.share({ files: [file] });
     } catch (e) {

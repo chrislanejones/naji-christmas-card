@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BoxGeometry, Color, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
-import { eased } from "./strong";
+import { eased } from "./quality";
 
 const POOL = 420;
 const LIES = 5; // seconds a bit stays before it has shrunk away
@@ -12,7 +12,7 @@ type Bit = { at: Vector3; speed: Vector3; turn: Vector3; angle: number; spin: nu
 type Kind = "ice" | "straw" | "snow" | "water" | "dust" | "flakes" | "clumps" | "powder";
 const COLORS: Record<Kind, string[]> = { ice: ["#dcebf2", "#b9d3df", "#ffffff"], straw: ["#e3bd62", "#c9983d", "#f0d488"], snow: ["#ffffff", "#eef3f8", "#dfe8f0"], dust: ["#ffffff", "#f4f7fa", "#e6edf3"], flakes: ["#ffffff", "#f4f7fa", "#e6edf3"], clumps: ["#ffffff", "#eef3f8", "#dfe8f0"], powder: ["#ffffff", "#f4f7fa", "#e6edf3"], water: ["#7fa6bd", "#a9c8d8", "#5d8aa5"] };
 
-/** The bits, for whoever throws them (World). */
+/** The bits, for whoever throws them (world/). */
 export function makeBits() {
   const mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ toneMapped: false }), POOL);
   mesh.instanceMatrix.setUsage(DynamicDrawUsage);

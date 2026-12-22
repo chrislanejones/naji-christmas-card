@@ -5,7 +5,7 @@
 // hens, hay, bushes, ice and whatever he bumps into. In the barn they ring and the wind drops.
 // Music and sounds have a button each, and both start on, with the click that opens the card.
 
-import { level } from "./strong";
+import { level } from "./quality";
 
 /** Only ?extras=slow goes without. */
 export const canPlay = level >= 1 && "AudioContext" in window;
@@ -54,7 +54,7 @@ const RING = 1.8; // seconds for the last notes to die away
 const pitch = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
 
 /** Everything that makes a noise, in one audio context. Tests hand in an offline one. */
-export function makeBand(ctx: BaseAudioContext, out: AudioNode) {
+function makeBand(ctx: BaseAudioContext, out: AudioNode) {
   let music = new GainNode(ctx, { gain: 0.5 });
   const effects = new GainNode(ctx, { gain: 1.1 });
   // A small snowy room round it all.

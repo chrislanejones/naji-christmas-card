@@ -3,7 +3,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, ShaderMaterial, type Vector3 } from "three";
 import type { Farmland } from "./explore";
-import { eased } from "./strong";
+import { eased } from "./quality";
 
 const WIDE = 0.21, JOINT = 0.055; // meters: from its middle to its edge, and how high the hoof's joint sits when it stands
 

@@ -3,7 +3,7 @@
 // picture of a spray, drawn as the farm loads, is all there is to it, so nothing more is fetched. Slow devices keep the plain balls.
 import { BufferAttribute, BufferGeometry, CanvasTexture, DoubleSide, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3 } from "three";
 import { popUp } from "./pop";
-import { strong } from "./strong";
+import { strong } from "./quality";
 
 function chances(seed: number) {
   let s = seed;

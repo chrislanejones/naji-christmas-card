@@ -1,7 +1,7 @@
 // The barn's corner: a big 1990s TV on a wooden cabinet, stuck for good on one title screen. It can't be
 // turned off or changed, and the cabinet doesn't open (the controllers must be in there). The picture is
 // drawn here pixel by pixel, so there is nothing to download but this code, and only the fastest devices
-// fetch even that, once Explore is pressed (treats() in strong.ts).
+// fetch even that, once Explore is pressed (treats() in quality.ts).
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {

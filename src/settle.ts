@@ -1,7 +1,7 @@
 // Snow that stays where it lands: on whatever faces up, in patches with ragged edges, thickest where it is flat.
 // On Naji it gathers while he stands or walks, and flies off when he gallops. On things left out it just lies there. Not on slow devices.
 import { Vector3, type Mesh, type MeshStandardMaterial } from "three";
-import { level } from "./strong";
+import { level } from "./quality";
 
 /** How much lies on Naji: 0 none, 1 as much as he ever gets. */
 export const onHim = { value: 0 };

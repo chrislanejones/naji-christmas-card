@@ -10,7 +10,7 @@ import type { Bits } from "./Bits";
 import type { Farmland } from "./explore";
 import type { Drive } from "./Naji";
 import { pop } from "./pop";
-import { level } from "./strong";
+import { level } from "./quality";
 import { hear } from "./mood";
 import { sound } from "./sound";
 import type { Nose } from "./Vapors";

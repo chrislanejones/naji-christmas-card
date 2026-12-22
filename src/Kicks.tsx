@@ -8,7 +8,7 @@ import { BufferGeometry, ShaderMaterial, Vector3, Vector4 } from "three";
 import type { Press } from "./Prints";
 import { offRoad } from "./road";
 import { show } from "./show";
-import { level } from "./strong";
+import { level } from "./quality";
 
 const STRIKES = 16; // hoofbeats in the air at most
 const EACH = [12, 28, 44][level]; // flakes for one

@@ -4,7 +4,7 @@ import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
 import { canPlay, sound } from "./sound";
 import { SaveCard } from "./Save";
-import { level, treats } from "./strong";
+import { level, treats } from "./quality";
 import { HorseHead } from "./Icons";
 import { Pad, ResetView } from "./Pad";
 import { useRideKeys } from "./ride";

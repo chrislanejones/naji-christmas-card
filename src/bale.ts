@@ -1,6 +1,6 @@
 // One hay bale: a pressed block of straw with soft edges, two strings of twine pulled tight round it the long way,
 // loose straws sticking out, and a pillow of snow that hangs a little over the sides.
-// The straw itself is a picture drawn here as it loads (no download). The farm's bales (World.tsx), the two on the
+// The straw itself is a picture drawn here as it loads (no download). The farm's bales (world/Land.tsx), the two on the
 // trailer (Trailer.tsx) and the slices a broken one leaves (hay.ts) all use it.
 import { BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Matrix4, SRGBColorSpace, Vector3, type Mesh } from "three";
 import type { Bale } from "./scene";

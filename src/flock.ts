@@ -6,7 +6,7 @@ import type { Farmland } from "./explore";
 export const HENS = 5;
 type Spot = { x: number; z: number };
 type Mode = "peck" | "look" | "walk" | "run";
-export type Hen = Spot & {
+type Hen = Spot & {
   yaw: number;
   mode: Mode;
   /** Seconds left of this. */

@@ -70,7 +70,7 @@ const defs = `<defs>
 </defs>`;
 
 /** The whole underside as an SVG document. `paper`: false leaves the background clear. */
-export function circuitSvg(paper = true) {
+function circuitSvg(paper = true) {
   const { w, h } = CIRCUIT;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">${defs}
   ${paper ? `<rect width="${w}" height="${h}" fill="#e6dfcd"/>${range(26).map((i) => `<path d="M0 ${27 + i * 54}H${w}" stroke="#cfc5ad" stroke-opacity=".3" stroke-width="14"/>`).join("")}` : ""}

@@ -9,7 +9,7 @@ import { V, joined, maker, painted, pipe, rod, rough } from "./shapes";
 import { LUMPS, type MuckBarrow } from "./muck";
 import type { Farmland } from "./explore";
 import { barnUp, pop } from "./pop";
-import { level } from "./strong";
+import { level } from "./quality";
 
 const GREEN = "#2f6b4c", DARK = "#24282b", WOOD = "#b98a56", STEEL = "#9aa3aa", SNOW = "#f4f8fc";
 

@@ -10,7 +10,7 @@ import { closedView, coverAngle, EDGE, growView, INNER, PAGE, SPREAD, UNFOLD, un
 import { CIRCUIT, circuitUrl } from "./circuit";
 import { smoother } from "./scene";
 import { peel, show, TURN, WHITE } from "./show";
-import { level } from "./strong";
+import { level } from "./quality";
 
 const PINE = "#1f4a38";
 const PINE_SIDE = "#173a2c";

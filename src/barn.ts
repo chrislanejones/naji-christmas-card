@@ -6,7 +6,7 @@ import { Color, Vector3 } from "three";
 
 type P3 = [number, number, number];
 /** What the shader draws on a piece (Barn.tsx): nothing, boards with battens, a timber, tight boards, snow, white paint, straw. */
-export const KIND = { plain: 0, batten: 1, timber: 2, boards: 3, snow: 4, paint: 5, straw: 6 };
+const KIND = { plain: 0, batten: 1, timber: 2, boards: 3, snow: 4, paint: 5, straw: 6 };
 
 export const LONG = 2.8, WIDE = 3.45; // half its length and width, outside
 const IN = { x: 2.72, z: 3.4 }; // and inside

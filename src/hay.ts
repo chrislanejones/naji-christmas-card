@@ -2,7 +2,7 @@
 // to rest flat on one of its sides, ready to be knocked again. A bale on top of one that has gone drops
 // down. On fast devices the third or fourth good knock breaks it into flakes, the thick slices a real
 // bale is made of, and he can kick those about too. On medium ones a bale never breaks, and on slow
-// ones they are solid and stay put (`block`). See strong.ts.
+// ones they are solid and stay put (`block`). See quality.ts.
 // No physics engine: a few numbers for each piece, and still pieces cost nothing.
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, InstancedMesh, Matrix4, MeshBasicMaterial, Quaternion, Vector3 } from "three";
 import { onEnd, onSide, PAPER, strawPicture } from "./bale";

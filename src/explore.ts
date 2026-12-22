@@ -6,7 +6,7 @@ import { MARTINS, OUTHOUSE } from "./privy";
 import { isBush } from "./bushes";
 import { Vector3, type Mesh } from "three";
 import type { SceneData } from "./scene";
-import { level } from "./strong";
+import { level } from "./quality";
 
 /** The barn from naji_route.py: length along the aisle, width, the aisle's half-width (meters). */
 const BARN_SIZE = [5.6, 6.905, 1.253]; // since tools/barn.mjs

@@ -1,7 +1,7 @@
 // Naji's ball: a big horse ball in the card's colors, by the corner of the barn that faces the water tank.
 // He bumps it and it rolls: down hills, off fences, trees, bales and the barn, through the big doors, and
 // over the field's low rail if he hits it hard enough. A few numbers and no physics engine. Only the fastest
-// devices fetch it, once Explore is pressed (treats() in strong.ts).
+// devices fetch it, once Explore is pressed (treats() in quality.ts).
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3 } from "three";

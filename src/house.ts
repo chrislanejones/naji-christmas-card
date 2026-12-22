@@ -5,7 +5,7 @@ import { BufferAttribute, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometr
 import { AIR, SUN } from "./air";
 import { SPREAD } from "./card";
 import { joined, maker, painted, rod, rough, V } from "./shapes";
-import { strong } from "./strong";
+import { strong } from "./quality";
 
 /** Twenty feet from the card's green edge to the gravel, level with the trailer. */
 const RING = { r: 4.1, half: 1.45, x: SPREAD.x + SPREAD.w / 2 + 6.1 + 4.1 + 1.45, z: -9.5 };

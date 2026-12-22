@@ -1,5 +1,5 @@
 // The puddle, and the hollow inside of the tank, once he has knocked the water tank over (ice.ts). It spreads over the snow, lying on the
-// ground's own bumps. Fetched with the TV and the ball (treats() in strong.ts).
+// ground's own bumps. Fetched with the TV and the ball (treats() in quality.ts).
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { BufferAttribute, BufferGeometry, CircleGeometry, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial } from "three";
