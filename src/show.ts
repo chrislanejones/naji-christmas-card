@@ -66,3 +66,44 @@ export const WHITE = 0.2;
 export const TURN = { from: 0.32, to: 0.86 };
 /** How much of the view still shows through the white: 1 all of it, 0 none. */
 export const clear = (u: number) => Math.min(1, Math.max(0, Math.abs(u - WHITE) / 0.17 - 0.12) / 0.88);
+
+// What the page does to the clock. Everything else about the show follows from these numbers, so this is all there is to it.
+
+/** The card is clicked open. Its cover swings from where it stands, and the clock waits for that and for the wreath. Reduced motion: straight to the words. */
+export function openShow(calm: boolean) {
+  show.t = calm ? TIME.end : 0;
+  unfold.u = calm ? 1 : 0;
+  show.state = "opening";
+}
+
+/** Everything is loaded: the clock starts as soon as the cover is open. */
+export function startShow() {
+  if (show.state === "opening") show.state = "waiting";
+}
+
+export function skipShow() {
+  show.t = TIME.end;
+}
+
+/** Back to the closed card: it lies there shut for a moment, then swings open again by itself. */
+export function replayShow() {
+  peel.u = 0; // if the camera was still on its way back from About
+  unfold.u = 0;
+  unfold.hold = 0.9;
+  show.t = 0;
+  show.state = "waiting";
+}
+
+export function closeShow() {
+  show.t = 0;
+  show.state = "closed";
+  unfold.hold = 0;
+  peel.on = false;
+  peel.u = 0;
+}
+
+/** "Try again": the farm is loaded once more, from the start, behind an open card or a closed one. */
+export function retryShow(open: boolean, calm: boolean) {
+  show.t = calm ? TIME.end : 0;
+  show.state = open ? "opening" : "closed";
+}

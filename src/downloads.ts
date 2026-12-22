@@ -14,7 +14,7 @@ export const FILES = {
   scene: "scene.json",
   shade: "card-shade.webp",
 } as const;
-export type FileKey = keyof typeof FILES;
+type FileKey = keyof typeof FILES;
 export type Urls = Record<FileKey, string>;
 
 // Their sizes on disk, read by vite.config.ts at build time, so progress is weighted by size.
@@ -25,22 +25,10 @@ type Progress = { got: number; total: number };
 let progress: Progress = { got: 0, total: 1 };
 let pending: Promise<Urls> | null = null;
 let made: string[] = [];
-const listeners = new Set<() => void>();
-
-function emit(next: Progress) {
-  progress = next;
-  for (const listen of listeners) listen();
-}
 
 /** 0 to 1: how much of the card has downloaded, weighted by file size. */
 export function downloaded() {
   return Math.min(1, progress.got / Math.max(1, progress.total));
-}
-
-/** Called whenever more bytes arrive. Returns the unsubscribe. */
-export function onProgress(listen: () => void) {
-  listeners.add(listen);
-  return () => void listeners.delete(listen);
 }
 
 async function fetchOne(name: string, count: (bytes: number) => void): Promise<Blob> {
@@ -70,11 +58,11 @@ export function download(): Promise<Urls> {
   const weight = (k: FileKey) => SIZES[FILES[k]] ?? 100_000;
   const total = keys.reduce((sum, k) => sum + weight(k), 0);
   const got: Record<string, number> = {};
-  emit({ got: 0, total });
+  progress = { got: 0, total };
   const count = (k: FileKey) => (bytes: number) => {
     // Never count past a file's own size, in case the server sends it bigger than expected.
     got[k] = Math.min(weight(k), (got[k] ?? 0) + bytes);
-    emit({ got: Object.values(got).reduce((a, b) => a + b, 0), total });
+    progress = { got: Object.values(got).reduce((a, b) => a + b, 0), total };
   };
   pending = Promise.all(keys.map((k) => fetchOne(FILES[k], count(k)))).then((blobs) => {
     const urls = {} as Urls;
@@ -83,7 +71,7 @@ export function download(): Promise<Urls> {
       urls[k] = `${URL.createObjectURL(blobs[i])}#${FILES[k]}`;
       made.push(urls[k].split("#")[0]);
     });
-    emit({ got: total, total });
+    progress = { got: total, total };
     return urls;
   });
   return pending;
@@ -94,6 +82,6 @@ export function restartDownloads() {
   for (const url of made) URL.revokeObjectURL(url);
   made = [];
   pending = null;
-  emit({ got: 0, total: 1 });
+  progress = { got: 0, total: 1 };
   return download();
 }
