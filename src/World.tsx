@@ -30,6 +30,9 @@ import { INNER, madeView, PAGE, SPREAD, unfold, Y } from "./card";
 import { backUp, Naji, steer, type Drive, type Heading, type Riding } from "./Naji";
 import { makeFarmland, type Farmland } from "./explore";
 import { makeHay } from "./hay";
+import { bumpIce, stepIce, stillIce } from "./ice";
+import { FlyingBits, makeBits } from "./Bits";
+import { extras, strong, timeFrame } from "./strong";
 import { ride } from "./ride";
 import { barnUp, pop, popUp } from "./pop";
 import { download, type Urls } from "./downloads";
@@ -55,6 +58,12 @@ const SUN = new Vector3(0.453, -0.665, -0.593).normalize();
 
 /** His shadow is drawn at half the size on phones: a little softer, and a quarter of the work. */
 const SHADOW: [number, number] = window.matchMedia("(pointer: coarse)").matches ? [512, 512] : [1024, 1024];
+
+/** Which bales topple in the show, and how many seconds after he reaches them. */
+const TOPPLE: [number, number][] = [[4, 0], [6, 0.28]];
+
+/** From his middle to his front feet, and to his back ones. */
+const FEET = 0.75;
 
 /** Riding: his chest and his hindquarters, meters ahead of his middle. */
 const BODY = [0.7, -0.6];
@@ -135,7 +144,7 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
   const director = useMemo(() => makeDirector(scene, road, run), [scene, road, run]);
 
   const write = useMemo(() => ({ value: 0 }), []);
-  const drive = useRef<Drive>({ at: new Vector3(), yaw: 0, pitch: 0, lean: 0, strides: 0, full: 0 });
+  const drive = useRef<Drive>({ at: new Vector3(), yaw: 0, pitch: 0, slope: 0, side: 0, lean: 0, strides: 0, full: 0 });
   const view = useRef<Shot>({ at: new Vector3(), look: new Vector3(), fov: 40 });
   const ahead = useMemo(() => new Vector3(), []);
   const feet = useMemo<Vector3[]>(() => [], []);
@@ -144,7 +153,19 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
   // Explore: how he is going, where he may go, and whether the last frame was riding.
   const riding = useRef<Riding>({ effort: 0, facing: 0, lean: 0 });
   const farmland = useRef<Farmland | null>(null);
-  const hay = useMemo(() => makeHay(scene), [scene]);
+  const bits = useMemo(() => makeBits(), []);
+  const hay = useMemo(
+    () =>
+      makeHay(scene, (at, vx, vz) => {
+        if (!extras()) return;
+        bits.burst("straw", at.x, at.y, at.z, 0.4, 0.4, 70, vx, vz);
+        bits.burst("snow", at.x, at.y + 0.3, at.z, 0.3, 0.3, 14, vx, vz);
+      }),
+    [scene, bits],
+  );
+  const lastT = useRef(0);
+  const lastPop = useRef(0);
+  const seated = useRef({ x: 1e9, z: 0, base: 0, slope: 0, side: 0, air: 0, tip: 0 });
   const dragging = useRef(false);
   const draggedAt = useRef(-Infinity); // when you last let go of the view, so it doesn't swing back at once
   const probe = useMemo(() => ({ x: 0, z: 0 }), []);
@@ -158,6 +179,7 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
   // One clock for everything: the camera, Naji, the doors, the pen and the snow all read show.t.
   // It keeps going past the greeting (the camera holds there) until he stands at the water trough.
   useFrame((_, delta) => {
+    timeFrame(delta);
     if (show.state === "waiting" && unfold.u >= 1) show.state = "playing";
     // Riding keeps it going too, for the snow his hooves kick up.
     const running = show.state === "playing" || (show.state === "done" && (show.t < run.stops + 1 || explore));
@@ -183,7 +205,11 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
       write.value = written(t);
       return;
     }
-    if (rodeLast.current) hay.reset(); // back to the card: the hay is stacked again
+    if (rodeLast.current) {
+      hay.reset(); // back to the card: the hay is stacked again
+      stillIce();
+    }
+    hayInShow(t, Math.min(delta, 0.05));
     rodeLast.current = false;
     const now = run.at(calm ? Infinity : t);
     const d = drive.current;
@@ -196,12 +222,75 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
       const off = Math.atan2(Math.sin(look - d.yaw), Math.cos(look - d.yaw));
       d.yaw += off * (1 - now.full);
     }
-    d.pitch = -Math.asin(Math.max(-1, Math.min(1, ahead.y)));
+    seat(d.at.y, Math.min(delta, 0.05));
     d.lean = -road.lean(now.meters);
     d.strides = now.strides;
     d.full = now.full;
     write.value = written(t) * (1 - smooth(peel.u / (FLAT * 0.6))); // the pen takes the words back first
   }, -2);
+
+  /**
+   * Sets his feet on the hill. His front and back feet stand on the ground where they are, so he
+   * neither floats over a crest nor sinks into a dip, and the bumps are eased out. `y` is where the
+   * road (or the ground, riding) has him: anything above the ground is the hop, which tips him.
+   */
+  function seat(y: number, dt: number) {
+    const d = drive.current;
+    const land = farmland.current;
+    const s = seated.current;
+    const sin = Math.sin(d.yaw), cos = Math.cos(d.yaw);
+    const { x, z } = d.at;
+    const h = (along: number, across: number) => (land ? land.height(x + sin * along + cos * across, z + cos * along - sin * across) : NaN);
+    const front = h(FEET, 0), back = h(-FEET, 0), left = h(0, 0.3), right = h(0, -0.3), here = h(0, 0);
+    const ok = !Number.isNaN(front + back + left + right + here);
+    const slope = ok ? (front - back) / (2 * FEET) : 0;
+    const side = ok ? (left - right) / 0.6 : 0;
+    const air = ok ? y - here : 0;
+    const base = ok ? (front + back) / 2 : y;
+    const jumped = Math.hypot(x - s.x, z - s.z) > 1; // Skip, Replay, or the first frame
+    const ease = jumped ? 1 : 1 - Math.exp(-dt * 14);
+    s.slope += (slope - s.slope) * ease;
+    s.side += (side - s.side) * ease;
+    s.base = jumped ? base : s.base + (base - s.base) * (1 - Math.exp(-dt * 30));
+    const climb = jumped || dt === 0 ? 0 : (air - s.air) / Math.max(0.2, Math.hypot(x - s.x, z - s.z));
+    s.tip += ((air > 0.03 ? -Math.atan(climb) * 0.8 : 0) - s.tip) * ease;
+    Object.assign(s, { x, z, air });
+    d.at.y = s.base + air;
+    d.slope = s.slope;
+    d.side = s.side;
+    d.pitch = s.tip;
+  }
+
+  /** Fast devices: snow shakes off each tree as it springs up. */
+  function shakeSnow() {
+    const now = pop.value, before = lastPop.current;
+    lastPop.current = now;
+    if (!extras() || calm || now <= before || now - before > 0.2) return;
+    for (const [x, z, r] of scene.solid.trees) {
+      const when = 0.12 + 0.38 * Math.min(1, Math.max(0, (x + 17) / 34)) + 0.1; // ORDER.tree in slim.mjs, and a bit
+      if (before < when && now >= when) bits.burst("snow", x, 2.2, z, r * 0.7, r * 0.7, 22, 0, -1.5);
+    }
+  }
+
+  /** In the show: as he thunders past the hay, two bales topple off the stack. */
+  function hayInShow(t: number, dt: number) {
+    const before = lastT.current;
+    lastT.current = t;
+    if (t < before) hay.reset();
+    if (calm || !strong) return; // elsewhere the stack stays put
+    for (const [bale, late] of TOPPLE) {
+      const when = passesHay + late;
+      if (before >= when || t < when || t - before > 0.5) continue; // Skip jumps past it
+      const { at } = scene.solid.bales[bale];
+      road.at(run.at(t).meters, spare);
+      const dx = at[0] - spare.x, dz = at[2] - spare.z;
+      const far = Math.hypot(dx, dz);
+      road.tangent(run.at(t).meters, ahead);
+      const vx = (dx / far) * 1.3 + ahead.x * 1.5, vz = (dz / far) * 1.3 + ahead.z * 1.5;
+      hay.knock(bale, vx, 2.2, vz);
+    }
+    if (hay.busy() && farmland.current) hay.step(dt, farmland.current);
+  }
 
   /** Explore: steer him with the keys or the pad, on the farm's ground, around the barn walls. */
   function rideOn(eye: Vector3, dt: number) {
@@ -210,6 +299,7 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
     if (!farmland.current) farmland.current = makeFarmland(findGround(world), scene);
     const land = farmland.current;
     if (!rodeLast.current) {
+      hay.reset();
       Object.assign(me, { effort: 0, facing: d.yaw, lean: 0 });
       rodeLast.current = true;
     }
@@ -222,7 +312,7 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
       want.x = ride.x * Math.cos(turn) + ride.z * Math.sin(turn);
       want.z = -ride.x * Math.sin(turn) + ride.z * Math.cos(turn);
       if (ride.x === 0 && ride.z === 0) want.x = want.z = 0;
-      moved = steer(me, want, dt);
+      moved = steer(me, want, dt, d.slope);
     }
     const { strides, meters } = moved;
     const wayX = Math.sin(me.facing), wayZ = Math.cos(me.facing);
@@ -233,15 +323,23 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
     // a fence and stops at a tree. Hay goes flying and slows him down.
     let bumped = false;
     for (const along of BODY) {
-      if (hay.bump(x + wayX * along, y, z + wayZ * along, 0.38, (wayX * meters) / dt, (wayZ * meters) / dt)) me.effort *= 0.75;
+      const vx = (wayX * meters) / dt, vz = (wayZ * meters) / dt;
+      if (strong && hay.bump(x + wayX * along, y, z + wayZ * along, 0.42, vx, vz)) me.effort *= 0.8;
       probe.x = x + wayX * along;
       probe.z = z + wayZ * along;
-      if (!land.pushOut(probe, 0.34)) continue;
+      const stack = !strong && hay.block(probe, y, 0.34);
+      const touched = land.pushOut(probe, 0.34) || (stack && "solid");
+      if (!touched) continue;
+      if (touched === "trough" && extras() && bumpIce(vx, vz)) {
+        const [tx, , tz] = scene.spots.trough as number[];
+        bits.burst("ice", tx, 0.56, tz, 0.25, 0.5, Math.round(14 + 14 * Math.hypot(vx, vz)), vx, vz);
+      }
       x = probe.x - wayX * along;
       z = probe.z - wayZ * along;
       bumped = true;
     }
     hay.step(dt, land);
+    stepIce(dt);
     // Slide along the barn or the farm's edge; head-on, he pulls up.
     const fromX = d.at.x, fromZ = d.at.z;
     if (land.allowed(x, z)) d.at.set(x, y, z);
@@ -254,11 +352,8 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
       if (got < 0.75) me.effort -= me.effort * Math.min(1, dt * 7 * (1 - got));
     }
     const here = land.height(d.at.x, d.at.z);
-    if (!Number.isNaN(here)) d.at.y = here + land.hop(d.at.x, d.at.z);
-    const fx = Math.sin(me.facing) * 0.9, fz = Math.cos(me.facing) * 0.9;
-    const rise = land.height(d.at.x + fx, d.at.z + fz) - land.height(d.at.x - fx, d.at.z - fz);
-    d.pitch = Number.isNaN(rise) ? 0 : -Math.atan2(rise, 1.8);
     d.yaw = me.facing;
+    seat(Number.isNaN(here) ? d.at.y : here + land.hop(d.at.x, d.at.z), dt);
     d.lean = me.lean;
     d.strides += strides;
     d.full = Math.min(1, Math.abs(me.effort));
@@ -363,12 +458,15 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
     cam.lookAt(view.current.look);
   }, -1);
 
+  const passesHay = run.when(scene.landmarks["hay corner"].meters + 1);
+
   // Ready once everything has loaded and its shaders are built, so the first frames don't stall.
   useEffect(() => {
     gl.compile(world, camera);
-    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardPeel: peel, cardRide: ride, cardRiding: riding.current }); // for tests
+    farmland.current ??= makeFarmland(findGround(world), scene); // now, so it never stalls the show
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current }); // for tests
     onReady();
-  }, [gl, world, camera, onReady, director, road, run, scene, hay]);
+  }, [gl, world, camera, onReady, director, road, run, scene, hay, bits, passesHay]);
 
   // The farm grows up out of the card as the clock starts, like a pop-up card opening.
   const grower = useRef<Group>(null);
@@ -379,6 +477,7 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
     // Naji waits inside the barn, so he comes up with it. The farm's own parts fold in pop.ts.
     // For "How this was made" it all folds flat again, and the board's own print takes over.
     pop.value = Math.min(1, show.t / TIME.grow) * (1 - Math.min(1, peel.u / FLAT));
+    shakeSnow();
     g.visible = (show.state === "playing" || show.state === "done") && peel.u < FLAT;
     if (land.current) land.current.visible = g.visible;
     g.scale.y = Math.max(0.001, barnUp());
@@ -397,6 +496,8 @@ function Farm({ calm, made = false, explore = false, onReady, onSettled, onPeele
           <Kicks feet={feet} ground={drive} />
         </group>
       </group>
+      {strong && <primitive object={hay.mesh} />}
+      <FlyingBits bits={bits} height={() => farmland.current?.height} />
       <Sun at={drive} />
       <hemisphereLight args={["#e4eefa", "#b9b2a6", 1.5]} />
       <Snow calm={calm} />
@@ -448,7 +549,7 @@ function Land({ file, doors, explore }: { file: string; doors: SceneData["doors"
       const mesh = part as Mesh;
       if (!mesh.isMesh || mesh.userData.painted) return;
       const old = mesh.material as MeshBasicMaterial;
-      const kind = /ground/i.test(mesh.name) ? "ground" : /snow_?field/i.test(mesh.name) ? "field" : /hay/i.test(mesh.name) ? "hay" : /door/i.test(mesh.name) ? "barn" : "tagged";
+      const kind = /ground/i.test(mesh.name) ? "ground" : /snow_?field/i.test(mesh.name) ? "field" : /hay/i.test(mesh.name) ? "hay" : /\bice\b|_ice/i.test(mesh.name) ? "ice" : /door/i.test(mesh.name) ? "barn" : "tagged";
       mesh.material = popUp(new MeshBasicMaterial({
         map: old.map ?? null,
         vertexColors: Boolean(mesh.geometry.getAttribute("color")),

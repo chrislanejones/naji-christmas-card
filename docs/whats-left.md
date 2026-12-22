@@ -1,6 +1,6 @@
 # What's left
 
-Updated 12-21-2026, evening. Code is on branch `claude/peaceful-newton-qbafhx` in `christmas-card`,
+Updated 12-22-2026. Code is on branch `claude/peaceful-newton-qbafhx` in `christmas-card`,
 built on top of `claude/vigilant-ramanujan-1e5zfd`. `main` is still scene 2, and
 christmas-card-c9hs.vercel.app is the ChatGPT version, not this one.
 
@@ -9,7 +9,7 @@ christmas-card-c9hs.vercel.app is the ChatGPT version, not this one.
 | # | Task | Why | Size |
 |---|---|---|---|
 | 1 | Try it on a real iPhone and a real Android phone | Every check so far ran on a computer with no graphics card | Your phone, 10 min |
-| 2 | Choose where it lives and put it online | `christmas.chrislanejones.com` or `chrislanejones.com/christmas/` both work | Small |
+| 2 | Choose where it lives | On hold until Chris is ready. The Vercel preview updates with every push | Small |
 | 3 | Text yourself the link | To see the preview picture in Messages. It needs the real address | 1 min |
 | 4 | Merge the branch into `main` once you're happy | `main` is still scene 2 | Your call |
 | 5 | Measuring page (the credit card and hands joke) | Not started. Needs the photo, with the card number covered | Medium |
@@ -29,6 +29,7 @@ christmas-card-c9hs.vercel.app is the ChatGPT version, not this one.
 | `&from=` | "from Becky" on the cover |
 | Long names | Everything on the cover is sized from the card, so it fits on short screens |
 | Close the card | Fixed an old error that happened each time the card was closed |
+| Second round, 12-22-2026 | Replay from the closed card, hay that breaks, sloshing ice, fold-up barn and trees, better hills, the riding hint closes, and a 15-picture "How this was made". See "Fast devices get more" in NOTES.md |
 
 ## Before and after
 

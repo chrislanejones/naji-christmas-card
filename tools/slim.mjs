@@ -213,6 +213,8 @@ const flat = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const boxGap = (p, box) => Math.hypot(...p.map((v, k) => Math.max(0, box.lo[k] - v, v - box.hi[k])));
 /** Left to right across the farm, so things pop up in a wave. */
 const across = ([a, b], x) => a + (b - a) * Math.min(1, Math.max(0, (x + 17) / 34));
+/** The milk jug's middle, from card_trough.py. */
+const JUG = [data.spots.trough[0] - 0.1, data.spots.trough[2] + 0.28];
 const solid = { circles: [], rails: [], bales: [], trees: [] };
 const round = (v) => Math.round(v * 1000) / 1000;
 
@@ -236,7 +238,10 @@ const round = (v) => Math.round(v * 1000) / 1000;
   const tag = (p, base, order) => {
     for (const v of p.idx) { pop[v * 2] = (base - POP_LOW) / POP_SPAN; pop[v * 2 + 1] = order; }
   };
-  const land = [], hay = [], count = {};
+  const land = [], hay = [], ice = [], count = {};
+  // Each loose piece of ice, and the milk jug, knows its own middle, so it can rock about it.
+  const mid = new Float32Array(mesh.n * 2);
+  let floats = 0;
   for (const p of all) {
     let kind, base, order;
     const bale = bales.map((b, i) => [boxGap(p.at, b), i]).sort((a, b) => a[0] - b[0])[0];
@@ -260,6 +265,25 @@ const round = (v) => Math.round(v * 1000) / 1000;
         bush.parts.push(p);
         continue;
       }
+    }
+    if (kind === "trough" && p.lo[1] > 0.3 && Math.max(p.size[0], p.size[2]) < 0.4) {
+      // Afloat: thin pieces of ice, or the jug and its handle (the tall ones, all number 0).
+      const jug = p.size[1] > 0.1;
+      const [x, z] = jug ? JUG : [p.at[0], p.at[2]];
+      tag(p, 0, jug ? 0 : (1 + (floats++ % 250)) / 255);
+      for (const v of p.idx) { mid[v * 2] = (x - data.spots.trough[0] + 1) / 2; mid[v * 2 + 1] = (z - data.spots.trough[2] + 1) / 2; }
+      ice.push(...p.idx);
+      count.ice = (count.ice ?? 0) + p.tris;
+      continue;
+    }
+    if (kind === "trough" && p.size[1] < 0.02 && Math.min(p.size[0], p.size[2]) > 0.4 && p.lo[1] > 0.4) {
+      // The water came out of Blender facing down, so from above you saw the grass through it.
+      const [a, b, c] = p.idx.slice(0, 3).map((v) => [0, 2].map((k) => mesh.pos[v * 3 + k]));
+      const up = (b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1]) > 0;
+      if (!up) for (let i = 0; i < p.idx.length; i += 3) [p.idx[i], p.idx[i + 1]] = [p.idx[i + 1], p.idx[i]];
+      const color = mesh.attrs.COLOR_0;
+      for (const v of p.idx) [0.012, 0.024, 0.034].forEach((shade, k) => { color.list[v * color.size + k] = shade; });
+      count.water = p.tris;
     }
     tag(p, base, order);
     const kept = KEEP[kind] ? simplify(mesh, p.idx, KEEP[kind], "COLOR_0", 0.6) : p.idx;
@@ -307,6 +331,9 @@ const round = (v) => Math.round(v * 1000) / 1000;
     solid.bales[i] = { at: b.at.map(round), wide: round(best[0]), long: round(hi - lo), tall: round(b.size[1]), turn: round(a) };
   }
   const material = node.getMesh().listPrimitives()[0].getMaterial();
+  const iceNode = farm.createNode("Farm ice").setMesh(farm.createMesh().addPrimitive(farm.createPrimitive().setMaterial(material)));
+  node.getParentNode()?.addChild(iceNode) ?? farm.getRoot().listScenes()[0].addChild(iceNode);
+  write(farm, iceNode, mesh, ice, { _POP: { size: 2, list: pop }, _MID: { size: 2, list: mid } });
   const hayNode = farm.createNode("Farm hay").setMesh(farm.createMesh().addPrimitive(farm.createPrimitive().setMaterial(material)));
   node.getParentNode()?.addChild(hayNode) ?? farm.getRoot().listScenes()[0].addChild(hayNode);
   write(farm, hayNode, mesh, hay, { _POP: { size: 2, list: pop } });

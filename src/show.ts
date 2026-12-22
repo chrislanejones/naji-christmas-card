@@ -50,9 +50,9 @@ export const show: Show = { t: 0, state: "closed", manual: false };
 
 /**
  * Opening the card: 0 shut (its cover standing a little open) to 1 lying open. Wall time, before
- * the show's clock starts (see card.ts). Here so the page can reset it without loading three.js.
+ * the show's clock starts (see card.ts). `hold` is how long it stays shut first (Replay). Here so the page can reset it without loading three.js.
  */
-export const unfold = { u: 0 };
+export const unfold = { u: 0, hold: 0 };
 
 /**
  * "How this was made": the farm folds flat, then the board's right half (taped, not glued) turns

@@ -2,7 +2,10 @@ import { useAnimations, useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import {
+  Euler,
+  Matrix4,
   MeshStandardMaterial,
+  Quaternion,
   Vector3,
   type AnimationAction,
   type Group,
@@ -18,6 +21,10 @@ const STRIDE_SECONDS = 0.8;
 const TURN = 2.6; // radians a second
 const HOOVES = ["Front_hoofL", "Front_hoofR", "Hind_hoofL", "Hind_hoofR"];
 const spot = new Vector3();
+const nod = new Quaternion();
+const facing = new Matrix4();
+const turned = new Euler();
+const ACROSS = new Vector3(1, 0, 0);
 
 /** Which way he should go, flat on the ground. All zeros means stand still. */
 export type Heading = { x: number; z: number };
@@ -26,16 +33,28 @@ export type Heading = { x: number; z: number };
  * For the card: the road moves him, not the keys. Where he is, which way he faces, how far into
  * his gallop he is (strides) and how much of a gallop it is (full: 1 running, 0 standing).
  */
-export type Drive = { at: Vector3; yaw: number; pitch: number; lean: number; strides: number; full: number };
+export type Drive = {
+  at: Vector3;
+  yaw: number;
+  /** His whole body tipped back (the hop), in radians. */
+  pitch: number;
+  /** How steeply the ground rises ahead of him, and to his left. */
+  slope: number;
+  side: number;
+  lean: number;
+  strides: number;
+  full: number;
+};
 
 /** How he is going while you ride him: which way he faces, how hard he runs, how far he leans. */
 export type Riding = { effort: number; facing: number; lean: number };
 
 /**
  * One step of riding him: turn toward the heading the short way round, slow for sharp turns like
- * a real horse, lean into the turn. Returns the strides he takes and the meters he covers.
+ * a real horse, lean into the turn. `slope` is the hill ahead: he labors up it and goes down with care.
+ * Returns the strides he takes and the meters he covers.
  */
-export function steer(me: Riding, want: Heading, dt: number) {
+export function steer(me: Riding, want: Heading, dt: number, slope = 0) {
   const going = want.x !== 0 || want.z !== 0;
   let off = 0;
   if (going) {
@@ -43,7 +62,8 @@ export function steer(me: Riding, want: Heading, dt: number) {
     off = Math.atan2(Math.sin(goal - me.facing), Math.cos(goal - me.facing));
     me.facing += Math.sign(off) * Math.min(Math.abs(off), TURN * dt);
   }
-  const effort = going ? Math.max(0.3, 1 - Math.abs(off) / 2.2) : 0;
+  const hill = Math.max(0.5, 1 - (slope > 0 ? 1.3 * slope : -1.0 * slope));
+  const effort = going ? Math.max(0.3, (1 - Math.abs(off) / 2.2) * hill) : 0;
   me.effort += Math.sign(effort - me.effort) * Math.min(Math.abs(effort - me.effort), dt * (going ? 1.1 : 0.8));
   me.lean += (-Math.sign(off) * Math.min(Math.abs(off), 0.14) * me.effort - me.lean) * Math.min(1, dt * 5);
   // Shorter, slower steps as he stops, so his hooves match the ground. Same rule as the Blender run.
@@ -84,6 +104,9 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
     return found;
   }, [scene]);
 
+  const neck = useMemo(() => scene.getObjectByName("Neck"), [scene]);
+  const posed = useRef<Quaternion>(null);
+
   useEffect(() => {
     scene.traverse((part) => {
       const mesh = part as Mesh;
@@ -119,14 +142,27 @@ export function Naji({ heading, at, drive, file = NAJI_FILE, feet }: Steer | Dri
     }
     blend(run, d.full);
     blend(actions.stand, 1 - d.full);
+    // His neck: undo what the hill did last frame, let the gallop pose it, then lower it to climb or
+    // lift it to go down.
+    if (neck && posed.current) neck.quaternion.copy(posed.current);
     mixer.update(0);
-    place.current.position.copy(d.at);
-    place.current.rotation.set(d.pitch, d.yaw, 0, "YXZ");
+    if (neck) {
+      (posed.current ??= new Quaternion()).copy(neck.quaternion);
+      neck.quaternion.multiply(nod.setFromAxisAngle(ACROSS, Math.max(-0.22, Math.min(0.26, d.slope * 0.8))));
+    }
+    // On a hill his body follows the slope but his legs stay upright, as a real horse's do. So he is
+    // sheared to the ground, not tipped: every point goes up by the slope under it.
+    const gx = d.slope * Math.sin(d.yaw) + d.side * Math.cos(d.yaw);
+    const gz = d.slope * Math.cos(d.yaw) - d.side * Math.sin(d.yaw);
+    place.current.matrixAutoUpdate = false;
+    place.current.matrix
+      .set(1, 0, 0, d.at.x, gx, 1, gz, d.at.y, 0, 0, 1, d.at.z, 0, 0, 0, 1)
+      .multiply(facing.makeRotationFromEuler(turned.set(d.pitch, d.yaw, 0, "YXZ")));
     lift.current.rotation.z = d.lean;
     lift.current.position.y = 0;
     if (d.full < 1 && hooves.length) {
       place.current.updateMatrixWorld(true);
-      const lowest = Math.min(...hooves.map((hoof) => hoof.getWorldPosition(spot).y)) - d.at.y;
+      const lowest = Math.min(...hooves.map((hoof) => hoof.getWorldPosition(spot).y - gx * (spot.x - d.at.x) - gz * (spot.z - d.at.z))) - d.at.y;
       lift.current.position.y = (HOOF_JOINT - lowest) * Math.min(1, (1 - d.full) * 4);
     }
     writeFeet();

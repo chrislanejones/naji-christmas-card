@@ -1,8 +1,12 @@
 // The farm pops up out of the card part by part: the ground, then the trees in a wave, the barn,
 // the bushes, the fences and the hay. tools/slim.mjs gives every point a hinge height and a turn in
 // the order (the _POP attribute), so the whole farm still draws in the same few pieces.
+// Fast devices get a real pop-up book: everything swings up from lying flat, the barn as a folding
+// box, and rocks a little before it stands still. Elsewhere each part just grows up.
 import { Matrix4, type Material } from "three";
 import { Y } from "./card";
+import { slosh } from "./ice";
+import { strong } from "./strong";
 
 /** 0 folded flat into the board, 1 standing. The one number the whole farm grows by. */
 export const pop = { value: 0 };
@@ -10,6 +14,9 @@ export const pop = { value: 0 };
 /** Hinge heights are packed from LOW up, SPAN meters: the same numbers as in tools/slim.mjs. */
 const LOW = -1;
 const SPAN = 8;
+/** Where the water trough stands (spots.trough in scene.json). */
+const TX = "-0.85";
+const TZ = "-3.1";
 const GROUND = 0.3; // the ground is up by here
 const TAKES = 0.2; // and each part takes this long
 /** When the barn goes up (ORDER.barn in tools/slim.mjs), for its doors and for Naji inside it. */
@@ -20,26 +27,28 @@ const ease = (x: number) => {
   return c * c * (3 - 2 * c);
 };
 /** How far up the barn is, 0 to 1. */
-export const barnUp = () => ease((pop.value - BARN) / TAKES);
+export const barnUp = () => ease((pop.value - BARN - (strong ? 0.1 : 0)) / TAKES);
 
 /** Knocked-over hay: where each bale has got to (Explore). Standing where it was baked otherwise. */
 export const BALES = 13;
 export const baleMoves = Array.from({ length: BALES }, () => new Matrix4());
 
-export type Part = "ground" | "field" | "tagged" | "barn" | "hay";
+export type Part = "ground" | "field" | "tagged" | "barn" | "hay" | "ice";
 
 /** Makes a material fold its shape flat by pop.value. */
 export function popUp(material: Material, part: Part) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPop = pop;
     if (part === "hay") shader.uniforms.uBales = { value: baleMoves };
-    const tagged = part === "tagged" || part === "hay";
+    if (part === "ice") shader.uniforms.uSlosh = { value: slosh };
+    const tagged = part === "tagged" || part === "hay" || part === "ice";
     shader.vertexShader = shader.vertexShader
       .replace(
         "#include <common>",
         /* glsl */ `#include <common>
         uniform float uPop;
         ${tagged ? "attribute vec2 _pop;" : ""}
+        ${part === "ice" ? "attribute vec2 _mid; uniform vec4 uSlosh;" : ""}
         ${part === "hay" ? `uniform mat4 uBales[${BALES}];` : ""}
         float popEase(float x) { return smoothstep(0.0, 1.0, x); }`,
       )
@@ -56,12 +65,27 @@ export function popUp(material: Material, part: Part) {
         }`,
       );
   };
-  material.customProgramCacheKey = () => `pop-${part}`;
+  material.customProgramCacheKey = () => `pop-${part}-${strong}`;
   return material;
 }
 
 // The files' parts are only moved and sized, never turned, so "world to part" is a plain division.
-const stand = (base: string, order: string) => /* glsl */ `
+const stand = (base: string, order: string, over: string) => (strong ? fold(base, order, over) : grow(base, order));
+
+/** Swings a part up on its hinge. `over` is the way it lies when folded, flat on the ground. */
+const fold = (base: string, order: string, over: string) => /* glsl */ `
+  float base = ${base};
+  float order = ${order};
+  float mine = clamp((uPop - order) / min(0.42, 1.0 - order), 0.0, 1.0);
+  float still = 1.0 - mine;
+  float swing = 1.5708 * (1.0 - still * still * cos(3.6 * mine)); // past upright and back
+  float high = spot.y - base;
+  vec2 over = ${over};
+  spot.xz += over * high * cos(swing) * step(0.0005, still);
+  spot.y = hinge + (base - hinge) * up + high * max(sin(swing), 0.1) - (mine < 0.05 ? 0.06 : 0.0);
+  if (mine < 0.05) spot.y = min(spot.y, hinge + (base - hinge) * up - 0.06);`;
+
+const grow = (base: string, order: string) => /* glsl */ `
   float base = ${base};
   float mine = popEase((uPop - ${order}) / ${TAKES.toFixed(2)});
   // Folded, it hides just under the paper. It never lies thinner than an eighth of its height, or
@@ -73,10 +97,35 @@ const SHAPE: Record<Part, string> = {
   // Lying flat, the ground keeps a little above the snow round it, so the two never fight.
   ground: "spot.y = hinge + (spot.y - hinge) * up + 0.04 * (1.0 - up);",
   field: "spot.y = hinge + (spot.y - hinge) * up + 0.012 * (1.0 - up);",
-  barn: stand("0.0", BARN.toFixed(2)),
-  tagged: stand(`${LOW.toFixed(1)} + _pop.x * ${SPAN.toFixed(1)}`, "_pop.y"),
+  barn: stand("0.0", BARN.toFixed(2), "vec2(1.0, 0.0)"),
+  // The barn folds over sideways, like its doors above. The trees lie
+  // toward the middle and the rest away from you, so it's their sunny sides that show.
+  tagged: stand(
+    `${LOW.toFixed(1)} + _pop.x * ${SPAN.toFixed(1)}`,
+    "_pop.y",
+    `(abs(base) < 0.02 && abs(_pop.y - ${BARN.toFixed(2)}) < 0.003 ? vec2(1.0, 0.0)
+      : _pop.y < 0.31 ? vec2(0.9, -0.2) : _pop.y < 0.5 ? vec2(-0.9, -0.2) : vec2(0.2, -0.9))`,
+  ),
+  // Every piece slides with the water, bobs, tips and turns a little, each in its own time.
+  ice: /* glsl */ `
+    float piece = floor(_pop.y * 255.0 + 0.5);
+    vec2 mid = vec2(${TX}, ${TZ}) + _mid * 2.0 - 1.0;
+    vec2 off = spot.xz - mid;
+    float jug = piece < 0.5 ? 1.0 : 0.0;
+    float own = fract(piece * 0.618);
+    float beat = uSlosh.w * (5.0 + 3.0 * own) + piece * 2.4;
+    float rock = uSlosh.y;
+    float yaw = rock * 0.5 * sin(beat * 0.6);
+    vec2 turned = vec2(off.x * cos(yaw) - off.y * sin(yaw), off.x * sin(yaw) + off.y * cos(yaw));
+    vec2 moved = mid - vec2(${TX}, ${TZ}) + uSlosh.xz * (0.6 + 0.5 * own);
+    vec2 room = jug > 0.5 ? vec2(0.24, 0.50) : vec2(0.29, 0.55);
+    moved = clamp(moved, -max(room, abs(mid - vec2(${TX}, ${TZ}))), max(room, abs(mid - vec2(${TX}, ${TZ}))));
+    vec2 lean = rock * vec2(sin(beat), cos(beat * 1.1)) * (jug > 0.5 ? 0.35 : 0.55);
+    spot.xz = vec2(${TX}, ${TZ}) + moved + turned + (jug > 0.5 ? lean * (spot.y - 0.53) : vec2(0.0));
+    spot.y += dot(turned, lean) + rock * 0.035 * (0.5 + 0.5 * sin(beat * 1.3));
+    ${stand("0.0", "0.7", "vec2(0.2, 0.9)")}`,
   hay: /* glsl */ `
     float bale = floor(_pop.y * 255.0 + 0.5);
     spot = (uBales[int(bale)] * vec4(spot, 1.0)).xyz;
-    ${stand(`${LOW.toFixed(1)} + _pop.x * ${SPAN.toFixed(1)}`, `(0.6 + 0.2 * bale / ${BALES.toFixed(1)})`)}`,
+    ${stand(`${LOW.toFixed(1)} + _pop.x * ${SPAN.toFixed(1)}`, `(0.6 + 0.2 * bale / ${BALES.toFixed(1)})`, "vec2(-0.9, 0.2)")}`,
 };

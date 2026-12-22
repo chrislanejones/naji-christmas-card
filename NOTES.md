@@ -201,6 +201,26 @@ Playwright in Chromium, on this laptop, without a real graphics card (SwiftShade
 | Side room at the end, 5 screen sizes | Pass, **8.5%** each side |
 | The built copy served from `/christmas/` | Pass, every file loads |
 
+### Fast devices get more (12-22-2026)
+
+`src/strong.ts` decides once, as the page opens: a mouse, 6 or more processor cores, and 8 GB of memory
+where the browser says. Add `?extras=1` or `?extras=0` to the link to choose by hand. If frames get slow, the
+flying bits and new ice bumps stop.
+
+| | Fast | Phones and slower |
+|---|---|---|
+| Pop-up | The barn folds up like a box, trees swing up from flat, snow shakes off | Each part grows up |
+| Hay | Bales tumble, break into 6 flakes each, and he can kick those about. Two topple in the show | Solid: he bumps into it |
+| Water tank | Ice and jug slosh, chips fly | Still |
+
+- Replay goes back to the closed card, which opens again by itself.
+- Hills: `seat()` in `src/World.tsx` stands his front and back feet on the ground and eases the bumps.
+  `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he slows down on steep hills.
+- The riding hint goes away after 30 seconds, or with its x.
+- The story pictures are in `public/made/` (15 webp files, about 700 KB), fetched only when
+  "How this was made" opens. They come from the photos and renders in `naji-blender`, and from the card.
+- `slim.mjs` turns the tank's water the right way up. Blender exports it facing down.
+
 Checked again after the pop-up, bumping, peel-back and slimming, the same day and the same way (no real
 graphics card): cover, Skip, Replay, Explore, How this was made, Close and open again, turning the
 screen, reduced motion, failed download and Try again. All pass.

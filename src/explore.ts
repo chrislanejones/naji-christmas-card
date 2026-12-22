@@ -21,9 +21,9 @@ export type Farmland = {
   inTree: (x: number, z: number) => boolean;
   /**
    * Pushes a circle at `spot` (x, z) out of whatever solid it is in, by changing `spot`.
-   * True if it touched something.
+   * Says if it touched something, and if that was the water trough.
    */
-  pushOut: (spot: { x: number; z: number }, radius: number) => boolean;
+  pushOut: (spot: { x: number; z: number }, radius: number) => false | "solid" | "trough";
   /** How high his hop over the gap's low rail is here: 0 away from it. */
   hop: (x: number, z: number) => number;
 };
@@ -102,21 +102,21 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   const [tx, , tz] = data.spots.trough as number[];
   const lines = [...data.solid.rails.map((r) => [...r, 0.05]), [tx, tz - 0.32, tx, tz + 0.32, 0.42]];
   const pushOut = (spot: { x: number; z: number }, radius: number) => {
-    let touched = false;
-    const from = (x: number, z: number, r: number) => {
+    let touched = false as false | "solid" | "trough";
+    const from = (x: number, z: number, r: number, what: "solid" | "trough" = "solid") => {
       const dx = spot.x - x, dz = spot.z - z;
       const far = Math.hypot(dx, dz);
       if (far >= r + radius || far < 1e-6) return;
       spot.x = x + (dx / far) * (r + radius);
       spot.z = z + (dz / far) * (r + radius);
-      touched = true;
+      touched = what;
     };
     for (const [x, z, r] of data.solid.circles) from(x, z, r);
-    for (const [x1, z1, x2, z2, r] of lines) {
+    lines.forEach(([x1, z1, x2, z2, r], i) => {
       const ex = x2 - x1, ez = z2 - z1;
       const along = Math.min(1, Math.max(0, ((spot.x - x1) * ex + (spot.z - z1) * ez) / (ex * ex + ez * ez)));
-      from(x1 + ex * along, z1 + ez * along, r);
-    }
+      from(x1 + ex * along, z1 + ez * along, r, i === lines.length - 1 ? "trough" : "solid");
+    });
     return touched;
   };
 

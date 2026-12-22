@@ -1,6 +1,7 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
+import { strong } from "./strong";
 import { Pad } from "./Pad";
 import { useRideKeys } from "./ride";
 import { peel, show, TIME, unfold } from "./show";
@@ -51,6 +52,8 @@ export function App() {
   const [flipped, setFlipped] = useState(false); // "How this was made" is open
   const [still, setStill] = useState(false); // the board has turned over and lies still
   const [exploring, setExploring] = useState(false); // riding Naji around the farm
+  const [hint, setHint] = useState(true); // how to ride, until it is closed or times out
+  const [fading, setFading] = useState(false); // Replay: the farm is fading out
   const [takeover, setTakeover] = useState(false); // the 3D card has taken over from the page's closed card
   const [World, setWorld] = useState(() => lazy(loadWorld));
   const cover = useRef<HTMLButtonElement>(null);
@@ -84,13 +87,26 @@ export function App() {
     show.t = 0;
     peel.on = false;
     peel.u = 0;
+    unfold.hold = 0;
+    setFading(false);
   };
 
   const replay = () => {
-    setSettled(false);
-    peel.u = 0; // if the board was still going back down
-    show.t = 0;
-    show.state = "playing";
+    if (fading) return;
+    // Back to the closed card: the farm fades to the green table, and the card lies there shut for
+    // a moment, then swings open again by itself.
+    const start = () => {
+      setSettled(false);
+      setFading(false);
+      peel.u = 0; // if the board was still going back down
+      unfold.u = 0;
+      unfold.hold = 0.9;
+      show.t = 0;
+      show.state = "waiting"; // the clock starts once the cover is open
+    };
+    if (calm) return start();
+    setFading(true);
+    setTimeout(() => show.state === "done" && start(), 320);
   };
 
   const tryAgain = () => {
@@ -189,7 +205,7 @@ export function App() {
     <main className="table">
       {/* The card lies open on the green table: the whole window is the 3D view. */}
       {!failed && (
-        <div className="scene" role="img" aria-label={sceneWords} data-shown={open && takeover}>
+        <div className="scene" role="img" aria-label={sceneWords} data-shown={open && takeover} data-fading={fading}>
           <Boundary onError={() => setFailed(true)}>
             <Suspense fallback={null}>
               <World
@@ -234,10 +250,14 @@ export function App() {
             <button ref={backToCard} onClick={() => setExploring(false)}>
               Back to card
             </button>
-            <p className="hint-ride">
-              <span className="click">Arrow keys to ride, down to back up. Drag to look around.</span>
-              <span className="tap">Use the pad to ride, down to back up. Drag to look around.</span>
-            </p>
+            {hint && (
+              <RideHint
+                onGone={(byHand) => {
+                  setHint(false);
+                  if (byHand) backToCard.current?.focus(); // its own button has gone
+                }}
+              />
+            )}
             <Pad />
           </div>
         ) : (
@@ -299,6 +319,27 @@ export function App() {
         </form>
       </dialog>
     </main>
+  );
+}
+
+/** How to ride. It goes away by itself after half a minute, or with its x. */
+function RideHint({ onGone }: { onGone: (byHand: boolean) => void }) {
+  const gone = useRef(onGone);
+  useEffect(() => {
+    const timer = setTimeout(() => gone.current(false), 30_000);
+    return () => clearTimeout(timer);
+  }, []);
+  const hay = strong ? " Go knock over the hay!" : "";
+  return (
+    <div className="hint-ride">
+      <p>
+        <span className="click">Arrow keys to ride, down to back up.{hay}</span>
+        <span className="tap">Use the pad to ride, down to back up.{hay}</span>
+      </p>
+      <button aria-label="Hide this hint" onClick={() => onGone(true)}>
+        <span aria-hidden="true">×</span>
+      </button>
+    </div>
   );
 }
 
