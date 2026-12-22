@@ -1,6 +1,8 @@
 // The road and the snow up close. The farm's ground is one small picture (3 cm a dot), soft when you ride over it.
 // The shader finds the dirt in it by its color, makes its edges crisp, and lays grit, small stones and two worn
 // tracks over it, and a fine grain and a few glints over the snow. No triangles and nothing to download. Not on slow devices.
+import { LONG, WIDE as ACROSS } from "./barn";
+import { GRAIN } from "./grain";
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, Vector4, type Material } from "three";
 import { level } from "./strong";
 
@@ -102,22 +104,31 @@ function middle(points: number[][]) {
   return t;
 }
 
+/** The floor's light, from scene.json. */
+function planks({ floor, size: [wide, high] }: { floor: string; size: number[] }) {
+  const rgb = Uint8Array.from(atob(floor), (c) => c.charCodeAt(0)), data = new Uint8Array(wide * high * 4).map((_, i) => (i % 4 === 3 ? 255 : rgb[(i >> 2) * 3 + (i % 4)]));
+  const t = new DataTexture(data, wide, high);
+  t.magFilter = t.minFilter = LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
 let made: { uGrain: { value: DataTexture }; uMiddle: { value: DataTexture } } | null = null;
 
 /** Adds it to a popUp material (pop.ts): the farm's ground, or the plain snow round it. */
-export function upClose<M extends Material>(material: M, part: "ground" | "field", road: number[][], [bx, , bz, turn]: number[]) {
+export function upClose<M extends Material>(material: M, part: "ground" | "field", road: number[][], [bx, , bz, turn]: number[], floor: { floor: string; size: number[] }) {
   if (level === 0) return material;
   made ??= { uGrain: { value: grain() }, uMiddle: { value: middle(road) } };
   const uniforms = made;
   const popped = material.onBeforeCompile;
   material.onBeforeCompile = (shader, renderer) => {
     popped.call(material, shader, renderer);
-    Object.assign(shader.uniforms, uniforms, { uBarn: { value: new Vector4(bx, bz, Math.cos(turn), Math.sin(turn)) } });
+    Object.assign(shader.uniforms, uniforms, { uFloor: { value: planks(floor) }, uBarn: { value: new Vector4(bx, bz, Math.cos(turn), Math.sin(turn)) } });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;")
       .replace("transformed = (spot -", "vSpot = spot;\n          transformed = (spot -");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform sampler2D uGrain;\nuniform sampler2D uMiddle;\nuniform vec4 uBarn;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform sampler2D uGrain;\nuniform sampler2D uMiddle;\nuniform vec4 uBarn;\nuniform sampler2D uFloor;\n" + GRAIN)
       .replace(part === "ground" ? "#include <map_fragment>" : "#include <color_fragment>", part === "ground" ? GROUND : `#include <color_fragment>\n{ ${SNOW} }`);
   };
   const key = material.customProgramCacheKey();
@@ -169,5 +180,17 @@ const GROUND = /* glsl */ `
     // The snow piles up a little along the edge of the dirt, and shades it.
     c *= 1.0 - edge * 0.07 * smoothstep(0.45, 0.62, ragged) * (1.0 - smoothstep(0.62, 0.95, ragged));
     diffuseColor.rgb *= c * c;
+    // In the barn: worn planks along the aisle, wisps of straw, and the light that gets in there (tools/barnlight.mjs).
+    vec2 off = at - uBarn.xy, in_ = vec2(off.x * uBarn.z - off.y * uBarn.w, off.x * uBarn.w + off.y * uBarn.z);
+    if (abs(in_.x) < ${(LONG + 0.05).toFixed(2)} && abs(in_.y) < ${ACROSS.toFixed(2)}) {
+      float n = in_.y / 0.23, aa = fwidth(in_.y), own = dots(vec2(floor(n), 7.0)), x = (fract(n) - 0.5) * 0.23, joint = in_.x + own * 2.3;
+      vec3 wood = vec3(0.33, 0.205, 0.118) * (0.86 + 0.28 * dots(vec2(floor(n), floor(joint / 2.3))) + 0.4 * grain(in_.yx, own));
+      wood *= 1.0 - 0.75 * line(abs(x) - 0.115, 0.004, aa) - 0.6 * line((fract(joint / 2.3) - 0.5) * 2.3, 0.003, fwidth(joint));
+      wood = mix(wood, wood * vec3(1.18, 1.14, 1.08) + 0.012, smoothstep(1.3, 0.1, abs(in_.y))); // paler where he walks
+      float straw = smoothstep(0.70, 0.80, soft(vec2(in_.x * 52.0 + in_.y * 31.0, in_.y * 6.0 - in_.x * 8.0))) * smoothstep(0.42, 0.75, soft(in_ * 2.3) + 0.12 * abs(in_.y));
+      wood = mix(wood, vec3(0.62, 0.44, 0.19), 0.75 * straw * (1.0 - smoothstep(0.01, 0.04, aa)));
+      vec3 lit = texture2D(uFloor, in_ / vec2(${(LONG * 2).toFixed(2)}, ${(ACROSS * 2).toFixed(2)}) + 0.5).rgb;
+      diffuseColor.rgb = wood * lit * lit * 1.4;
+    }
   }
   { ${SNOW} }`;

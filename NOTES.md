@@ -107,11 +107,12 @@ bale by having over 300 triangles, and the new ones have about 170.
 `tools/tail.mjs` runs on `naji.glb` after naji-blender's make_web.sh: it swaps his tail for one made from photos of the real one
 (3,672 triangles, was 6,146).
 
-`tools/lamps.mjs` runs last of all, once, after `barn.mjs`, `stalls.mjs` and `trailer.mjs`. It lights the barn's front in paint:
-rays from its 19 Christmas bulbs onto the boards, with shadows and the light off the walls. No live light, so it costs nothing to draw.
-Inside nothing is lit, so there is only the dimmed day. It also takes out the bulbs (one dot each now, `src/Bulbs.tsx`), the strings
-inside, both sliding doors, the crossed loft door, and board faces nobody can see: about 2,700 triangles.
-To change the look, set `KINDS` and `DIM` at its top and run it on the `farm.glb` and `scene.json` from before it (commit 8fb2e00).
+The barn is not from Blender any more: `src/barn.ts` builds it as the page loads, and `src/Barn.tsx` draws its boards, battens and grain.
+- `tools/newbarn.mjs` (once, last in the chain, after `barn.mjs`, `stalls.mjs` and `trailer.mjs`) takes the old one out of `farm.glb`:
+  walls, roof, snow, stalls, doors and strings of lights. `farm.glb` from commit 8fb2e00 is the one from before it.
+- `tools/barnlight.mjs` (15 seconds) works out the new one's light with real rays: sky, sun, snow and the 19 Christmas bulbs, and nothing
+  lit inside. It writes `barnLight` to `scene.json`: a color for each corner, a small map for the floor, and which triangles nobody sees.
+  **Run it after every change to `src/barn.ts`**, or the light lands on the wrong boards (the console says so).
 
 `tools/doors.mjs` runs before those and makes the barn doors plain boxes: 96 triangles each, was 768.
 
@@ -367,7 +368,7 @@ Not checked yet:
 - **The water tank**: bumped, it rocks on its edge in one piece, ice and jug with it (`rockTank` in `src/ice.ts`). Tipped over it
   is empty: the water's face goes, and `makeLining` in `src/Spill.tsx` shows its inside, with the line where the water stood.
 - **Five in the afternoon**: most of the neighbors' windows are dark, five are lit (`windows` in `src/house.ts`), and nothing is
-  lit in the barn. Only the Christmas lights along its front are on. Two old green lamps are off (`BarnLamps` in `src/Bulbs.tsx`): a
+  lit in the barn. Only the Christmas lights along its front are on. Two old green lamps are off (`src/Barn.tsx`): a
   gooseneck screwed to a square of white boards over the doorway, and one on a cord inside.
 - **The hat's ear holes** (`hole` in `src/cloth.ts`): the cloth is left out round each ear by its shader, with white fluff at the edge.
 - **The firs far off** are one surface for each tier now (`fir` in `src/house.ts`). Two cones nearly in the same place flickered.
@@ -404,7 +405,11 @@ Not checked yet:
   icicles and the two fences that end at it went along. `barnSize` in `scene.json` has the new sizes.
 - **No more spinning in there**: when the walls keep the view from swinging round behind him, he turns to where you point and
   goes (`beside` in `src/World.tsx`).
-- **No doors**: the barn stands open, on every device (`tools/lamps.mjs` takes them out).
+- **No doors**: the barn stands open, on every device.
+- **A new barn** (`src/barn.ts`, about 4,800 triangles; the old one was about 2,900 without real rafters): timbers, stalls, light switch, roof
+  and a square tower on top, open below. In there, look up past the lowest view (drag up, or the right pad) and the view tips up to the
+  rafters and into the tower (`tipped` in `src/World.tsx`). It levels again when he rides off. The plank floor is drawn on the ground by
+  `src/road.ts`, so his shadow lands on it; with `?extras=slow` it is the old plain floor. No snow falls under the roof.
 - **The card stays in view** under the winter sky: its cream face and green edge lie in the snow (`makeMeadow` in `src/Sky.tsx`).
 - **The neighbors** (`src/house.ts`): a gravel turning circle 20 feet off the card by the trailer, its road to a white house with
   a silo, and far behind them a yellow house, a water tower and, to the north, a red barn. On High there is a large shed by the turning circle too. One draw; the road is painted by the

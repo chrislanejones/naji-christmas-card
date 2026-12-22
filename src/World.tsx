@@ -21,6 +21,7 @@ import {
   ShadowMaterial,
   TextureLoader,
   Vector3,
+  Vector4,
   type Mesh,
   type Texture,
   DoubleSide, FrontSide,
@@ -68,7 +69,8 @@ import { hear, mood } from "./mood";
 import { onHim } from "./settle";
 import { makeJug } from "./jug";
 import { barnUp, pop, popUp } from "./pop";
-import { BarnLamps, Bulbs } from "./Bulbs";
+import { Barn } from "./Barn";
+import { LONG, WIDE } from "./barn";
 import { download, type Urls } from "./downloads";
 import { makeRoad, makeRun, smooth, smoother, type Bale, type SceneData } from "./scene";
 import { clear, PEEL, peel, show, TIME, WHITE, written } from "./show";
@@ -264,6 +266,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   const stance = useMemo<{ from: Stance; to: Stance }>(() => ({ from: { x: 0, z: 0, yaw: 0 }, to: { x: 0, z: 0, yaw: 0 } }), []);
   const seated = useRef({ x: 1e9, z: 0, base: 0, slope: 0, side: 0, air: 0, tip: 0 });
   const dragging = useRef(false);
+  const tipped = useRef(0); // in the barn: how far the view is tipped up, to see the rafters and up into the tower
   const draggedAt = useRef(-Infinity); // when you last let go of the view, so it doesn't swing back at once
   const probe = useMemo(() => ({ x: 0, z: 0 }), []);
   const rodeLast = useRef(false);
@@ -773,6 +776,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
     // The button between the pads: back round behind him, at the height and distance it started from.
     if (look.reset) {
       look.reset = false;
+      tipped.current = 0;
       away.current.aspect = 0; // forget the pinch
       resetFor.current = calm ? 0.001 : 0.9;
       draggedAt.current = 0;
@@ -791,7 +795,9 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       const from = cam.position.sub(controls.target);
       const far = from.length();
       const round = Math.atan2(from.x, from.z) - look.x * 1.5 * dt;
-      const up = Math.min(1.25, Math.max(0.08, Math.asin(from.y / far) - look.z * 0.7 * dt));
+      const low = Math.asin(from.y / far), tips = (look.z > 0 && low < 0.24) || (look.z < 0 && tipped.current > 0);
+      if (tips && farmland.current?.inBarn(d.at.x, d.at.z, -0.1)) tipped.current = Math.min(TIPS, Math.max(0, tipped.current + look.z * 0.9 * dt));
+      const up = Math.min(1.25, Math.max(0.08, low - (tips && look.z < 0 ? 0 : look.z) * 0.7 * dt));
       from.set(Math.sin(round) * Math.cos(up), Math.sin(up), Math.cos(round) * Math.cos(up)).multiplyScalar(far).add(controls.target);
     }
     if (visit) {
@@ -841,7 +847,25 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       if (!Number.isNaN(ground) && cam.position.y < ground + low) cam.position.y = ground + low;
     }
     controls.update();
+    // Out of the barn, or off he goes: level again.
+    if (tipped.current > 0) {
+      if (!land?.inBarn(d.at.x, d.at.z, -0.1) || (effort > 0.3 && !dragging.current && look.z === 0)) tipped.current = tipped.current < 0.004 ? 0 : tipped.current * Math.exp(-dt * 3);
+      cam.rotateX(tipped.current);
+    }
   }
+
+  // Dragging: once the view is as low as it goes, it tips up from there, but only in the barn.
+  useEffect(() => {
+    if (!explore) return;
+    const canvas = gl.domElement;
+    const move = (e: PointerEvent) => {
+      const controls = orbit.current, { x, z } = drive.current.at;
+      if (!e.isPrimary || !dragging.current || !controls || !farmland.current?.inBarn(x, z, -0.1)) return;
+      if (tipped.current > 0 || (e.movementY < 0 && controls.getPolarAngle() > 1.33)) tipped.current = Math.min(TIPS, Math.max(0, tipped.current - (e.movementY * 3) / canvas.clientHeight));
+    };
+    canvas.addEventListener("pointermove", move);
+    return () => canvas.removeEventListener("pointermove", move);
+  }, [explore, gl]);
 
   // View horse: sideways scrolling goes round him: two fingers on a trackpad, or the middle button and the little red
   // stick on a ThinkPad. Up and down still comes closer (OrbitControls does that).
@@ -931,7 +955,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   useEffect(() => {
     gl.compile(world, camera);
     farmland.current ??= makeFarmland(findGround(world), scene); // now, so it never stalls the show
-    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardBarrow: barrow, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardRiding: riding.current, cardBall: () => ball.current, cardTreat: () => treat.current, cardTank: tank, cardDust: onHim, cardIce: { open, bumpIce, tipTank }, cardJump: () => jump.current, cardSprint: () => sprint.current }); // for tests
+    if (import.meta.env.DEV) Object.assign(window, { cardScene: world, cardCamera: camera, cardDirector: director, cardRoad: road, cardRun: run, cardData: scene, cardDrive: drive.current, cardLand: () => farmland.current, cardUnfold: unfold, cardHay: hay, cardBarrow: barrow, cardPeel: peel, cardBits: bits, cardPasses: passesHay, cardRide: ride, cardLook: look, cardRiding: riding.current, cardBall: () => ball.current, cardTreat: () => treat.current, cardTank: tank, cardDust: onHim, cardIce: { open, bumpIce, tipTank }, cardJump: () => jump.current, cardSprint: () => sprint.current }); // for tests
     onReady();
   }, [gl, world, camera, onReady, director, road, run, scene, hay, barrow, bits, passesHay]);
 
@@ -955,9 +979,8 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
   return (
     <>
       <group ref={land} visible={false}>
-        <Land file={urls.farm} trees={scene.solid.trees} bales={scene.solid.bales} road={scene.road.points} barn={barnSpot} near={explore || visit} at={drive} />
-        <Bulbs at={scene.bulbs} />
-        <BarnLamps scene={scene} />
+        <Land file={urls.farm} trees={scene.solid.trees} bales={scene.solid.bales} road={scene.road.points} barn={barnSpot} light={scene.barnLight} near={explore || visit} at={drive} />
+        <Barn scene={scene} />
       </group>
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>
@@ -996,7 +1019,7 @@ function Farm({ calm, made = false, explore = false, visit = false, barn = false
       </group>
       <Sky table={TABLE} out={explore || visit} land={getLand} him={drive} />
       <Light at={drive} inside={underRoof} shade={shade} bits={bits} />
-      <Snow calm={calm} />
+      <Snow calm={calm} barn={barnSpot} />
       <OrbitControls
         ref={orbit}
         onStart={() => void (dragging.current = true)}
@@ -1068,7 +1091,7 @@ function nearGround(ground: Mesh) {
   };
 }
 
-function Land({ file, trees, bales, road, barn, near, at }: { file: string; trees: number[][]; bales: Bale[]; road: number[][]; barn: number[]; near: boolean; at: { current: Drive } }) {
+function Land({ file, trees, bales, road, barn, light, near, at }: { file: string; trees: number[][]; bales: Bale[]; road: number[][]; barn: number[]; light: SceneData["barnLight"]; near: boolean; at: { current: Drive } }) {
   const shade = useRef<ReturnType<typeof nearGround> | null>(null);
   const { scene } = useGLTF(file);
   const catcher = useMemo(() => popUp(new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -16, clippingPlanes: EDGES }), "ground"), []);
@@ -1097,7 +1120,7 @@ function Land({ file, trees, bales, road, barn, near, at }: { file: string; tree
       }), kind);
       if (kind === "tagged") farm.push(mesh);
       if (kind === "ice") added.push(makeJug(mesh));
-      if (kind === "ground" || kind === "field") upClose(mesh.material, kind, road, barn);
+      if (kind === "ground" || kind === "field") upClose(mesh.material, kind, road, barn, light);
       // The card lies on a table: the snow stops at the board's edge.
       if (kind === "field") evenOut(mesh);
       // The shader moves the points, so the box three.js worked out from the file is no use.
@@ -1120,7 +1143,7 @@ function Land({ file, trees, bales, road, barn, near, at }: { file: string; tree
       ground.userData.near = shade.current;
       ground.parent?.add(copy);
     }
-  }, [scene, catcher, road, trees, bales, barn]);
+  }, [scene, catcher, road, trees, bales, barn, light]);
   return <primitive object={scene} />;
 }
 
@@ -1230,6 +1253,9 @@ function shadeMaterial(map: Texture, write: { value: number }) {
   });
 }
 
+/** How far up the view tips in the barn: nearly straight up. */
+const TIPS = 1.15;
+
 /** The light on Naji: with the card on its table, and out on the farm in the afternoon. */
 const NOON = { sun: new Color("#fff3e2"), sky: new Color("#e4eefa"), snow: new Color("#b9b2a6") };
 const LATE = { sun: new Color("#ffe2b5"), sky: new Color("#cfe0f0"), snow: new Color("#c6ccd6") };
@@ -1324,7 +1350,7 @@ function Ease({ sharp, onEase, still, scene }: { sharp: number; onEase: (sharp: 
 }
 
 /** Snow falling over the farm's board, like a snow globe: none over the table. */
-function Snow({ calm, count = 1800 }: { calm: boolean; count?: number }) {
+function Snow({ calm, barn, count = 1800 }: { calm: boolean; barn: number[]; count?: number }) {
   const { camera, size } = useThree();
   const geometry = useMemo(() => {
     const g = new BufferGeometry();
@@ -1341,11 +1367,12 @@ function Snow({ calm, count = 1800 }: { calm: boolean; count?: number }) {
   const material = useMemo(
     () =>
       new ShaderMaterial({
-        uniforms: { uTime: { value: 0 }, uCenter: { value: new Vector3((INNER.x0 + INNER.x1) / 2, Y.inner + 6.2, (INNER.z0 + INNER.z1) / 2) }, uBox: { value: new Vector3(INNER.x1 - INNER.x0, 12, INNER.z1 - INNER.z0) }, uScale: { value: 400 } },
+        uniforms: { uTime: { value: 0 }, uBarn: { value: new Vector4(barn[0], barn[2], Math.cos(barn[3]), Math.sin(barn[3])) }, uCenter: { value: new Vector3((INNER.x0 + INNER.x1) / 2, Y.inner + 6.2, (INNER.z0 + INNER.z1) / 2) }, uBox: { value: new Vector3(INNER.x1 - INNER.x0, 12, INNER.z1 - INNER.z0) }, uScale: { value: 400 } },
         vertexShader: /* glsl */ `
           uniform float uTime;
           uniform vec3 uCenter;
           uniform vec3 uBox;
+          uniform vec4 uBarn;
           uniform float uScale;
           varying float vFade;
           varying vec2 vOwn;
@@ -1368,6 +1395,9 @@ function Snow({ calm, count = 1800 }: { calm: boolean; count?: number }) {
             gl_PointSize = clamp(size * uScale / -mv.z, 1.0, 9.0);
             vFade = smoothstep(0.3, 1.2, -mv.z);
             gl_Position = projectionMatrix * mv;
+            // None under the barn's roof.
+            vec2 off = p.xz - uBarn.xy, in_ = abs(vec2(off.x * uBarn.z - off.y * uBarn.w, off.x * uBarn.w + off.y * uBarn.z));
+            if (in_.x < ${LONG.toFixed(2)} && in_.y < ${WIDE.toFixed(2)} && p.y < 4.9 - 0.35 * in_.y) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
           }`,
         fragmentShader: /* glsl */ `
           varying float vFade;
@@ -1384,7 +1414,7 @@ function Snow({ calm, count = 1800 }: { calm: boolean; count?: number }) {
         depthWrite: false,
         blending: AdditiveBlending,
       }),
-    [],
+    [barn],
   );
   const flakes = useRef<Points>(null), many = useRef(1);
   useFrame((state, delta) => {

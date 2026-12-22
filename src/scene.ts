@@ -25,8 +25,8 @@ export type SceneData = {
   run: { meters: number[]; strides: number[]; full: number[]; brakeFrame: number };
   landmarks: Record<string, { meters: number; at: V3 }>;
   spots: Record<string, V3 | V3[] | number | number[]>;
-  /** The barn's string lights (tools/lamps.mjs). */
-  bulbs: number[][];
+  /** The barn's light, packed (tools/barnlight.mjs): a color for each of its corners, a small map of its floor, and which triangles nobody can see. */
+  barnLight: { corners: string; floor: string; size: number[]; hidden: string };
   /**
    * What Naji can bump into in Explore, from tools/slim.mjs, on the ground plan (x, z): trees, bushes
    * and posts as [x, z, radius], fence rails as [x1, z1, x2, z2], the hay
