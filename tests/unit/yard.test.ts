@@ -1,0 +1,96 @@
+import { Vector3 } from "three";
+import { describe, expect, it, vi } from "vitest";
+import { makeBits } from "../../src/Bits";
+import { makeFarmland } from "../../src/explore";
+import { bumpIce, open, STANDS, tank, tipTank } from "../../src/ice";
+import type { Drive } from "../../src/Naji";
+import { makeRoad, makeRun } from "../../src/scene";
+import { makeSeat } from "../../src/world/seat";
+import { makeShowRun } from "../../src/world/showRun";
+import { makeYard } from "../../src/world/yard";
+import { field, scene } from "./farm";
+
+function farm() {
+  const land = makeFarmland(field(), scene), ground = { get: () => land, need: () => land };
+  const him: Drive = { at: new Vector3(20, 0, 20), yaw: 0, pitch: 0, slope: 0, side: 0, lean: 0, strides: 0, full: 0 };
+  const yard = makeYard({ scene, bits: makeBits(), ground, him, onFound: vi.fn() });
+  return { land, ground, him, yard };
+}
+
+describe("putting the farm back", () => {
+  it("stands the tank up, closes the ice, and tidies what came later", () => {
+    const { land, yard } = farm();
+    const ball = { reset: vi.fn(), step: vi.fn() }, treat = { reset: vi.fn(), take: () => false, show: vi.fn() };
+    yard.setBall(ball as never);
+    yard.setTreat(treat as never);
+    // It takes a few good knocks, with a moment between them.
+    for (let i = 0; i < 12 && !tipTank(STANDS.x - 1, 6, 0); i++) {
+      bumpIce(5, 0);
+      for (let k = 0; k < 60; k++) yard.step(1 / 60, land, false);
+    }
+    expect(tank.over).toBe(true);
+    yard.reset();
+    expect(tank.over).toBe(false);
+    expect(tank.at.distanceTo(STANDS)).toBe(0);
+    expect(open.broken.value).toBe(open.START);
+    expect(ball.reset).toHaveBeenCalledOnce();
+    expect(treat.reset).toHaveBeenCalledOnce();
+  });
+
+  it("stacks the hay again", () => {
+    const { land, yard } = farm();
+    const bale = yard.hay.bales[12];
+    yard.hay.knock(12, 2, 1, 0);
+    for (let i = 0; i < 60; i++) yard.step(1 / 60, land, false);
+    expect(bale.at.distanceTo(bale.home)).toBeGreaterThan(0.3);
+    yard.reset();
+    expect(bale.at.distanceTo(bale.home)).toBe(0);
+    expect(yard.hay.busy()).toBe(false);
+  });
+});
+
+describe("coming to meet him in the middle of his run", () => {
+  const start = () => {
+    const { ground, him, yard } = farm();
+    const road = makeRoad(scene), run = makeRun(scene, road);
+    const showRun = makeShowRun({ scene, road, run, him, seat: makeSeat(him, ground), ground, yard });
+    let t = 0;
+    const go = (seconds: number, visit: boolean) => {
+      for (let i = 0; i < seconds * 60; i++) showRun.step((t += 1 / 60), 1 / 60, { calm: false, visit });
+    };
+    return { him, run, showRun, go, now: () => t };
+  };
+
+  it("pulls him up, and he gallops on from there", () => {
+    const { him, run, showRun, go, now } = start();
+    go(30, false);
+    go(8, true);
+    expect(him.full).toBe(0);
+    const stood = him.at.clone();
+    go(3, true);
+    expect(him.at.distanceTo(stood)).toBeLessThan(0.01);
+    const last = him.at.clone();
+    go(1 / 60, false);
+    expect(him.at.distanceTo(last)).toBeLessThan(0.3); // no jump
+    go(4, false);
+    expect(him.full).toBe(1);
+    expect(showRun.busy(run.stops + 5)).toBe(true); // he is that much later now
+    expect(now()).toBeLessThan(run.stops);
+  });
+
+  it("forgets that on a replay", () => {
+    const { run, showRun, go } = start();
+    go(30, false);
+    go(8, true);
+    go(4, false);
+    showRun.step(0, 1 / 60, { calm: false, visit: false });
+    expect(showRun.busy(run.stops + 5)).toBe(false);
+  });
+
+  it("stands at the water trough with reduced motion", () => {
+    const { him, showRun } = start();
+    showRun.step(26, 1 / 60, { calm: true, visit: false });
+    expect(him.full).toBe(0);
+    expect(him.at.distanceTo(new Vector3(...(scene.spots.trough as [number, number, number])))).toBeLessThan(4);
+  });
+});
