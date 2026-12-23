@@ -1293,6 +1293,32 @@ button {
   }
 }
 
+/* The invitation at the end of the show has the bottom to itself, except on upright phones, where the squares are. One line, clear of the words. */
+.hint-ride.invite {
+  top: auto;
+  bottom: 16px;
+  max-width: calc(100% - 24px);
+}
+
+.hint-ride.invite p {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-weight: 700;
+}
+
+.hint-ride.invite .go {
+  flex: none;
+  margin: 0;
+}
+
+@media (orientation: portrait) and (max-width: 700px) and (not ((hover: hover) and (pointer: fine))) {
+  .hint-ride.invite {
+    top: 16px;
+    bottom: auto;
+  }
+}
+
 /* Upright, the left pad is 6px nearer its edge than the right one. Small phones get smaller pads, to make room. */
 @media (orientation: portrait) and (max-width: 700px) {
   .reset-view {

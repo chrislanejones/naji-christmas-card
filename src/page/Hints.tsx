@@ -1,6 +1,7 @@
 // How to ride him, and how to look round him: each shows for 15 seconds every time you go there, until its x is pressed.
 // You can ride about meanwhile.
 import { Gamepad2, Rotate3d, Snail, X } from "lucide-react";
+import { HorseHead } from "../Icons";
 import { useEffect, useRef, type ReactNode } from "react";
 import { level } from "../quality";
 
@@ -14,7 +15,7 @@ type Gone = (byHand: boolean) => void;
 /** From the start again: you have just gone there, or he has been looking at the nativity and the hint wasn't there. */
 export const restartHints = () => Object.keys(until).forEach((name) => delete until[name]);
 
-function Hint({ name, icon, children, onGone }: { name: string; icon: ReactNode; children: ReactNode; onGone: Gone }) {
+function Hint({ name, icon, children, onGone, look = "hint-ride" }: { look?: string; name: string; icon: ReactNode; children: ReactNode; onGone: Gone }) {
   const gone = useRef(onGone);
   useEffect(() => {
     until[name] ??= performance.now() + HINT;
@@ -22,13 +23,25 @@ function Hint({ name, icon, children, onGone }: { name: string; icon: ReactNode;
     return () => clearTimeout(timer);
   }, [name]);
   return (
-    <div className="hint-ride">
+    <div className={look}>
       {icon}
       <p>{children}</p>
       <button className="hide" aria-label="Hide this hint" onClick={() => onGone(true)}>
         <X />
       </button>
     </div>
+  );
+}
+
+/** After the show, once the ring round Explore has flashed: come and ride him. */
+export function ExploreHint({ onGo, onGone }: { onGo: () => void; onGone: Gone }) {
+  return (
+    <Hint name="invite" look="hint-ride invite" icon={<HorseHead />} onGone={onGone}>
+      Want to run around with Naji?
+      <button className="go" onClick={onGo}>
+        Let’s go
+      </button>
+    </Hint>
   );
 }
 

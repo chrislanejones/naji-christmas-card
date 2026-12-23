@@ -9,7 +9,7 @@ import { Bar, ShutBar } from "./page/Bar";
 import { Cover } from "./page/Cover";
 import { Boundary, Fallback } from "./page/Fallback";
 import { flow, pictured, shut, type Place } from "./page/flow";
-import { MeetHint, restartHints, RideHint, StillOffer } from "./page/Hints";
+import { ExploreHint, MeetHint, restartHints, RideHint, StillOffer } from "./page/Hints";
 import { useFade } from "./page/useFade";
 import { useMusic } from "./page/useMusic";
 import { Pad, ResetView } from "./Pad";
@@ -55,6 +55,7 @@ export function App({ name, from }: { name: string; from: string }) {
   const [barn, setBarn] = useState(false); // the sign, the portrait, the TV and the ball: fetched the first time you ride
   const [noNativity, setNoNativity] = useState(false);
   const [rideHint, setRideHint] = useState<HintState>("up");
+  const [invite, setInvite] = useState(true); // the invitation to explore, at the end of the show
   const [padUsed, setPadUsed] = useState(false);
   const [meetHint, setMeetHint] = useState<HintState>("up");
   const [found, setFound] = useState({ words: "", n: 0 }); // the big words after a treat or the ice bucket
@@ -80,6 +81,8 @@ export function App({ name, from }: { name: string; from: string }) {
     if (canPlay && !music.quiet) music.play(true); // browsers allow it: this is a click
     openShow(calm);
     skipped.current = calm;
+    restartHints();
+    setInvite(true);
     step({ type: "open" });
   };
   const closeCard = () => {
@@ -124,6 +127,7 @@ export function App({ name, from }: { name: string; from: string }) {
     step({ type: "go", place: to });
     // How to get about, for 15 seconds, unless they have put it away.
     restartHints();
+    setInvite(false);
     if (to === "explore") setRideHint(again);
     if (to === "meet") setMeetHint(again);
     // With no 3D the picture card turns over instead, which style.css does.
@@ -164,6 +168,7 @@ export function App({ name, from }: { name: string; from: string }) {
   const cover = useRef<HTMLButtonElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   const skip = useRef<HTMLButtonElement>(null);
+  const explore = useRef<HTMLButtonElement>(null);
   const was = useRef({ open: false, place: "card" as Place });
   useEffect(() => {
     // Closing hands it back to the cover, and coming back to the button that took you there.
@@ -260,6 +265,17 @@ export function App({ name, from }: { name: string; from: string }) {
         <p className="sr-only" role="status">
           {settled ? GREETING : now.started ? "The card is open. Naji is galloping round his snowy farm. You can skip to the greeting." : ""}
         </p>
+        {open && settled && now.ring === "over" && !failed && place === "card" && invite && !now.offer && (
+          <div className="riding">
+            <ExploreHint
+              onGo={() => explore.current && go("explore", explore.current)}
+              onGone={(byHand) => {
+                setInvite(false);
+                if (byHand) explore.current?.focus();
+              }}
+            />
+          </div>
+        )}
         {exploring && (
           <div className="riding">
             {news}
@@ -309,6 +325,7 @@ export function App({ name, from }: { name: string; from: string }) {
           music={music}
           sounds={sounds}
           onSounds={() => setSounds(!sounds)}
+          explore={explore}
           close={close}
           skip={skip}
           backToCard={backToCard}

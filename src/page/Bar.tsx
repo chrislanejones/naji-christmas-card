@@ -32,6 +32,7 @@ type Props = {
   music: MusicState;
   sounds: boolean;
   onSounds: () => void;
+  explore: Button;
   close: Button;
   skip: Button;
   backToCard: Button;
@@ -45,7 +46,7 @@ type Props = {
   onGo: (place: Exclude<Place, "card">, from: HTMLButtonElement) => void;
 };
 
-export function Bar({ flow, music, sounds, onSounds, close, skip, backToCard, onClose, onSkip, onRung, onBack, onGo }: Props) {
+export function Bar({ flow, music, sounds, onSounds, explore, close, skip, backToCard, onClose, onSkip, onRung, onBack, onGo }: Props) {
   const { place } = flow, failed = pictured(flow);
   const away = place === "explore" || place === "meet", about = place === "about";
   return (
@@ -59,7 +60,7 @@ export function Bar({ flow, music, sounds, onSounds, close, skip, backToCard, on
           </button>
         )}
         {flow.invited && !failed && (
-          <button hidden={away} data-ring={flow.ring === "on"} onAnimationEnd={onRung} onClick={(e) => onGo("explore", e.currentTarget)}>
+          <button ref={explore} hidden={away} data-ring={flow.ring === "on"} onAnimationEnd={onRung} onClick={(e) => onGo("explore", e.currentTarget)}>
             <HorseHead />
             <span>Explore</span>
           </button>

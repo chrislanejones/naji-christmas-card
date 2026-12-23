@@ -47,6 +47,7 @@ for (const place of ["Explore", "Meet Naji", "About"])
     await page.locator(".cover").click();
     await button(page, "Skip to greeting").click({ timeout: 60_000 });
     await expect(button(page, "Explore")).toBeVisible();
+    if (place === "About") await expect(page.locator(".invite")).toBeVisible({ timeout: 30_000 });
     const found = place === "About" ? await everySize(page, "greeting") : [];
     await button(page, place).click();
     if (place === "About") await expect(page.locator(".about")).toHaveAttribute("data-shown", "true");

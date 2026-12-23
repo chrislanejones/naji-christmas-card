@@ -117,6 +117,7 @@ The barn is not from Blender any more: `src/barn.ts` builds it as the page loads
 
 `tools/doors.mjs` runs before those and makes the barn doors plain boxes: 96 triangles each, was 768.
 
+`tools/gate.mjs` (once, after `ringfence.mjs`) puts a plain metal gate in the fence by the trailer's hitch, chained shut. It never opens; nothing in `scene.json` knows of it.
 `tools/icicles.mjs` (after yard.mjs) finds where icicles can hang and writes the list to `scene.json`.
 `tools/snow.mjs` (after those) slims the snow on the trees and the barn, and the plain field round the farm.
 
@@ -256,7 +257,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
 | Hay | He can knock bales about, and the third or fourth good knock breaks one into 6 flakes to kick around. Three tip over in the show | Medium: he can knock them about, but they never break. Slow: solid |
 | Barn | Once Explore is pressed: a small framed Naji in his stall, the "Horses > Reindeer" sign, and a 1990s TV (below) | None of it, and nothing downloaded |
 | Water tank | Frozen over, cracked only by the jug (`src/IceSheet.tsx`). Each bump runs the cracks further and frees the pieces under them, and more vapor rises. A gallop (4 m/s) once it is cracked, or 8 bumps, knocks it right over, and the water spreads over the snow | Still |
-| Hens | Five, round their house behind the barn (`src/Hens.tsx`, `src/flock.ts`). They peck and stroll and run from him. The first one stays near the eggs. In Explore one or two at a time wander toward the field, about 2 m at most, and come home | None. The lit hen house and the eggs in it are there for everyone |
+| Hens | Five, round their house behind the barn (`src/Hens.tsx`, `src/flock.ts`). They peck and stroll and run from him. The first one stays near the eggs. In Explore one or two at a time wander toward the field, about 2 m at most, and come home. In Explore, when he comes near, they duck under the fence and stand on the edge of the card until he is about 5 m off (the first one stays by the eggs) | None. The lit hen house and the eggs in it are there for everyone |
 | Wheelbarrow | By the barn's near side, with a heap of manure, a dusting of snow and a shovel on top (`src/Barrow.tsx`, `src/muck.ts`), about 6,100 triangles. Each lump is 2 triangles, a flat square drawn as a ball. He knocks it over, and it is back when Explore starts again | Medium: the same. Slow: it stays put, on a simpler wheel |
 | Road and snow up close | Grit, stones, worn tracks, crisp edges and glints, all in the ground's shader (`src/road.ts`): no triangles, no download. It finds the dirt by its color in `farm-ground` | The same on medium. Slow: the plain picture |
 | Kicked-up snow | Each hoof throws clods back and a low puff of powder; on the road some is dirt, and in the barn it is all dust (`src/Kicks.tsx`). Dots, so no triangles: the page sends 8 numbers a hoofbeat and the shader makes 44 flakes of them | Medium: 28 flakes. Slow: 12 |
@@ -384,6 +385,7 @@ Not checked yet:
 - **The trailer** (`src/sag.ts`): the back of the bed and the top of the ramp sink on their springs under him, most by the tailgate.
   The hitch, the front, the wheels and the ramp's foot stay. Hooves on it ring hollow (`sound.step(…, "metal")`).
 - **No stall doors** (`tools/stalls.mjs`, after `barn.mjs`, once): both are cut out of `farm.glb`, and he can walk into the one with his portrait.
+- **The invitation**: once the show is over and the ring has flashed, a hint asks "Want to run around with Naji?", with a Let's go button, for 15 seconds, once each time the card is opened, and not if they have already been somewhere.
 - **Hints** show for 15 seconds each time you press Explore or Meet Naji. Once closed with the x they stay away. On phones the one for the right pad has its own 15.
 - Reduced motion: he only blinks.
 

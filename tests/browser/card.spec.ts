@@ -81,6 +81,18 @@ test("Explore comes up with the C of Christmas, and the show goes on after it", 
   await expect(button(page, "Meet Naji")).toBeVisible({ timeout: 60_000 }); // it plays to its end
 });
 
+test("invites you to explore once the show is over, once", async ({ page }) => {
+  await open(page);
+  await button(page, "Skip to greeting").click({ timeout: 60_000 });
+  const invitation = page.locator(".hint-ride", { hasText: "Want to run around with Naji?" });
+  await expect(invitation).toBeVisible({ timeout: 30_000 }); // after the ring
+  await button(page, "Let’s go").click();
+  await expect(page.locator(".hint-ride")).toContainText("Arrow keys to ride");
+  await button(page, "Back to card").click();
+  await expect(button(page, "Explore")).toBeFocused();
+  await expect(invitation).toHaveCount(0);
+});
+
 test("Restart goes back to the closed card, which waits to be opened", async ({ page }) => {
   await toGreeting(page);
   await button(page, "Restart").click();

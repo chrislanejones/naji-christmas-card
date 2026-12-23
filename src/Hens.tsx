@@ -327,19 +327,19 @@ function makeHens() {
       }
       const up = Math.max(0.001, Math.min(1, pop.value * 6 - 5)) * barnUp() * SIZE;
       all.center.set(0, 0, 0);
-      for (const h of flock.hens) all.center.add(at.set(h.x / HENS, (land.height(h.x, h.z) || 0) / HENS, h.z / HENS));
+      for (const h of flock.hens) all.center.add(at.set(h.x / HENS, (h.y || 0) / HENS, h.z / HENS));
       all.radius = 1 + Math.max(...flock.hens.map((h) => Math.hypot(h.x - all.center.x, h.z - all.center.z)));
       flock.hens.forEach((h, i) => {
-        const slope = land.height(h.x, h.z) || 0;
+        const slope = Number.isNaN(h.y) ? land.height(h.x, h.z) || 0 : h.y, low = 1 - 0.4 * h.duck;
         const hop = h.flap * 0.07 * Math.abs(Math.sin(h.stride * 0.5));
         q.setFromEuler(e.set(0, h.yaw, 0));
-        mesh.setMatrixAt(i, m.compose(at.set(h.x, slope + hop, h.z), q, size.setScalar(up)));
+        mesh.setMatrixAt(i, m.compose(at.set(h.x, slope + hop, h.z), q, size.set(up, up * low, up)));
         shade.setMatrixAt(i, m.compose(at.set(h.x, slope + 0.015, h.z), q, size.setScalar(up * (1 - hop * 3))));
         // Every half swing of its legs, a foot comes down.
         const foot = Math.floor(h.stride / Math.PI);
-        if (foot !== feet[i] && up > SIZE * 0.99) tracks.press(land, h.x, h.z, h.yaw, foot % 2 ? 1 : -1);
+        if (foot !== feet[i] && up > SIZE * 0.99 && !Number.isNaN(land.height(h.x, h.z))) tracks.press(land, h.x, h.z, h.yaw, foot % 2 ? 1 : -1);
         feet[i] = foot;
-        poses.setXYZW(i, h.peck, h.turn, h.flap, h.mode === "walk" || h.mode === "run" ? h.stride : 0);
+        poses.setXYZW(i, h.peck, h.turn, h.flap, h.mode === "walk" || h.mode === "run" || h.mode === "hide" ? h.stride : 0);
       });
       mesh.instanceMatrix.needsUpdate = shade.instanceMatrix.needsUpdate = poses.needsUpdate = true;
     },
