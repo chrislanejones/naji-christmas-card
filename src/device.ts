@@ -16,5 +16,8 @@ export const device: Device = {
   touch: window.matchMedia("(pointer: coarse)").matches,
 };
 
+/** A phone or a tablet, or a window as small as one: About opens straight on its page there, with nothing turning over. */
+export const handheld = (width: number, height: number) => device.touch || width <= height || height <= 520;
+
 /** Asked each time, because it can be switched while the card is open. */
 export const savesData = () => Boolean(said.connection?.saveData);

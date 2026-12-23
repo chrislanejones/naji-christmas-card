@@ -62,6 +62,8 @@ export const peel = { on: false, u: 0 };
 export const PEEL = { open: 2.4, shut: 1.8 };
 /** All white here: the farm and the bare board change places, unseen. Fractions of u. */
 export const WHITE = 0.2;
+/** Phones and tablets: that is all there is to it. The white has cleared by here, on the page itself. */
+export const CLEARED = 0.4;
 /** The white has cleared by here, and the board turns. */
 export const TURN = { from: 0.32, to: 0.86 };
 /** How much of the view still shows through the white: 1 all of it, 0 none. */

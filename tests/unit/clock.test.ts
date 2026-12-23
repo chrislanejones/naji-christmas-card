@@ -127,6 +127,21 @@ describe("About", () => {
     expect(peel.u).toBe(0);
   });
 
+  it("only goes white and clears again on a phone, both ways", () => {
+    const seconds = (on: boolean) => {
+      peel.on = on;
+      let n = 0;
+      while (peel.u !== (on ? 1 : 0)) {
+        tick(FRAME, { calm: false, needed: false, plain: true });
+        if (++n > 600) throw new Error("It never gets there");
+        expect(peel.u <= 0.42 || peel.u === 1).toBe(true); // nothing in between, where the board would turn over
+      }
+      return n * FRAME;
+    };
+    expect(seconds(true)).toBeLessThan(1.1);
+    expect(seconds(false)).toBeLessThan(1.1);
+  });
+
   it("is there at once with reduced motion", () => {
     peel.on = true;
     expect(tick(FRAME, { calm: true, needed: false }).peeled).toBe(true);

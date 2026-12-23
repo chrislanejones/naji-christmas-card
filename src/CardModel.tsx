@@ -6,6 +6,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from "three";
 import { closedView, coverAngle, EDGE, growView, INNER, PAGE, SPREAD, UNFOLD, unfold, Y, type View } from "./card";
+import { handheld } from "./device";
 import { CIRCUIT, circuitUrl } from "./circuit";
 import { layFlat } from "./layFlat";
 import { smoother } from "./scene";
@@ -53,7 +54,7 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
   const flap = useRef<Group>(null);
   const under = useRef<Mesh>(null);
   const tapes = useRef<Group>(null);
-  const insides = useInsides(made);
+  const insides = useInsides(made && !handheld(size.width, size.height));
   const front = useCoverPicture(name, from);
 
   const outerBox = useMemo(() => new BoxGeometry(PAGE.w, Y.outerT, PAGE.h), []);
@@ -74,9 +75,13 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
 
     // The board's right half: taped down, or turned over onto the left.
     // Unseen, its picture never reaches the graphics chip.
-    if (under.current) under.current.visible = peel.u >= WHITE;
-    if (flap.current) flap.current.rotation.z = Math.PI * smoother((peel.u - TURN.from) / (TURN.to - TURN.from));
-    if (tapes.current) tapes.current.visible = peel.u >= WHITE;
+    const bare = peel.u >= WHITE, plain = handheld(size.width, size.height); // plain: the page alone, and the half that lay on it is gone
+    if (under.current) under.current.visible = bare && !plain;
+    if (flap.current) {
+      flap.current.rotation.z = Math.PI * smoother((peel.u - TURN.from) / (TURN.to - TURN.from));
+      flap.current.visible = !(bare && plain);
+    }
+    if (tapes.current) tapes.current.visible = bare && !plain;
 
     // The camera, until the show's clock takes over: straight down on the shut card, then back
     // and down to the back camera as the cover opens.
@@ -200,13 +205,12 @@ function Page({ x, outerY, innerY, outerBox, innerBox, outerMats, innerMats, sid
   );
 }
 
-/** The card's insides as a picture, drawn the first time About opens. Slow devices get a blank side. */
+/** The card's insides as a picture, drawn the first time About opens. Slow devices get a blank side, and phones and tablets never see it. */
 function useInsides(wanted: boolean) {
   const { gl, invalidate } = useThree();
   const texture = useMemo(() => {
     const c = document.createElement("canvas");
-    c.width = level === 0 ? 8 : CIRCUIT.w;
-    c.height = level === 0 ? 8 : CIRCUIT.h;
+    c.width = c.height = 8;
     const g = c.getContext("2d")!;
     g.fillStyle = "#e6dfcd";
     g.fillRect(0, 0, c.width, c.height);
@@ -223,7 +227,11 @@ function useInsides(wanted: boolean) {
     drawn.current = true;
     const img = new Image();
     img.onload = () => {
-      (texture.image as HTMLCanvasElement).getContext("2d")!.drawImage(img, 0, 0, CIRCUIT.w, CIRCUIT.h);
+      const c = texture.image as HTMLCanvasElement;
+      c.width = CIRCUIT.w;
+      c.height = CIRCUIT.h;
+      c.getContext("2d")!.drawImage(img, 0, 0, CIRCUIT.w, CIRCUIT.h);
+      texture.dispose(); // it was a small blank one
       texture.needsUpdate = true;
       invalidate();
     };

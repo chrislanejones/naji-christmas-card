@@ -2,6 +2,7 @@
 // About's page. While the cover opens it belongs to CardModel, and down with him to rideCamera.ts.
 import { Vector3, type PerspectiveCamera } from "three";
 import { aboutView, EDGE, growView, Y, type Sheet, type View } from "../card";
+import { handheld } from "../device";
 import type { Director, Shot } from "../director";
 import { level } from "../quality";
 import { smoother } from "../scene";
@@ -21,12 +22,12 @@ export function makeCardCamera(director: Director, passesHay: number) {
 
   /**
    * About: it cuts to the whole card, seen at an angle, while everything is white. As the board turns over, it pans, tilts
-   * and zooms in on the page beside it, so that a phone can show the words big enough.
+   * and zooms in on the page beside it. Phones and tablets are there at once.
    */
   function overAbout(cam: PerspectiveCamera, { width, height }: Now) {
     const page = aboutView(width, height, view);
     growView(width / Math.max(1, height), whole);
-    const w = smoother((peel.u - 0.38) / 0.62);
+    const w = handheld(width, height) ? 1 : smoother((peel.u - 0.38) / 0.62);
     whole.look.sub(whole.at).multiplyScalar((Y.outer - whole.at.y) / whole.look.y).add(whole.at); // where it looks at the card
     cam.position.lerpVectors(whole.at, view.at, w);
     cam.fov = whole.fov + (view.fov - whole.fov) * w;

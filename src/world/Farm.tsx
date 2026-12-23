@@ -13,7 +13,7 @@ import { Barn } from "../Barn";
 import { Barrow } from "../Barrow";
 import { FlyingBits, makeBits } from "../Bits";
 import { Y } from "../card";
-import { device } from "../device";
+import { device, handheld } from "../device";
 import { makeDirector } from "../director";
 import { Friend } from "../Friend";
 import { Hens } from "../Hens";
@@ -123,7 +123,7 @@ export function Farm({ calm, made, explore, visit, looking, onLooked, barn, tabl
   useFrame(({ gl: { domElement: canvas } }, delta) => {
     if (!calm) breeze.value += Math.min(delta, STEP);
     // Riding keeps the clock going too, for the snow his hooves kick up.
-    const { settled, peeled } = tick(delta, { calm, needed: down || showRun.busy(show.t) });
+    const { settled, peeled } = tick(delta, { calm, needed: down || showRun.busy(show.t), plain: handheld(size.width, size.height) });
     if (settled) onSettled();
     if (peeled) onPeeled();
     canvas.style.opacity = String(clear(peel.u)); // the page behind the 3D view is white (.scene)
