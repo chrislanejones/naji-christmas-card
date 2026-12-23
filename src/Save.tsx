@@ -2,6 +2,7 @@
 // Save Image puts it in Photos. Everything else downloads it.
 import { ImageDown } from "lucide-react";
 import { useState } from "react";
+import { count } from "./count";
 import { device } from "./device";
 
 const NAME = "Christmas card from Chris and Becky.jpg";
@@ -31,6 +32,7 @@ export function SaveCard({ wide = false }: { wide?: boolean }) {
   const [failed, setFailed] = useState(false);
   const press = () => {
     setFailed(false);
+    count("card_saved");
     save().catch(() => setFailed(true));
   };
   return (

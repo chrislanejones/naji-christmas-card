@@ -1,6 +1,7 @@
 // The page: the closed card, the buttons and the words, round one 3D view that is loaded behind them. Where you are in the
 // card is in page/flow.ts, and the clock in show.ts. This puts the two together and hands the focus on.
 import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { count } from "./count";
 import { download, restartDownloads } from "./downloads";
 import { Made } from "./Made";
 import { Bar, ShutBar } from "./page/Bar";
@@ -54,6 +55,14 @@ export function App({ name, from }: { name: string; from: string }) {
   const [meetHint, setMeetHint] = useState(true);
   const [found, setFound] = useState({ words: "", n: 0 }); // the big words after a treat or the ice bucket
   const hush = () => setFound((last) => ({ ...last, words: "" }));
+
+  useEffect(() => count("page_view"), []);
+  useEffect(() => {
+    if (open) count("card_opened");
+    if (settled) count("greeting_seen");
+    if (failed && open) count("still_card");
+    if (place !== "card") count(place === "meet" ? "meet_naji" : place);
+  }, [open, settled, failed, place]);
 
   // ------------------------------------------------------------ opening, closing, and starting over
 
