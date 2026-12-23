@@ -115,8 +115,8 @@ export function App({ name, from }: { name: string; from: string }) {
     if (to === "about" && !failed) peel.on = true;
     if (to === "about" && failed && calm) step({ type: "arrived" });
     if (to !== "about") peel.u = 0;
-    if (to !== "explore") return;
     hush();
+    if (to !== "explore") return;
     if (canPlay && !music.quiet) music.play(true); // Explore's own song, even if the first one is over
     if (treats()) setBarn(true);
   };
@@ -181,6 +181,16 @@ export function App({ name, from }: { name: string; from: string }) {
     step({ type: "looked" });
   }, []);
 
+  /** What you have just found, or who has just seen you. */
+  const news = (
+    <div role="status">
+      {found.words && (
+        <p key={found.n} className="found" onAnimationEnd={hush}>
+          {found.words}
+        </p>
+      )}
+    </div>
+  );
   const board = useRef<HTMLDivElement>(null); // the 3D view lays it on the card (CardModel.tsx)
   const loader = open && !now.wreathGone && !failed && (
     <div className="card-loader" data-leaving={now.started} onAnimationEnd={(e) => e.target === e.currentTarget && step({ type: "wreath gone" })}>
@@ -236,13 +246,7 @@ export function App({ name, from }: { name: string; from: string }) {
         </p>
         {exploring && (
           <div className="riding">
-            <div role="status">
-              {found.words && (
-                <p key={found.n} className="found" onAnimationEnd={hush}>
-                  {found.words}
-                </p>
-              )}
-            </div>
+            {news}
             {now.looking && <p className="quiet-line">This was the Christmas display in Grandma’s front yard.</p>}
             {rideHint && !now.offer && !now.looking && !now.fading && (
               <RideHint
@@ -270,14 +274,15 @@ export function App({ name, from }: { name: string; from: string }) {
             />
           </div>
         )}
-        {meeting && meetHint && !now.offer && (
+        {meeting && (
           <div className="riding">
-            <MeetHint
+            {news}
+            {meetHint && !now.offer && <MeetHint
               onGone={(byHand) => {
                 setMeetHint(false);
                 if (byHand) backToCard.current?.focus();
               }}
-            />
+            />}
           </div>
         )}
       </div>

@@ -1,6 +1,7 @@
-// For whoever rides on and on: after six minutes of Explore another horse turns up, at the red barn far off to the north.
+// For whoever stays a while: some time between 6 and 11 minutes after the card is opened, never the same, another horse turns up
+// at the red barn far off to the north. If you are not down there then, in Explore or Meet Naji, it waits until you are.
 // It stands in the mist, a bay with black legs, and it slides out from beside the barn like a chess piece, never moving a leg, and stops
-// at the fence, which it never leaves. It has seen Naji, and calls to him three times. He calls back. Then it puts its head
+// at the fence, which it never leaves. She has seen Naji, and calls to him. He whinnies back, she calls again, and he answers again. Then she puts her head
 // down to look for grass, and lifts it again whenever he comes over to its side of the farm. Fast devices only.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
@@ -11,13 +12,15 @@ import type { Drive } from "./Naji";
 import { hear, mood } from "./mood";
 import { sound } from "./sound";
 import { eased } from "./quality";
+import { show } from "./show";
 
-const AFTER = 360; // seconds of riding
+/** How long the card has been open when it comes, in seconds. */
+export const after = () => 60 * (6 + 5 * Math.random());
 const FROM = barnyard(-16, -9), TO = barnyard(-9.5, 16.5); // both inside the fence
 const SIZE = 2.6; // life size would be a speck from here
 const NEAR = 5.5; // meters toward it from the middle of the farm
 const MOVES = 5, MOVE = 0.9, REST = 0.55; // slides, the seconds each takes, and the wait between
-const CALLS = [0.2, 5.2, 10.2]; // seconds after it has stopped
+const CALLS = [0.2, 5.2]; // hers, in seconds after she has stopped
 const ANSWERS = [2.7, 7.7]; // when Naji calls back
 
 /** Its parts, each a round shape along a line: height, forward, half as wide, half as deep. Facing +z, feet at 0. */
@@ -82,9 +85,9 @@ function cry(x: number, z: number) {
   hear("horse", x, z, 3);
 }
 
-type Props = { drive: { current: Drive }; riding: boolean; calm: boolean; onFound: (words: string) => void };
+type Props = { drive: { current: Drive }; /** Riding him or standing with him. */ down: boolean; calm: boolean; onFound: (words: string) => void };
 
-export function Friend({ drive, riding, calm, onFound }: Props) {
+export function Friend({ drive, down, calm, onFound }: Props) {
   const horse = useMemo(() => {
     const mesh = new Mesh(body(), new MeshBasicMaterial({ vertexColors: true, side: 2, toneMapped: false }));
     const head = new Mesh(front().translate(0, -NECK.y, -NECK.z), mesh.material);
@@ -94,7 +97,7 @@ export function Friend({ drive, riding, calm, onFound }: Props) {
     mesh.visible = false;
     return mesh;
   }, []);
-  const it = useRef({ horse, rode: 0, since: -1, calls: 0, answers: 0, down: 0, up: 0, told: 0, nickered: false });
+  const it = useRef({ horse, due: after(), waited: 0, since: -1, calls: 0, answers: 0, down: 0, up: 0, told: 0 });
   useEffect(() => {
     if (import.meta.env.DEV) Object.assign(window, { cardFriend: it.current });
     return () => {
@@ -102,13 +105,19 @@ export function Friend({ drive, riding, calm, onFound }: Props) {
       (horse.material as MeshBasicMaterial).dispose();
     };
   }, [horse]);
+  // Not in useFrame: nothing is drawn while the greeting rests. Another tab doesn't count.
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (show.state !== "closed" && !document.hidden) it.current.waited++;
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
   useFrame((_, delta) => {
     const f = it.current, d = drive.current, dt = Math.min(delta, 0.05);
-    f.horse.visible = riding && f.since >= 0 && eased.cut < 2; // it goes with its barn (Sky.tsx)
-    if (!riding) return;
-    f.rode += dt;
+    f.horse.visible = down && f.since >= 0 && eased.cut < 2; // it goes with its barn (Sky.tsx)
+    if (!down) return;
     if (f.since < 0) {
-      if (f.rode < AFTER) return;
+      if (f.waited < f.due) return;
       f.since = 0;
     }
     f.since += dt;
@@ -138,10 +147,6 @@ export function Friend({ drive, riding, calm, onFound }: Props) {
       sound.whinny(f.calls ? 0.8 : 1);
       hear("horse", x, z, 3);
       if (f.calls++ === 0) onFound("Another horse has seen you!");
-    }
-    if (!f.nickered && f.since > long + CALLS[CALLS.length - 1] + 2.3) {
-      f.nickered = true;
-      sound.nicker(); // Naji answers
     }
     if (f.answers < ANSWERS.length && f.since > long + ANSWERS[f.answers]) {
       f.answers++;

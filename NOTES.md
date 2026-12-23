@@ -379,7 +379,7 @@ Not checked yet:
   made here from the same measurements and hang on his head joint.
 - **Blinking and breathing** (`src/breathes.ts`) are in the shaders, as his file has no bones for them: lids over the eyes, ribs out and in.
 - **Snorts**: standing as before, and now at a walk too, with a nod.
-- **The other horse** calls three times, and Naji whinnies back in between (`src/Friend.tsx`, `sound.answer`).
+- **The other horse** calls, Naji whinnies back, she calls again, and he answers again (`src/Friend.tsx`, `sound.answer`).
 - **The trailer** (`src/sag.ts`): the back of the bed and the top of the ramp sink on their springs under him, most by the tailgate.
   The hitch, the front, the wheels and the ramp's foot stay. Hooves on it ring hollow (`sound.step(…, "metal")`).
 - **No stall doors** (`tools/stalls.mjs`, after `barn.mjs`, once): both are cut out of `farm.glb`, and he can walk into the one with his portrait.
@@ -417,7 +417,7 @@ All of it is drawn by code as the farm loads. No new picture or model is downloa
 - **The hens** (`src/Hens.tsx`): fuller shapes, fan tails, pointed combs, and feathers drawn by their shader. One is barred.
 - **Buckles** (`src/buckles.ts`), High only: they take the place of the plain ones in his file, and show the sky like brass.
 - **The milk jug** (`src/jug.ts`) replaces the one in `farm.glb`.
-- **The other horse** (`src/Friend.tsx`), High only: after six minutes of riding, a bay horse in the mist, about 770 triangles, slides out in the
+- **The other horse** (`src/Friend.tsx`), High only: some time from 6 to 11 minutes after the card is opened, at random (in Explore or Meet Naji), a bay horse in the mist, about 770 triangles, slides out in the
   yard of the far red barn, calls for about ten seconds and then stands there. It never leaves its fence.
 - **Neighbors**: a square fence round the far barn, the water tower further off, and a smaller shed, further off, with no windows.
 - **One place in every scene** (`src/Sky.tsx`): once the farm has popped up, the snow and the neighbors stay for every view after

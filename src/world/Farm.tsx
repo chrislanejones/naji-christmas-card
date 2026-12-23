@@ -242,7 +242,7 @@ export function Farm({ calm, made, explore, visit, looking, onLooked, barn, tabl
         {scene.icicles && <Icicles list={scene.icicles} land={ground.get} bits={bits} drive={him} nose={nose} free={explore} />}
         {level > 0 && <Prints land={ground.get} pressRef={press} />}
         {strong && <HoofShades feet={feet} land={ground.get} />}
-        {strong && <Friend drive={him} riding={explore} calm={calm} onFound={onFound} />}
+        {strong && <Friend drive={him} down={down} calm={calm} onFound={onFound} />}
         {strong && <Hens land={ground.get} drive={him} calm={calm} free={down} />}
         {barn &&
           [
