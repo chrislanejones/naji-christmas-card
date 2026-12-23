@@ -5,6 +5,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, type RefObject } from "react";
 import { BoxGeometry, CanvasTexture, Group, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3, type PerspectiveCamera } from "three";
+import { makeCoverPicture } from "./coverPicture";
 import { closedView, coverAngle, EDGE, growView, INNER, PAGE, SPREAD, UNFOLD, unfold, Y, type View } from "./card";
 import { handheld } from "./device";
 import { CIRCUIT, circuitUrl } from "./circuit";
@@ -28,8 +29,8 @@ type Props = {
   made: boolean;
   /** Opened (or opening). Shut, no frames are drawn, so the hand-over is set up again here. */
   open: boolean;
-  name: string;
-  from: string;
+  /** The page's own closed card. Its front is copied from there. */
+  page: RefObject<HTMLElement | null>;
   calm: boolean;
   /** The page's own box with the wreath in it, laid on the board here while the farm downloads. */
   loader: RefObject<HTMLDivElement | null>;
@@ -44,7 +45,7 @@ function boardMaterials(top: string, side: string) {
   return [s, s, t, s, s, s];
 }
 
-export function CardModel({ made, open, name, from, calm, loader, onShown }: Props) {
+export function CardModel({ made, open, page, calm, loader, onShown }: Props) {
   const { camera, size } = useThree();
   const cover = useRef<Group>(null);
   const leftShadow = useRef<MeshBasicMaterial>(null);
@@ -55,7 +56,8 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
   const under = useRef<Mesh>(null);
   const tapes = useRef<Group>(null);
   const insides = useInsides(made && !handheld(size.width, size.height));
-  const front = useCoverPicture(name, from);
+  const front = useMemo(() => makeCoverPicture(), []);
+  useEffect(() => void (import.meta.env.DEV && Object.assign(window, { cardFront: front })), [front]);
 
   const outerBox = useMemo(() => new BoxGeometry(PAGE.w, Y.outerT, PAGE.h), []);
   const innerBox = useMemo(() => new BoxGeometry(PAGE.w - 1.5, Y.innerT, INNER.z1 - INNER.z0), []);
@@ -112,6 +114,7 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
   }, [open]);
   useFrame(() => {
     if (shown.current || !front.ready || show.state === "closed") return;
+    if (page.current) front.copy(page.current); // now, with the very lines and sizes it has there
     shown.current = true;
     telling.current = requestAnimationFrame(onShown);
   });
@@ -254,79 +257,4 @@ function shadowTexture() {
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   return t;
-}
-
-/** The cover's front, drawn like the page's closed card: green, stitched edge, Naji, the greeting. */
-function useCoverPicture(name: string, from: string) {
-  const state = useMemo(() => {
-    const c = document.createElement("canvas");
-    c.width = 1000;
-    c.height = 1400;
-    const texture = new CanvasTexture(c);
-    texture.colorSpace = SRGBColorSpace;
-    texture.center.set(0.5, 0.5);
-    texture.rotation = Math.PI; // the cover lies face down while open: shut, it turns over
-    texture.anisotropy = 8;
-    return { canvas: c, texture, ready: false };
-  }, []);
-  useEffect(() => {
-    let live = true;
-    const img = new Image();
-    img.src = `${import.meta.env.BASE_URL}naji-hat.webp`;
-    Promise.all([img.decode().catch(() => {}), document.fonts.load('110px "Pacifico"').catch(() => {})]).then(() => {
-      if (!live) return;
-      drawCover(state.canvas, img, name, from);
-      state.texture.needsUpdate = true;
-      state.ready = true;
-    });
-    return () => {
-      live = false;
-    };
-  }, [state, name, from]);
-  return state;
-}
-
-function drawCover(c: HTMLCanvasElement, img: HTMLImageElement, name: string, from: string) {
-  const g = c.getContext("2d")!;
-  const W = c.width, H = c.height;
-  g.fillStyle = PINE;
-  g.fillRect(0, 0, W, H);
-  g.strokeStyle = "rgba(243,233,214,0.78)";
-  g.lineWidth = 7;
-  g.setLineDash([26, 16]);
-  g.strokeRect(46, 46, W - 92, H - 92);
-  // Naji in his hat, in a stitched ring.
-  const r = 230, cx = W / 2, cy = H * 0.36;
-  g.setLineDash([22, 14]);
-  g.beginPath();
-  g.arc(cx, cy, r + 14, 0, Math.PI * 2);
-  g.stroke();
-  g.save();
-  g.beginPath();
-  g.arc(cx, cy, r, 0, Math.PI * 2);
-  g.clip();
-  g.fillStyle = "#173a2c";
-  g.fillRect(cx - r, cy - r, 2 * r, 2 * r);
-  if (img.naturalWidth) g.drawImage(img, cx - r, cy - r, 2 * r, 2 * r);
-  g.restore();
-  // The greeting.
-  g.setLineDash([]);
-  g.fillStyle = "#f3e9d6";
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  const lines = name ? ["Merry Christmas,", name] : ["Merry", "Christmas"];
-  let size = 118;
-  g.font = `${size}px Pacifico, Georgia, cursive`;
-  while (Math.max(...lines.map((l) => g.measureText(l).width)) > W - 180 && size > 60) {
-    size -= 4;
-    g.font = `${size}px Pacifico, Georgia, cursive`;
-  }
-  lines.forEach((l, i) => g.fillText(l, cx, H * 0.7 + i * size * 1.3));
-  if (!from) return;
-  const y = H * 0.7 + lines.length * size * 1.3;
-  for (size = 58; size > 26; size -= 2) {
-    g.font = `${size}px Pacifico, Georgia, cursive`;
-    if (g.measureText(`from ${from}`).width < W - 180) break;
-  }
-  g.fillText(`from ${from}`, cx, y);
 }

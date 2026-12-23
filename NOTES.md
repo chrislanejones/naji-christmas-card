@@ -18,7 +18,7 @@ What's left: [docs/whats-left.md](docs/whats-left.md).
 
 | Piece | State |
 |---|---|
-| Cover | A 5 × 7 upright hard card on a green table, its cover standing a little open (more on hover). One big button: Naji in his hat, the name, and along the bottom "Click to open the card, play music and see Naji gallop" (phones say Tap) |
+| Cover | A 5 × 7 upright hard card on a green table, its cover standing a little open (more on hover). One big button: Naji in his hat, the name, and along the bottom "Click to open the card, play music and see Naji gallop" (phones say Tap). Up to 22 letters, and most couples, the name fits on one line; longer ones get smaller, then take two. The 3D card copies its front from this one as it takes over (`src/coverPicture.ts`), so nothing moves |
 | Opening | The cover swings over to the left like a store card and the camera backs off to about 38°. The card lies open: a 10 × 7 spread, with the farm on a second hard board glued across both pages |
 | Loading | A wreath with the percent, lying on the board right where the greeting will write itself in, lighting an eighth at a time. The show starts as soon as the farm is ready: the wreath fades and the farm pops up out of the board part by part |
 | The run | **Done**: the first run, then 3 laps with a hop over the striped rail. The greeting settles at 26 s and he stops at the water trough at about 54 s |

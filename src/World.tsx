@@ -19,8 +19,7 @@ type Props = Omit<FarmProps, "table"> & {
   open: boolean;
   /** About has finished opening: nothing moves, so frames are drawn only when something changes. */
   still: boolean;
-  name: string;
-  from: string;
+  page: RefObject<HTMLElement | null>;
   loader: RefObject<HTMLDivElement | null>;
   onShown: () => void;
   /** The graphics chip let go of it all, and didn't take it back. */
@@ -29,7 +28,7 @@ type Props = Omit<FarmProps, "table"> & {
   onHopeless: () => void;
 };
 
-export default function World({ open, still, name, from, loader, onShown, onLost, onHopeless, ...farm }: Props) {
+export default function World({ open, still, page, loader, onShown, onLost, onHopeless, ...farm }: Props) {
   const { calm, made, explore, visit, barn } = farm;
   const [sharp, setSharp] = useState(() => Math.min(startSharp, sharpest())); // pixels drawn for each one on the page
   return (
@@ -45,7 +44,7 @@ export default function World({ open, still, name, from, loader, onShown, onLost
       aria-hidden
     >
       <color attach="background" args={[TABLE]} />
-      <CardModel made={made} open={open} name={name} from={from} calm={calm} loader={loader} onShown={onShown} />
+      <CardModel made={made} open={open} page={page} calm={calm} loader={loader} onShown={onShown} />
       <Lost onLost={onLost} />
       <Suspense fallback={null}>
         <Depth />

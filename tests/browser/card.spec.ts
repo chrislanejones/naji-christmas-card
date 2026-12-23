@@ -56,6 +56,18 @@ test("goes to every place and comes back to the button that led there", async ({
   await expect.poll(() => focused(page)).toBe("About");
 });
 
+test("the words on the cover stay as they are when the 3D card takes over", async ({ page }) => {
+  await page.goto("/?to=Bartholomew+and+Wilhelmina&from=Becky");
+  const cover = page.locator(".cover"), shown = (await cover.innerText()).replace(/\s+/g, " ").trim();
+  const tall = await page.locator(".cover .name").evaluate((name) => name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight));
+  expect(tall).toBeLessThan(1.5); // a couple fits on one line
+  await cover.click();
+  await expect(page.locator(".closed")).toHaveAttribute("data-gone", "true", { timeout: 60_000 });
+  const written = await page.evaluate(() => (window as unknown as { cardFront: { written: string[] } }).cardFront.written);
+  expect(written.slice(0, 3)).toEqual(["Merry Christmas,", "Bartholomew and Wilhelmina", "from Becky"]);
+  expect(written.join(" ")).toBe(shown);
+});
+
 test("Explore comes up with the C of Christmas, and the show goes on after it", async ({ page }) => {
   await open(page);
   await expect(button(page, "Skip to greeting")).toBeVisible({ timeout: 60_000 });

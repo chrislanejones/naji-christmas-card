@@ -218,8 +218,7 @@ export function App({ name, from }: { name: string; from: string }) {
               <World
                 calm={calm}
                 open={open}
-                name={name}
-                from={from}
+                page={cover}
                 made={about}
                 still={about && now.arrived}
                 explore={exploring}

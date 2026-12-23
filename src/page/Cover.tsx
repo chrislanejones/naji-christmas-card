@@ -18,9 +18,16 @@ export function Cover({ ref, name, from, open, gone, quiet, onOpen }: Props) {
   return (
     <div className="closed" data-gone={gone}>
       <div className="under" aria-hidden="true" />
-      <button ref={ref} className="cover" data-open={open} data-named={name.length > 22 ? "long" : Boolean(name)} inert={open} onClick={onOpen}>
+      <button ref={ref} className="cover" data-open={open} data-named={name ? (name.length > 22 ? "long" : "short") : undefined} inert={open} onClick={onOpen}>
         <img className="art" src={`${import.meta.env.BASE_URL}naji-hat.webp`} alt="" width={400} height={400} />
-        <span className="greeting">Merry Christmas{name && `, ${name}`}</span>
+        <span className="greeting">
+          Merry Christmas
+          {name && (
+            <>
+              , <span className="name">{name}</span>
+            </>
+          )}
+        </span>
         {from && <span className="from">from {from}</span>}
         <span className="hint">
           <span className="click">Click</span>
