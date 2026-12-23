@@ -8,7 +8,9 @@ import { makeRoad, makeRun } from "../../src/scene";
 import { makeSeat } from "../../src/world/seat";
 import { makeShowRun } from "../../src/world/showRun";
 import { makeYard } from "../../src/world/yard";
+import { openShow, replayShow, show, unfold } from "../../src/show";
 import { sound } from "../../src/sound";
+import { tick } from "../../src/world/clock";
 import { field, scene } from "./farm";
 
 function farm() {
@@ -66,6 +68,41 @@ describe("putting the farm back", () => {
     yard.reset();
     expect(bale.at.distanceTo(bale.home)).toBe(0);
     expect(yard.hay.busy()).toBe(false);
+  });
+});
+
+describe("the hay he brushes in the show", () => {
+  /** Plays the show at frames this long, with one much longer one on its way in. Counts the knocks. */
+  const play = (frame: number, hitch = 0, away = 0) => {
+    const { ground, him, yard } = farm();
+    const road = makeRoad(scene), run = makeRun(scene, road), knock = vi.spyOn(yard.hay, "knock");
+    const showRun = makeShowRun({ scene, road, run, him, seat: makeSeat(him, ground), ground, yard });
+    const at = showRun.passesHay + away;
+    openShow(false);
+    show.state = "playing";
+    unfold.u = 1;
+    let done = false;
+    while (show.t < at + 3) {
+      const slow: boolean = hitch > 0 && !done && show.t + frame >= at;
+      done ||= slow;
+      tick(slow ? hitch : frame, { calm: false, needed: true });
+      showRun.step(show.t, frame, { calm: false, visit: false });
+    }
+    const first = knock.mock.calls.map(([bale]) => bale);
+    replayShow();
+    showRun.step(show.t, frame, { calm: false, visit: false });
+    return { first, home: yard.hay.bales[12].at.distanceTo(yard.hay.bales[12].home) };
+  };
+
+  it.each([
+    ["60 frames a second", 1 / 60, 0, 0],
+    ["10 frames a second", 0.1, 0, 0],
+    ["a hitch just as he gets there", 1 / 60, 0.5, 0],
+    ["one just before", 1 / 60, 0.5, -0.05],
+    ["one just after", 1 / 60, 0.5, 0.05],
+    ["three seconds in another app", 1 / 60, 3, 0],
+  ])("falls once, all three bales: %s", (_, frame, hitch, away) => {
+    expect(play(frame, hitch, away)).toEqual({ first: [12, 11, 4], home: 0 });
   });
 });
 

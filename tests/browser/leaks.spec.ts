@@ -1,8 +1,10 @@
 // Round and round: nothing may pile up. Counts what the renderer holds, and what listens, after each time through the card.
 import { expect, test } from "@playwright/test";
 
+const ROUNDS = Number(process.env.ROUNDS ?? 5);
+
 test("opening, riding and closing again leaves nothing behind", async ({ page }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(ROUNDS * 48_000);
   await page.addInitScript(() => {
     const listening = { count: 0 };
     Object.assign(window, { listening });
@@ -31,7 +33,7 @@ test("opening, riding and closing again leaves nothing behind", async ({ page })
       return { ...gl.info.memory, programs: gl.info.programs.length, eachFrame: internal.subscribers.length, listeners: listening.count };
     });
   const seen = [];
-  for (let round = 0; round < 5; round++) {
+  for (let round = 0; round < ROUNDS; round++) {
     await page.locator(".cover").click();
     await press("Skip to greeting");
     for (const place of ["Explore", "Meet Naji"]) {
@@ -48,5 +50,5 @@ test("opening, riding and closing again leaves nothing behind", async ({ page })
   }
   console.log(seen.map((s) => JSON.stringify(s)).join("\n"));
   // The first rounds fetch things for the first time. After that it stays level.
-  expect(seen[4]).toEqual(seen[2]);
+  expect(seen[ROUNDS - 1]).toEqual(seen[2]);
 });

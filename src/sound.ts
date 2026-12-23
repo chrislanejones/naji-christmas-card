@@ -582,6 +582,7 @@ function wake() {
     master.connect(new DynamicsCompressorNode(ctx, { threshold: -14, ratio: 5 })).connect(ctx.destination);
     band = makeBand(ctx, master);
     document.addEventListener("visibilitychange", awake);
+    document.addEventListener("pointerup", awake); // an iPhone may keep it asleep after a call, until the next touch
   }
   void ctx.resume();
 }

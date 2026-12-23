@@ -9,7 +9,8 @@ type Insides = {
   cardLook: { x: number; z: number };
   cardSteady: { now: { sharp: number; cut: number }; hopeless: () => boolean; frame: (seconds: number) => boolean };
   cardEased: { cut: number };
-  cardScene: { __r3f: { root: { getState: () => { viewport: { dpr: number }; gl: { getContext: () => WebGLRenderingContext; getPixelRatio: () => number } } } } };
+  cardDrive: { at: { toArray: () => number[] } };
+  cardScene: { __r3f: { root: { getState: () => { camera: { position: { toArray: () => number[] } }; viewport: { dpr: number }; gl: { getContext: () => WebGLRenderingContext; getPixelRatio: () => number } } } } };
 };
 export const inside = <T, A = undefined>(page: Page, look: (w: Insides, arg: A) => T, arg?: A) =>
   page.evaluate(([look, arg]) => (0, eval)(`(${look})`)(window, arg) as T, [look.toString(), arg] as const);

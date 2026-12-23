@@ -43,6 +43,8 @@ const measure = (seconds) =>
       };
     }
     const times = [], calls = [], triangles = [], shades = [], shadeCalls = [];
+    await new Promise(requestAnimationFrame);
+    Object.assign(gl.shadowCount, { triangles: 0, calls: 0 });
     const start = performance.now();
     let last = start;
     while (last - start < seconds * 1000) {
@@ -63,7 +65,7 @@ const measure = (seconds) =>
     return {
       frames: times.length, median: +at(times.slice(1), 0.5).toFixed(1), p95: +at(times.slice(1), 0.95).toFixed(1), p99: +at(times.slice(1), 0.99).toFixed(1), worst: +at(times.slice(1), 1).toFixed(1), over50: perMinute(50), over100: perMinute(100), over400: perMinute(400), own: +at(own.slice(1), 0.5).toFixed(2), ownP95: +at(own.slice(1), 0.95).toFixed(2),
       // The fullest frame: when frames are slow his shadow is only drawn in every other one.
-      calls: at(calls, 1), triangles: at(triangles, 1), shadowCalls: at(shades, 1) && at(shadeCalls, 1), shadowTriangles: at(shades, 1), geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, programs: gl.info.programs.length,
+      calls: at(calls, 1), triangles: at(triangles, 1), shadowCalls: at(shadeCalls, 1), shadowTriangles: at(shades, 1), geometries: gl.info.memory.geometries, textures: gl.info.memory.textures, programs: gl.info.programs.length,
     };
   }, seconds);
 const hold = (t) => page.evaluate((t) => Object.assign(window.cardShow, { t, manual: true, state: "playing" }), t);
