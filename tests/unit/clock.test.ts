@@ -57,6 +57,16 @@ describe("the clock", () => {
     expect(show.t).toBeGreaterThan(TIME.end + 2.5);
   });
 
+  it('says when the C is started and when "cats" is, once each', () => {
+    playing();
+    const heard: string[] = [];
+    while (show.state !== "done") {
+      const { cue } = tick(FRAME, usual);
+      if (cue) heard.push(`${cue} ${show.t.toFixed(1)}`);
+    }
+    expect(heard).toEqual([`invite ${TIME.invite.toFixed(1)}`, `cats ${TIME.cats.toFixed(1)}`]);
+  });
+
   it("stands still in another tab, and while a test holds it", () => {
     playing();
     run(1);

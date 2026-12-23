@@ -196,6 +196,22 @@ button {
   height: 24px;
 }
 
+/* As the pen starts "cats": a ring round Explore, three times. Less than two a second, so it is no strobe. */
+.bar button[data-ring="true"] {
+  animation: ring 0.7s ease-in-out 3;
+}
+
+@keyframes ring {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent, 0 2px 8px rgb(23 58 44 / 0.18);
+  }
+  40%,
+  60% {
+    box-shadow: 0 0 0 3px #fff, 0 0 0 7px var(--cranberry), 0 2px 8px rgb(23 58 44 / 0.18);
+  }
+}
+
 .sound button[aria-pressed="true"] {
   color: var(--thread);
   background: var(--cranberry);

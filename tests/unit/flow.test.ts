@@ -37,6 +37,16 @@ describe("where you are in the card", () => {
     expect(after([{ type: "retry" }, { type: "hopeless" }], still)).toMatchObject({ still: false, started: false, offer: false });
   });
 
+  it("brings Explore up before the other buttons, and rings it once", () => {
+    const writing = after([...greeting.slice(0, -1), { type: "invite" }]);
+    expect(writing).toMatchObject({ invited: true, all: false, ring: "not yet" });
+    expect(after([{ type: "cats" }], writing)).toMatchObject({ all: true, settled: false, ring: "on" });
+    expect(after([{ type: "cats" }, { type: "rung" }, { type: "settled" }], writing).ring).toBe("over");
+    expect(after(greeting)).toMatchObject({ invited: true, ring: "on" }); // skipped to the end
+    expect(after([{ type: "go", place: "explore" }, { type: "cats" }, { type: "settled" }, { type: "back" }], writing).ring).toBe("over"); // they found it
+    expect(after([...greeting, { type: "close" }])).toMatchObject({ invited: false, all: false, ring: "not yet" });
+  });
+
   it("fades the wreath, or drops it at once with reduced motion", () => {
     expect(after([{ type: "open" }, { type: "started", calm: false }]).wreathGone).toBe(false);
     expect(after([{ type: "open" }, { type: "started", calm: true }]).wreathGone).toBe(true);

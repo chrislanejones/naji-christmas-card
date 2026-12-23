@@ -25,7 +25,7 @@ What's left: [docs/whats-left.md](docs/whats-left.md).
 | Naji | The real one, with his Santa hat and red blanket, lit live |
 | Farm | Baked in Blender, the U road, snow falling over the board (none over the table), cut off at the board's edges |
 | Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky, Naji (the horse) and the cats" |
-| Buttons | On the greeting: Explore, Meet Naji, About, Restart, Save card, and Music last. While the show plays: Restart, Skip to greeting, Music. Restart goes back to the closed card, which waits to be opened again. All squares, icon over word, in one row at the top right; on upright phones two rows of three by the thumb |
+| Buttons | On the greeting: Explore, Meet Naji, About, Restart, Save card, and Music last. While the show plays: Restart, Skip to greeting, Music, and from the C of "Christmas" on Explore too. As the pen starts "cats" all six come up, and a ring flashes three times round Explore. Restart goes back to the closed card, which waits to be opened again. All squares, icon over word, in one row at the top right; on upright phones two rows of three by the thumb |
 | Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Phones have a second pad to look around, and Reset view between the two. Riding on, the view also rights itself. Down backs him up slowly. He bumps into trees, the trough and the barn, stops at the fence round the card's edge, hops the striped rail, and knocks the hay over. Visit the barn, in the hint, stands him at the red rope in front of Grandma's nativity, seen from just behind his ears, with one line under it; riding, looking or dragging goes on from there. Back to card or Escape |
 | Save card | The card on paper, as a PDF of three Letter pages: the greeting, Chris and Becky, and Naji (`src/Save.tsx`; `public/christmas-card.pdf`, about 0.9 MB, fetched only when pressed). Phones get their share sheet, with Print and Save to Files; everything else downloads it. `node tools/print.mjs` makes it again, needed when the words change |
 | Meet Naji | The camera comes down close to Naji and turns round him: a thumb, a mouse, two fingers sideways on a trackpad, the red stick on a ThinkPad (with its middle button) or the arrow keys. Pinch or scroll to come closer. If he is still running he turns an ear to you at once, pulls up, turns his head and breathes out at you; Back to card and he gallops on. The view turns slowly by itself, once he has said hello, until touched (not with reduced motion). Back to card or Escape |
@@ -344,8 +344,8 @@ Not checked yet:
   Naji's portrait. `tools/nativity.mjs` took it from 9,800 triangles to 2,464 and from four draws to one. It is fetched (127 KB)
   only once Explore is pressed. A red rope hangs across the
   opening and Naji stays out of that stall (`STALLS` in `src/explore.ts`). He can look in over the rope.
-- **The outhouse** (`src/Outhouse.tsx`): when he bumps into it, or goes by close in front, it rocks, the door creaks open a little and claps shut. From the
-  hens' side you can see the toilet in there. The third time he runs into it the door stays open, and there is a framed sign
+- **The outhouse** (`src/Outhouse.tsx`): when he goes by close in front, it rocks, the door creaks open a little and claps shut. From the
+  hens' side you can see the toilet in there. Once he runs into it the door opens and stays open, and there is a framed sign
   over the toilet: "Please flush twice. It's a long way to Washington." The door has gaps between its boards, and a crescent moon sawn through it, so you
   can look in; the other walls are tight. It leans: it has stood there a long time. The lantern's light is only colors. The inside is drawn from within 15 meters, or while the door is open.
 - **The Blue Ridge** (`public/blue-ridge.webp`, 101 KB): the real mountains by Afton and Crozet, Virginia, all the way round, drawn by

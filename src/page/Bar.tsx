@@ -38,12 +38,14 @@ type Props = {
   /** Restart: back to the closed card, to be opened again. */
   onClose: () => void;
   onSkip: () => void;
+  /** The ring round Explore has flashed. */
+  onRung: () => void;
   onBack: () => void;
   /** `from`: the button that was pressed, which gets the focus back afterwards. */
   onGo: (place: Exclude<Place, "card">, from: HTMLButtonElement) => void;
 };
 
-export function Bar({ flow, music, sounds, onSounds, close, skip, backToCard, onClose, onSkip, onBack, onGo }: Props) {
+export function Bar({ flow, music, sounds, onSounds, close, skip, backToCard, onClose, onSkip, onRung, onBack, onGo }: Props) {
   const { place } = flow, failed = pictured(flow);
   const away = place === "explore" || place === "meet", about = place === "about";
   return (
@@ -56,19 +58,19 @@ export function Bar({ flow, music, sounds, onSounds, close, skip, backToCard, on
             <span>Back to card</span>
           </button>
         )}
-        {flow.settled && !failed && (
-          <>
-            <button hidden={away} onClick={(e) => onGo("explore", e.currentTarget)}>
-              <HorseHead />
-              <span>Explore</span>
-            </button>
-            <button hidden={away} onClick={(e) => onGo("meet", e.currentTarget)}>
-              <Rotate3d />
-              <span>Meet Naji</span>
-            </button>
-          </>
+        {flow.invited && !failed && (
+          <button hidden={away} data-ring={flow.ring === "on"} onAnimationEnd={onRung} onClick={(e) => onGo("explore", e.currentTarget)}>
+            <HorseHead />
+            <span>Explore</span>
+          </button>
         )}
-        {(flow.settled || failed) && (
+        {flow.all && !failed && (
+          <button hidden={away} onClick={(e) => onGo("meet", e.currentTarget)}>
+            <Rotate3d />
+            <span>Meet Naji</span>
+          </button>
+        )}
+        {(flow.all || failed) && (
           <button hidden={away} onClick={(e) => onGo("about", e.currentTarget)}>
             <Info />
             <span>About</span>
@@ -78,13 +80,13 @@ export function Bar({ flow, music, sounds, onSounds, close, skip, backToCard, on
           <RotateCcw />
           <span>Restart</span>
         </button>
-        {flow.started && !flow.settled && !failed && (
-          <button ref={skip} onClick={onSkip}>
+        {flow.started && !flow.all && !failed && (
+          <button ref={skip} hidden={away} onClick={onSkip}>
             <SkipForward />
             <span>Skip to greeting</span>
           </button>
         )}
-        {(flow.settled || failed) && <SaveCard hidden={away} />}
+        {(flow.all || failed) && <SaveCard hidden={away} />}
       </nav>
       {canPlay && (
         <div className="sound">

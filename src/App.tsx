@@ -43,7 +43,7 @@ if (import.meta.env.DEV) Object.assign(window, { cardShow: show, cardTime: TIME 
 /** `name` goes on the cover, and `from` under it. Either may be empty. */
 export function App({ name, from }: { name: string; from: string }) {
   const [now, step] = useReducer(flow, has3D, shut);
-  const { open, settled, place } = now, failed = pictured(now); // for the page it makes no difference why the picture is up
+  const { open, all, settled, place } = now, failed = pictured(now); // for the page it makes no difference why the picture is up
   const exploring = place === "explore", meeting = place === "meet", about = place === "about", away = exploring || meeting;
   const [World, setWorld] = useState(() => lazy(loadWorld));
   const music = useMusic();
@@ -64,7 +64,7 @@ export function App({ name, from }: { name: string; from: string }) {
       count("card_opened");
       tellOpened(window.location);
     }
-    if (settled) count("greeting_seen");
+    if (settled && place === "card") count("greeting_seen");
     if (settled && !skipped.current) count("card_finished"); // watched to the end
     if (failed && open) count("still_card");
     if (place !== "card") count(place === "meet" ? "meet_naji" : place);
@@ -117,6 +117,7 @@ export function App({ name, from }: { name: string; from: string }) {
   const go = (to: Exclude<Place, "card">, pressed: HTMLButtonElement) => {
     fade.cancel();
     opener.current = pressed;
+    if (!all) skipped.current = true; // off before the end
     step({ type: "go", place: to });
     // With no 3D the picture card turns over instead, which style.css does.
     if (to === "about" && !failed) peel.on = true;
@@ -167,8 +168,8 @@ export function App({ name, from }: { name: string; from: string }) {
   useEffect(() => {
     // Opening leaves it on the cover, which is out of reach now: hand it to Skip, or Restart.
     const lost = document.activeElement === document.body || document.activeElement === cover.current;
-    if (open && (!settled || failed) && lost) (skip.current ?? close.current)?.focus();
-  }, [open, settled, now.started, failed]);
+    if (open && (!all || failed) && lost) (skip.current ?? close.current)?.focus();
+  }, [open, all, now.started, failed]);
 
   // ------------------------------------------------------------ what the 3D view says back
 
@@ -178,6 +179,7 @@ export function App({ name, from }: { name: string; from: string }) {
     step({ type: "started", calm });
   }, []);
   const onShown = useCallback(() => step({ type: "taken" }), []);
+  const onCue = useCallback((moment: "invite" | "cats") => step({ type: moment }), []);
   const onSettled = useCallback(() => step({ type: "settled" }), []);
   const onPeeled = useCallback(() => step({ type: "arrived" }), []);
   const onFound = useCallback((words: string) => setFound((last) => ({ words, n: last.n + 1 })), []);
@@ -228,6 +230,7 @@ export function App({ name, from }: { name: string; from: string }) {
                 onLooked={onLooked}
                 onShown={onShown}
                 onReady={onReady}
+                onCue={onCue}
                 onSettled={onSettled}
                 onPeeled={onPeeled}
                 onFound={onFound}
@@ -309,6 +312,7 @@ export function App({ name, from }: { name: string; from: string }) {
             skipped.current = true;
             close.current?.focus(); // Skip goes away once the words settle
           }}
+          onRung={() => step({ type: "rung" })}
           onBack={goBack}
           onGo={go}
         />
@@ -317,7 +321,7 @@ export function App({ name, from }: { name: string; from: string }) {
       )}
 
       {/* The words on About's page, once the camera is there. */}
-      {open && settled && !failed && <Made back={false} shown={about && now.arrived} onBack={goBack} />}
+      {open && all && !failed && <Made back={false} shown={about && now.arrived} onBack={goBack} />}
 
       {/* No 3D: the picture card, and About on its back. */}
       <div className="stage">

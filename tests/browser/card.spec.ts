@@ -56,6 +56,19 @@ test("goes to every place and comes back to the button that led there", async ({
   await expect.poll(() => focused(page)).toBe("About");
 });
 
+test("Explore comes up with the C of Christmas, and the show goes on after it", async ({ page }) => {
+  await open(page);
+  await expect(button(page, "Skip to greeting")).toBeVisible({ timeout: 60_000 });
+  await expect(button(page, "Explore")).toHaveCount(0);
+  await page.evaluate(() => void ((window as unknown as { cardShow: { t: number } }).cardShow.t = 14.2));
+  await button(page, "Explore").click({ timeout: 20_000 });
+  await expect(page.locator(".pad, .riding").first()).toBeVisible();
+  await expect(button(page, "Skip to greeting")).toBeHidden();
+  await button(page, "Back to card").click();
+  await expect(button(page, "Explore")).toBeFocused();
+  await expect(button(page, "Meet Naji")).toBeVisible({ timeout: 60_000 }); // it plays to its end
+});
+
 test("Restart goes back to the closed card, which waits to be opened", async ({ page }) => {
   await toGreeting(page);
   await button(page, "Restart").click();

@@ -5,6 +5,9 @@ import { makeFarmland } from "../../src/explore";
 import { bumpIce, open, STANDS, tank, tipTank } from "../../src/ice";
 import type { Drive } from "../../src/Naji";
 import { makeRoad, makeRun } from "../../src/scene";
+import { shutOuthouse } from "../../src/Outhouse";
+import { OUTHOUSE } from "../../src/privy";
+import { makeBumps } from "../../src/world/bumps";
 import { makeSeat } from "../../src/world/seat";
 import { makeShowRun } from "../../src/world/showRun";
 import { makeYard } from "../../src/world/yard";
@@ -149,5 +152,20 @@ describe("coming to meet him in the middle of his run", () => {
     showRun.step(26, 1 / 60, { calm: true, visit: false });
     expect(him.full).toBe(0);
     expect(him.at.distanceTo(new Vector3(...(scene.spots.trough as [number, number, number])))).toBeLessThan(4);
+  });
+});
+
+describe("the outhouse", () => {
+  it("opens the first time he runs into it, and says so once for each ride", () => {
+    const { land, him, yard } = farm(), said = vi.fn(), me = { effort: 1, facing: Math.PI, lean: 0, spin: 0, rate: 0 };
+    const bump = makeBumps({ scene, him, me, yard, bits: makeBits(), effects: {} as never, onFound: said });
+    const into = () => bump({ x: OUTHOUSE.x, z: OUTHOUSE.z + 1.7, meters: 2 / 60, dt: 1 / 60, calm: false, land });
+    expect(into().bumped).toBe(true);
+    expect(said).toHaveBeenCalledOnce();
+    into();
+    expect(said).toHaveBeenCalledOnce();
+    shutOuthouse();
+    into();
+    expect(said).toHaveBeenCalledTimes(2);
   });
 });

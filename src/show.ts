@@ -21,6 +21,8 @@ export const TIME = {
   top: 4.6, // seconds of ink for the top line
   pause: 0.35,
   low: 5.6, // and for "from Chris, Becky, Naji (the horse)" and "and the cats" under it
+  invite: 14.4, // the pen starts the C of "Christmas", and the Explore button comes up
+  cats: 22.4, // the pen starts "cats": all the buttons come up, and a ring flashes round Explore
   end: 26.0, // settled on the words. The clock keeps going while he runs his last laps.
 };
 

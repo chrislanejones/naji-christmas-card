@@ -23,6 +23,12 @@ export type Flow = {
   taken: boolean;
   /** The words are written, and the camera rests on them. */
   settled: boolean;
+  /** The Explore button is up already, before the others: from the C of "Christmas" on. */
+  invited: boolean;
+  /** All the buttons are up: from the word "cats" on. */
+  all: boolean;
+  /** The ring that flashes round Explore as they come up. Once. */
+  ring: "not yet" | "on" | "over";
   place: Place;
   /** About: the camera has reached the page, and its words can show. */
   arrived: boolean;
@@ -33,7 +39,7 @@ export type Flow = {
 };
 
 export type Step =
-  | { type: "open" | "close" | "ready" | "wreath gone" | "taken" | "settled" | "failed" | "retry" | "arrived" | "fade" | "look" | "looked" | "back" }
+  | { type: "open" | "close" | "ready" | "wreath gone" | "taken" | "invite" | "cats" | "rung" | "settled" | "failed" | "retry" | "arrived" | "fade" | "look" | "looked" | "back" }
   /** It runs too slowly to use, they don't mind, or they would rather have the picture. */
   | { type: "hopeless" | "carry on" | "still" }
   /** `calm`: reduced motion. The wreath goes at once. */
@@ -41,7 +47,7 @@ export type Step =
   | { type: "go"; place: Exclude<Place, "card"> };
 
 const atCard = { place: "card", arrived: false, looking: false, fading: false } as const;
-const unplayed = { started: false, wreathGone: false, settled: false } as const;
+const unplayed = { started: false, wreathGone: false, settled: false, invited: false, all: false, ring: "not yet" } as const;
 
 export const shut = (has3D: boolean): Flow => ({ open: false, failed: !has3D, ready: false, taken: false, still: false, offer: false, offered: false, ...unplayed, ...atCard });
 
@@ -63,7 +69,13 @@ export function flow(now: Flow, step: Step): Flow {
     case "taken":
       return now.open ? { ...now, taken: true } : now;
     case "settled":
-      return { ...now, settled: true };
+      return { ...flow(now, { type: "cats" }), settled: true }; // skipped: all at once
+    case "invite":
+      return { ...now, invited: true };
+    case "cats":
+      return { ...now, invited: true, all: true, ring: now.ring === "not yet" ? "on" : now.ring };
+    case "rung":
+      return { ...now, ring: "over" };
     case "failed":
       return now.still ? now : { ...now, ...atCard, failed: true, offer: false };
     case "retry":
@@ -75,7 +87,7 @@ export function flow(now: Flow, step: Step): Flow {
     case "still":
       return { ...now, ...atCard, still: true, offer: false };
     case "go":
-      return { ...now, ...atCard, place: step.place };
+      return { ...now, ...atCard, place: step.place, ring: "over" };
     case "back":
       return { ...now, ...atCard };
     case "arrived":

@@ -10,17 +10,19 @@ type Now = {
   plain?: boolean;
 };
 
-/** One frame. Says what has just happened: the words have settled, or About has been reached. */
+/** One frame. Says what has just happened: a moment for the buttons, the words have settled, or About has been reached. */
 export function tick(delta: number, { calm, needed, plain }: Now) {
   if (show.state === "waiting" && unfold.u >= 1) show.state = "playing";
+  const before = show.t;
   const running = show.state === "playing" || (show.state === "done" && needed);
   if (running && !show.manual && !document.hidden) show.t += Math.min(delta, 0.1);
 
+  const cue = (["invite", "cats"] as const).find((moment) => before < TIME[moment] && show.t >= TIME[moment]);
   const settled = show.state === "playing" && show.t >= TIME.end;
   if (settled) show.state = "done";
   if (show.state === "closed") show.t = 0;
 
-  return { settled, peeled: turnPage(calm ? 9 : Math.min(delta, 0.05), plain) };
+  return { cue, settled, peeled: turnPage(calm ? 9 : Math.min(delta, 0.05), plain) };
 }
 
 /** About goes by wall time, like the cover's swing. True on the frame it gets there. */

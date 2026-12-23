@@ -80,6 +80,7 @@ export type FarmProps = {
   /** The table's color, all round the card. */
   table: string;
   onReady: () => void;
+  onCue: (moment: "invite" | "cats") => void;
   onSettled: () => void;
   /** The camera has reached About. */
   onPeeled: () => void;
@@ -89,7 +90,7 @@ export type FarmProps = {
   onNoNativity: () => void;
 };
 
-export function Farm({ calm, made, explore, visit, looking, onLooked, barn, table, onReady, onSettled, onPeeled, onFound, onNoNativity }: FarmProps) {
+export function Farm({ calm, made, explore, visit, looking, onLooked, barn, table, onReady, onCue, onSettled, onPeeled, onFound, onNoNativity }: FarmProps) {
   const { urls, scene } = useFarmFiles();
   const { camera, size, gl, scene: world, invalidate } = useThree();
   const orbit = useRef<Controls>(null);
@@ -123,7 +124,8 @@ export function Farm({ calm, made, explore, visit, looking, onLooked, barn, tabl
   useFrame(({ gl: { domElement: canvas } }, delta) => {
     if (!calm) breeze.value += Math.min(delta, STEP);
     // Riding keeps the clock going too, for the snow his hooves kick up.
-    const { settled, peeled } = tick(delta, { calm, needed: down || showRun.busy(show.t), plain: handheld(size.width, size.height) });
+    const { cue, settled, peeled } = tick(delta, { calm, needed: down || showRun.busy(show.t), plain: handheld(size.width, size.height) });
+    if (cue) onCue(cue);
     if (settled) onSettled();
     if (peeled) onPeeled();
     canvas.style.opacity = String(clear(peel.u)); // the page behind the 3D view is white (.scene)

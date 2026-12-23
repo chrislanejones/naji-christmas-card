@@ -1,8 +1,8 @@
 // A small brown outhouse: weathered boards, a moon cut in the door, a wreath under it, and snow on its slanting roof.
-// When Naji bumps into it, or trots by close in front, it rocks, and the door swings open a little and claps shut. A lantern hangs inside:
+// When Naji trots by close in front, it rocks, and the door swings open a little and claps shut. A lantern hangs inside:
 // its light comes out through the moon and the cracks in the door, and you can see the toilet through them.
 // The other walls are tight. It has stood there a long time, and leans.
-// The third time he runs into it, the door stays open, and there is a framed sign over the toilet.
+// Once he runs into it the door opens and stays open, and there is a framed sign over the toilet.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { AdditiveBlending, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Mesh, MeshBasicMaterial, MeshStandardMaterial, Path, PlaneGeometry, Shape, ShapeGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3, type BufferGeometry } from "three";
@@ -21,7 +21,7 @@ const DOOR = 0.36, SILL = 0.1, LINTEL = 1.9; // half the doorway's width, and wh
 
 /** The lantern hangs where the moon shows it. */
 const LAMP = { x: -0.1, y: 1.62, z: -0.12 };
-const HITS = 3, WIDE = 1.95; // how many times he runs into it before the door stays open, and how far
+const WIDE = 1.95; // how far the door opens when he runs into it
 const SEEN = 15; // meters: from further off nobody can see in
 
 /** A box with no bottom. */
@@ -271,16 +271,17 @@ function makeOuthouse() {
   const group = new Group();
   group.add(soft, wood);
   group.position.set(OUTHOUSE.x, OUTHOUSE.y, OUTHOUSE.z);
-  let shown = -1, open = 0, swing = 0, rest = 0, moving = false, passing = false, hits = 0;
+  let shown = -1, open = 0, swing = 0, rest = 0, moving = false, passing = false, stuck = false;
   const lean = { x: 0, z: 0, vx: 0, vz: 0 };
   return {
     group,
     door: () => open,
-    /** He has bumped into it, from this side of it and going this way. True the third time: the door is open for good. */
+    /** He has bumped into it, from this side of it and going this way. True the first time: the door is open for good. */
     knock(x: number, z: number, vx: number, vz: number, ran = true) {
       const hard = Math.min(1, Math.hypot(vx, vz) / 5);
-      if (hard < 0.12 || rest > 0) return false;
-      if (ran) hits++;
+      const first = ran && !stuck;
+      if (hard < 0.12 || (rest > 0 && !first)) return false; // it may still be rocking from when he came by
+      stuck ||= ran;
       rest = 1.8;
       moving = true;
       // Seen from the outhouse itself: with him right at the door there is less room for it.
@@ -290,7 +291,7 @@ function makeOuthouse() {
       lean.vx += (vx * c - vz * s) * 0.05;
       lean.vz += (vx * s + vz * c) * 0.05;
       sound.creak(0.5 + 0.5 * hard);
-      return ran && hits === HITS;
+      return first;
     },
     /** He goes by its front, close by: his hooves shake the door loose, once each time. */
     pass(x: number, z: number, pace: number) {
@@ -303,7 +304,7 @@ function makeOuthouse() {
     swing(dt: number) {
       rest -= dt;
       if (!moving) return;
-      if (hits >= HITS) swing += ((WIDE - open) * 9 - swing * 3) * dt; // it has had enough, and stays open
+      if (stuck) swing += ((WIDE - open) * 9 - swing * 3) * dt; // it has had enough, and stays open
       // Its own weight brings the door back. It claps on the frame, and once more, softly.
       else swing -= (3.6 * open + 0.35 * swing) * dt;
       open += swing * dt;
@@ -316,7 +317,7 @@ function makeOuthouse() {
         lean[v] += (-260 * lean[k] - 9 * lean[v]) * dt;
         lean[k] += lean[v] * dt;
       }
-      moving = rest > 0 || (hits >= HITS ? Math.abs(swing) > 0.01 || Math.abs(WIDE - open) > 0.01 : open > 0 || swing > 0);
+      moving = rest > 0 || (stuck ? Math.abs(swing) > 0.01 || Math.abs(WIDE - open) > 0.01 : open > 0 || swing > 0);
       if (!moving) Object.assign(lean, { x: 0, z: 0, vx: 0, vz: 0 });
       leaf.rotation.y = -open;
       wood.rotation.x = LEAN.x + lean.z;
@@ -324,8 +325,8 @@ function makeOuthouse() {
     },
     /** Shut again, for a new ride. */
     shut() {
-      hits = open = swing = rest = 0;
-      moving = false;
+      open = swing = rest = 0;
+      moving = stuck = false;
       leaf.rotation.y = 0;
       wood.rotation.x = LEAN.x;
       wood.rotation.z = LEAN.z;
