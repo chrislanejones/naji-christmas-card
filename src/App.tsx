@@ -3,6 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useReducer, useRef, useState } from "react";
 import { count } from "./count";
 import { download, restartDownloads } from "./downloads";
+import { tellOpened } from "./link";
 import { Made } from "./Made";
 import { Bar, ShutBar } from "./page/Bar";
 import { Cover } from "./page/Cover";
@@ -56,10 +57,15 @@ export function App({ name, from }: { name: string; from: string }) {
   const [found, setFound] = useState({ words: "", n: 0 }); // the big words after a treat or the ice bucket
   const hush = () => setFound((last) => ({ ...last, words: "" }));
 
+  const skipped = useRef(calm); // with reduced motion there is nothing to watch
   useEffect(() => count("page_view"), []);
   useEffect(() => {
-    if (open) count("card_opened");
+    if (open) {
+      count("card_opened");
+      tellOpened(window.location);
+    }
     if (settled) count("greeting_seen");
+    if (settled && !skipped.current) count("card_finished"); // watched to the end
     if (failed && open) count("still_card");
     if (place !== "card") count(place === "meet" ? "meet_naji" : place);
   }, [open, settled, failed, place]);
@@ -70,6 +76,7 @@ export function App({ name, from }: { name: string; from: string }) {
     if (open) return;
     if (canPlay && !music.quiet) music.play(true); // browsers allow it: this is a click
     openShow(calm);
+    skipped.current = calm;
     step({ type: "open" });
   };
   const closeCard = () => {
@@ -299,6 +306,7 @@ export function App({ name, from }: { name: string; from: string }) {
           onClose={closeCard}
           onSkip={() => {
             skipShow();
+            skipped.current = true;
             close.current?.focus(); // Skip goes away once the words settle
           }}
           onBack={goBack}

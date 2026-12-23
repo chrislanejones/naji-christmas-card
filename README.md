@@ -55,7 +55,8 @@ pnpm dev
   opens, so they add nothing to download but the code itself.
 - The songs are traditional carols. The other sounds, from hooves to hens, are made in the browser.
 - Every device gets the whole card. If frames get slow, it draws a little less sharp, then with less snow and a plainer background, and brings it back when it can (`src/steady.ts`). If that is not enough, it offers a still picture.
-- It counts visits with Google Analytics, without the names or the codes in the links (`src/count.ts`).
+- It counts visits with Google Analytics, by the random code in each link, never a name (`src/count.ts`).
+- Opening a card tells my own private list that it was opened (`tellOpened` in `src/link.ts`).
 - It works with a keyboard, a mouse or two thumbs, and it keeps still if your device asks for less motion.
 
 ## Where things are

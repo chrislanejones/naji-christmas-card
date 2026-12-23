@@ -179,6 +179,7 @@ Each person's card is at `christmas.chrislanejones.com/` and eight random charac
 
 - Chris makes the links on the website: `/admin`, Christmas Cards. The names are in Convex there, not here.
 - `src/link.ts` asks Convex who the code is for. No code, or a wrong one, shows a shut barn (`src/Door.tsx`).
+- Opening the card tells Convex (`/christmas/opened`), and the admin page says Opened by that name. Google Analytics gets the rest, by `card_id` (the code): `card_opened`, `greeting_seen`, `card_finished` (watched to the end, not skipped) and the others in `src/count.ts`. Neither counts the admin's own Open button (`?look`).
 - If Convex can't be reached within 4 seconds, the card opens without a name.
 - The door keeps the names private and the card out of view. It isn't a lock: the card's files are still public.
 - Search engines are asked not to list it (`vercel.json`, `index.html`).

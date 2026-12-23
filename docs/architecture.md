@@ -48,7 +48,7 @@ flowchart TD
 | `src/quality.ts` | How much of the card a device gets |
 | `src/steady.ts` | Decides, from frame times alone, when to take something away and when to give it back |
 | `src/world/Ease.tsx` | Times the frames for it, and passes on what it says |
-| `src/count.ts` | Counts visits with Google Analytics, only on the real address. It never tells whose card it is |
+| `src/count.ts` | Counts visits with Google Analytics, only on the real address. By the code in the link, never a name |
 | `src/world/Lost.tsx` | Notices when the graphics chip lets go for good |
 
 ## Each frame, in this order

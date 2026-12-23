@@ -1,11 +1,13 @@
-// Counts visits with the same Google Analytics as chrislanejones.com, and only on the real card. Google never gets anybody's
-// code or name: it is told the plain address, and what was done. Loads after the card is opened or after ten seconds, so it
-// never slows the opening, and if it is blocked the card doesn't notice.
+// Counts visits with the same Google Analytics as chrislanejones.com, and only on the real card. Google never gets a name:
+// it is told the plain address, what was done, and the code in the link as `card_id`, so it can count by card. Loads after the
+// card is opened or after ten seconds, so it never slows the opening, and if it is blocked the card doesn't notice.
+import { cardId, looking } from "./link";
+
 const ID = "G-4RZ5XQXZ9Y";
 const HOME = "christmas.chrislanejones.com";
 const IDLE = 10_000; // ms
 
-type Done = "page_view" | "card_opened" | "greeting_seen" | "explore" | "meet_naji" | "about" | "card_saved" | "still_card";
+type Done = "page_view" | "card_opened" | "greeting_seen" | "card_finished" | "explore" | "meet_naji" | "about" | "card_saved" | "still_card";
 
 const lines: unknown[] = [];
 const said = new Set<Done>();
@@ -30,7 +32,7 @@ function load() {
 
 /** Once each, for every visit. */
 export function count(done: Done) {
-  if (location.hostname !== HOME || said.has(done)) return;
+  if (location.hostname !== HOME || looking(location) || said.has(done)) return;
   if (!said.size) {
     const plain = { page_location: `https://${HOME}/`, page_referrer: "", page_title: "Christmas card" };
     tell("js", new Date());
@@ -39,6 +41,6 @@ export function count(done: Done) {
     setTimeout(load, IDLE);
   }
   said.add(done);
-  tell("event", done);
+  tell("event", done, { card_id: cardId(location) ?? "none" });
   if (done !== "page_view") setTimeout(load, 3000); // the card is unfolding just now
 }
