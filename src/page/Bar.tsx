@@ -1,5 +1,5 @@
 // Every button in one row, the sound ones last. On phones they are squares, icon over word (style.css).
-import { ArrowLeft, Info, Music, Play, Rotate3d, RotateCcw, SkipForward, Volume2, VolumeOff, X } from "lucide-react";
+import { ArrowLeft, Info, Music, Play, Rotate3d, RotateCcw, SkipForward, Volume2, VolumeOff } from "lucide-react";
 import type { RefObject } from "react";
 import { HorseHead } from "../Icons";
 import { SaveCard } from "../Save";
@@ -35,63 +35,57 @@ type Props = {
   close: Button;
   skip: Button;
   backToCard: Button;
+  /** Restart: back to the closed card, to be opened again. */
   onClose: () => void;
   onSkip: () => void;
-  onReplay: () => void;
   onBack: () => void;
   /** `from`: the button that was pressed, which gets the focus back afterwards. */
   onGo: (place: Exclude<Place, "card">, from: HTMLButtonElement) => void;
 };
 
-export function Bar({ flow, music, sounds, onSounds, close, skip, backToCard, onClose, onSkip, onReplay, onBack, onGo }: Props) {
+export function Bar({ flow, music, sounds, onSounds, close, skip, backToCard, onClose, onSkip, onBack, onGo }: Props) {
   const { place } = flow, failed = pictured(flow);
   const away = place === "explore" || place === "meet", about = place === "about";
   return (
     <div className="bar">
-      <div className="row" data-hidden={about} inert={about}>
-        {away ? (
-          <button ref={backToCard} className="back-to-card" onClick={onBack}>
+      {/* Each keeps its place in here even while it is hidden, so the focus stays on it. */}
+      <nav className="row" aria-label="The card" data-hidden={about} inert={about}>
+        {away && (
+          <button ref={backToCard} onClick={onBack}>
             <ArrowLeft />
             <span>Back to card</span>
           </button>
-        ) : (
-          <button ref={close} className="close" onClick={onClose}>
-            <X />
-            <span>Close the card</span>
+        )}
+        {flow.settled && !failed && (
+          <>
+            <button hidden={away} onClick={(e) => onGo("explore", e.currentTarget)}>
+              <HorseHead />
+              <span>Explore</span>
+            </button>
+            <button hidden={away} onClick={(e) => onGo("meet", e.currentTarget)}>
+              <Rotate3d />
+              <span>Meet Naji</span>
+            </button>
+          </>
+        )}
+        {(flow.settled || failed) && (
+          <button hidden={away} onClick={(e) => onGo("about", e.currentTarget)}>
+            <Info />
+            <span>About</span>
           </button>
         )}
+        <button ref={close} hidden={away} onClick={onClose}>
+          <RotateCcw />
+          <span>Restart</span>
+        </button>
         {flow.started && !flow.settled && !failed && (
-          <button ref={skip} className="skip" onClick={onSkip}>
+          <button ref={skip} onClick={onSkip}>
             <SkipForward />
             <span>Skip to greeting</span>
           </button>
         )}
-        {(flow.settled || failed) && (
-          <nav className="links" aria-label="More" hidden={away}>
-            {!failed && (
-              <>
-                <button onClick={onReplay}>
-                  <RotateCcw />
-                  <span>Replay</span>
-                </button>
-                <button onClick={(e) => onGo("explore", e.currentTarget)}>
-                  <HorseHead />
-                  <span>Explore</span>
-                </button>
-                <button onClick={(e) => onGo("meet", e.currentTarget)}>
-                  <Rotate3d />
-                  <span>Meet Naji</span>
-                </button>
-              </>
-            )}
-            <button onClick={(e) => onGo("about", e.currentTarget)}>
-              <Info />
-              <span>About</span>
-            </button>
-            {!failed && <SaveCard />}
-          </nav>
-        )}
-      </div>
+        {(flow.settled || failed) && <SaveCard hidden={away} />}
+      </nav>
       {canPlay && (
         <div className="sound">
           {away && (

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { closeShow, openShow, peel, PEEL, replayShow, retryShow, show, skipShow, startShow, TIME, unfold, written } from "../../src/show";
+import { closeShow, openShow, peel, PEEL, retryShow, show, skipShow, startShow, TIME, unfold, written } from "../../src/show";
 import { tick } from "../../src/world/clock";
 
 const FRAME = 1 / 60;
@@ -83,21 +83,12 @@ describe("the clock", () => {
   });
 });
 
-describe("replay, close and try again", () => {
-  it("replays from a shut card, also from About", () => {
-    playing();
-    skipShow();
-    peel.u = 1;
-    run(1);
-    replayShow();
-    expect(show).toMatchObject({ state: "waiting", t: 0 });
-    expect([unfold.u, unfold.hold, peel.u]).toEqual([0, 0.9, 0]);
-  });
-
+describe("restart, and try again", () => {
   it("closes to a card that opens like new", () => {
     playing();
     run(4);
     peel.on = true;
+    peel.u = 1; // also from About
     closeShow();
     run(1);
     expect(show).toMatchObject({ state: "closed", t: 0 });

@@ -22,7 +22,7 @@ async function open(page: Page, how: "click" | "tap" = "click") {
 async function toGreeting(page: Page, how: "click" | "tap" = "click") {
   await open(page, how);
   await button(page, "Skip to greeting")[how]({ timeout: 60_000 });
-  await expect(button(page, "Replay")).toBeVisible();
+  await expect(button(page, "Explore")).toBeVisible();
 }
 
 test("opens with the keyboard, plays, skips, closes, and opens again", async ({ page }) => {
@@ -33,7 +33,7 @@ test("opens with the keyboard, plays, skips, closes, and opens again", async ({ 
   await page.keyboard.press("Enter");
   await button(page, "Skip to greeting").click({ timeout: 60_000 });
   await expect(page.locator(".overlay > [role=status]")).toHaveText("Merry Christmas from Chris, Becky, Naji (the horse) and the cats");
-  await button(page, "Close the card").click();
+  await button(page, "Restart").click();
   await expect(page.locator(".cover")).toBeFocused();
   expect(await clock(page)).toMatchObject({ t: 0, state: "closed" });
   await page.keyboard.press("Space");
@@ -56,24 +56,13 @@ test("goes to every place and comes back to the button that led there", async ({
   await expect.poll(() => focused(page)).toBe("About");
 });
 
-test("a replay called off by Explore stays off", async ({ page }) => {
+test("Restart goes back to the closed card, which waits to be opened", async ({ page }) => {
   await toGreeting(page);
-  const { t } = await clock(page);
-  // In one go: Replay waits a third of a second for the farm to fade, and Explore comes first.
-  await page.evaluate(() => {
-    const press = (word: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === word)!.click();
-    press("Replay");
-    press("Explore");
-  });
-  await expect(button(page, "Back to card")).toBeVisible();
-  await page.waitForTimeout(1000);
-  expect((await clock(page)).t).toBeGreaterThanOrEqual(t);
-  await expect(page.locator(".scene")).toHaveAttribute("data-fading", "false");
-});
-
-test("replays from the start", async ({ page }) => {
-  await toGreeting(page);
-  await button(page, "Replay").click();
+  await button(page, "Restart").click();
+  await expect(page.locator(".cover")).toBeFocused();
+  await page.waitForTimeout(1500);
+  expect(await clock(page)).toMatchObject({ t: 0, state: "closed" });
+  await page.locator(".cover").click();
   await expect(button(page, "Skip to greeting")).toBeVisible();
   expect((await clock(page)).t).toBeLessThan(26);
 });
@@ -139,7 +128,7 @@ test("shows the picture, with nothing to try again, where there is no 3D", async
 test("opens straight on the greeting with reduced motion", async ({ browser }) => {
   const page = await browser.newPage({ viewport: { width: 480, height: 320 }, reducedMotion: "reduce" });
   await open(page);
-  await expect(button(page, "Replay")).toBeVisible({ timeout: 60_000 });
+  await expect(button(page, "Explore")).toBeVisible({ timeout: 60_000 });
   await button(page, "About").click();
   await expect(page.locator(".about")).toHaveAttribute("data-shown", "true");
   await page.close();

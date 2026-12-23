@@ -13,7 +13,7 @@ const greeting = async (page: Page) => {
   await page.goto("/?to=Bob");
   await page.locator(".cover").click();
   await button(page, "Skip to greeting").click({ timeout: 60_000 });
-  await expect(button(page, "Replay")).toBeVisible();
+  await expect(button(page, "Explore")).toBeVisible();
 };
 /** Where he is, and where it is seen from. */
 const placed = (page: Page) => inside(page, (w) => ({ eye: w.cardScene.__r3f.root.getState().camera.position.toArray(), him: w.cardDrive.at.toArray() }));
@@ -61,7 +61,7 @@ test("goes to the barn from a gallop, and closing the card there leaves nothing 
   await page.waitForTimeout(700);
   expect(far(eye, (await placed(page)).eye)).toBeLessThan(1.5); // it stays in there, and doesn't follow him out
   await button(page, "Back to card").click();
-  await button(page, "Close the card").click();
+  await button(page, "Restart").click();
   await expect(page.locator(".cover")).toBeFocused();
   await page.waitForTimeout(600);
   await expect(page.locator(".pad, .hint-ride")).toHaveCount(0);
@@ -85,7 +85,7 @@ test("the phone can be turned anywhere: while it folds open, on the words, in th
   await page.waitForTimeout(500);
   expect(await inside(page, (w) => w.cardShow.t)).toBeGreaterThan(t);
   await button(page, "Skip to greeting").click();
-  await expect(button(page, "Replay")).toBeVisible();
+  await expect(button(page, "Explore")).toBeVisible();
   await turn();
   await button(page, "Explore").click();
   await button(page, "Visit the barn").click();

@@ -42,7 +42,7 @@ export function makeSeat(him: Drive, ground: Ground) {
     const air = ok ? y - here : 0;
     const base = ok ? (front + back) / 2 : y;
     const moved = Math.hypot(x - last.x, z - last.z);
-    const jumped = moved > 1; // Skip, Replay, or the first frame
+    const jumped = moved > 1; // Skip, Restart, or the first frame
     const ease = jumped ? 1 : 1 - Math.exp(-dt * 14);
     last.slope += (slope - last.slope) * ease;
     last.side += (side - last.side) * ease;

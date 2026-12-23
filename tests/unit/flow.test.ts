@@ -37,11 +37,6 @@ describe("where you are in the card", () => {
     expect(after([{ type: "retry" }, { type: "hopeless" }], still)).toMatchObject({ still: false, started: false, offer: false });
   });
 
-  it("replays, and settles again", () => {
-    const again = after([...greeting, { type: "fade" }, { type: "replay" }]);
-    expect(again).toMatchObject({ started: true, settled: false, fading: false });
-  });
-
   it("fades the wreath, or drops it at once with reduced motion", () => {
     expect(after([{ type: "open" }, { type: "started", calm: false }]).wreathGone).toBe(false);
     expect(after([{ type: "open" }, { type: "started", calm: true }]).wreathGone).toBe(true);

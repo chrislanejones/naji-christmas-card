@@ -33,7 +33,7 @@ export type Flow = {
 };
 
 export type Step =
-  | { type: "open" | "close" | "ready" | "wreath gone" | "taken" | "settled" | "failed" | "retry" | "arrived" | "fade" | "replay" | "look" | "looked" | "back" }
+  | { type: "open" | "close" | "ready" | "wreath gone" | "taken" | "settled" | "failed" | "retry" | "arrived" | "fade" | "look" | "looked" | "back" }
   /** It runs too slowly to use, they don't mind, or they would rather have the picture. */
   | { type: "hopeless" | "carry on" | "still" }
   /** `calm`: reduced motion. The wreath goes at once. */
@@ -82,8 +82,6 @@ export function flow(now: Flow, step: Step): Flow {
       return now.place === "about" ? { ...now, arrived: true } : now;
     case "fade":
       return { ...now, fading: true };
-    case "replay":
-      return { ...now, settled: false, fading: false };
     case "look":
       return now.place === "explore" ? { ...now, looking: true, fading: false } : now;
     case "looked":

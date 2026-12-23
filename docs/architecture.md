@@ -82,11 +82,10 @@ farm's directions by where the camera is.
 
 | You press | The clock | Naji | What he knocked about | The page |
 |---|---|---|---|---|
-| Replay | 0, from a shut card that opens by itself | Starts over, any pause forgotten | The show's hay | Greeting unsettled. Files stay |
 | Back to card, from Explore | Goes on | Wherever the clock says | All of it (`yard.reset()`) | Focus on the button that led there |
 | Back to card, from Meet Naji | Goes on | Gallops on from where he stood, that much later | Nothing was | The same |
 | Explore | Goes on | From where he stands, at rest | All of it | The hint, for what is left of its 20 seconds |
-| Close | 0 | At the barn | All of it | The cover, with the focus. Files stay |
+| Restart | 0 | At the barn | All of it | The cover, with the focus. Files stay |
 | Try again | 0 | New | New | The files are dropped and fetched again |
 | View still card | Stops with the farm | New next time | All of it | The picture card, with "Back to the moving card" |
 

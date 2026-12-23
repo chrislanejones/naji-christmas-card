@@ -79,7 +79,7 @@ export function makeShowRun({ scene, road, run, him, seat, ground, yard: { hay }
 
     step(t: number, dt: number, { calm, visit }: { calm: boolean; visit: boolean }) {
       if (t < before) {
-        // Replay, or the card was closed: he starts over.
+        // The card was closed: he starts over.
         hay.reset();
         forgetPause();
       }

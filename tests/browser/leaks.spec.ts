@@ -46,7 +46,7 @@ test("opening, riding and closing again leaves nothing behind", async ({ page })
     await press("About");
     await expect(page.locator(".about")).toHaveAttribute("data-shown", "true");
     await page.keyboard.press("Escape");
-    await press("Close the card");
+    await press("Restart");
     await page.waitForTimeout(300);
     seen.push(await held());
   }

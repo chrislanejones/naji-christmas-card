@@ -97,7 +97,7 @@ function makePrints(land: () => Farmland | null) {
   let last = -1;
   return {
     mesh,
-    /** A replay or a skip back: fresh snow. */
+    /** A restart or a skip back: fresh snow. */
     step() {
       if (show.t < last - 0.05) {
         made.value = 0;

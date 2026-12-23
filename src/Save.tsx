@@ -1,17 +1,17 @@
-// Save Christmas card: the greeting as a clean picture, upright or wide like the screen. Phones get their own share sheet, where
-// Save Image puts it in Photos. Everything else downloads it.
-import { ImageDown } from "lucide-react";
+// The card on paper: three pages as a PDF, the greeting, Chris and Becky, and Naji (tools/print.mjs makes it). Phones get their own
+// share sheet, with Print and Save to Files in it. Everything else downloads it.
+import { Printer } from "lucide-react";
 import { useState } from "react";
 import { count } from "./count";
 import { device } from "./device";
 
-const NAME = "Christmas card from Chris and Becky.jpg";
+const NAME = "Christmas card from Chris and Becky.pdf";
 
 async function save() {
-  const url = `${import.meta.env.BASE_URL}${window.innerHeight > window.innerWidth ? "card-tall" : "card-wide"}.jpg`;
+  const url = `${import.meta.env.BASE_URL}christmas-card.pdf`;
   const answer = await fetch(url);
   if (!answer.ok) throw new Error(String(answer.status));
-  const file = new File([await answer.blob()], NAME, { type: "image/jpeg" });
+  const file = new File([await answer.blob()], NAME, { type: "application/pdf" });
   if (device.touch && navigator.canShare?.({ files: [file] })) {
     try {
       return await navigator.share({ files: [file] });
@@ -28,7 +28,7 @@ async function save() {
   setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
 }
 
-export function SaveCard({ wide = false }: { wide?: boolean }) {
+export function SaveCard({ wide = false, hidden }: { wide?: boolean; hidden?: boolean }) {
   const [failed, setFailed] = useState(false);
   const press = () => {
     setFailed(false);
@@ -36,8 +36,8 @@ export function SaveCard({ wide = false }: { wide?: boolean }) {
     save().catch(() => setFailed(true));
   };
   return (
-    <button className={wide ? "save wide" : "save"} onClick={press}>
-      <ImageDown aria-hidden="true" />
+    <button className={wide ? "save wide" : "save"} hidden={hidden} onClick={press}>
+      <Printer aria-hidden="true" />
       <span aria-live="polite">{failed ? "Didn’t work. Try again" : wide ? "Save Christmas card" : "Save card"}</span>
     </button>
   );

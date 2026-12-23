@@ -159,14 +159,13 @@ button {
 
 .bar,
 .row,
-.links,
 .sound {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.links[hidden],
+.bar button[hidden],
 .row[data-hidden="true"] {
   display: none;
 }
@@ -211,24 +210,18 @@ button {
 }
 
 /* Upright phones: every button by the thumb, in the bottom right corner, three to a row. Riding, the pads are
-   under them. The show's links fill the bottom row, with Close and Music on top of them. */
+   under them. On the greeting: Explore, Meet Naji and About, then Restart, Save card and Music. */
 @media (orientation: portrait) and (max-width: 700px) {
   .bar {
     top: auto;
     bottom: 16px;
     left: auto;
     width: 232px;
-    flex-wrap: wrap-reverse;
   }
 
   .bar .row:not([data-hidden="true"]),
-  .bar .links:not([hidden]),
   .bar .sound {
     display: contents;
-  }
-
-  .bar .links button {
-    order: -1;
   }
 
   /* About has its own buttons down there. */
@@ -709,13 +702,6 @@ button {
 
 .leaf .save {
   order: 3;
-}
-
-/* Phones have six squares already, and sideways they lie over the greeting: there it is in About. */
-@media (orientation: portrait) and (max-width: 700px), (max-height: 500px) {
-  .bar .save {
-    display: none;
-  }
 }
 
 /* In the 3D card, one page: clear of the tape down its right edge. */

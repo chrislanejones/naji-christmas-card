@@ -34,7 +34,7 @@ function makeVapors() {
       if (nose.length < 2 || dt === 0) return;
       last = t;
       if (dt < -0.05) {
-        breath.clear(); // a replay: forget the old air
+        breath.clear(); // a restart: forget the old air
         steam?.clear();
       }
       going.subVectors(nose[0].at, was).divideScalar(Math.max(dt, 1e-3));

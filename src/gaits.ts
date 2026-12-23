@@ -203,7 +203,7 @@ export function makeStepper() {
     step(dt: number, at: { x: number; z: number }, facing: number, strides: number, full: number) {
       const dx = at.x - x, dz = at.z - z, turned = Math.atan2(Math.sin(facing - yaw), Math.cos(facing - yaw));
       const went = dx * Math.sin(facing) + dz * Math.cos(facing), ran = strides - last;
-      const jumped = Number.isNaN(last) || Math.hypot(dx, dz) > 1 || Math.abs(ran) > 0.5; // a replay, a skip, a new ride
+      const jumped = Number.isNaN(last) || Math.hypot(dx, dz) > 1 || Math.abs(ran) > 0.5; // a restart, a skip, a new ride
       [x, z, yaw, last] = [at.x, at.z, facing, strides];
       if (jumped || dt < 1e-4) {
         if (!jumped) return;

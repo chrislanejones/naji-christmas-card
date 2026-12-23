@@ -14,7 +14,7 @@ import { useMusic } from "./page/useMusic";
 import { Pad, ResetView } from "./Pad";
 import { treats } from "./quality";
 import { useRideKeys } from "./ride";
-import { closeShow, openShow, peel, replayShow, retryShow, show, skipShow, startShow, TIME } from "./show";
+import { closeShow, openShow, peel, retryShow, show, skipShow, startShow, TIME } from "./show";
 import { canPlay, sound } from "./sound";
 import { Wreath } from "./Wreath";
 
@@ -78,16 +78,6 @@ export function App({ name, from }: { name: string; from: string }) {
     closeShow();
     step({ type: "close" });
   };
-  const replay = () => {
-    if (now.fading) return;
-    const start = () => {
-      replayShow();
-      step({ type: "replay" });
-    };
-    if (calm) return start();
-    step({ type: "fade" }); // the farm fades to the green table
-    fade.after(start);
-  };
   const tryAgain = () => {
     // The broken scene is off the page by now, so what it had loaded can be let go.
     loadWorld()
@@ -107,7 +97,7 @@ export function App({ name, from }: { name: string; from: string }) {
   };
   /** The 3D view can't go on. */
   const giveUp = useCallback(() => {
-    fade.cancel(); // or it would replay, or go to the barn, behind the picture
+    fade.cancel(); // or it would go to the barn, behind the picture
     peel.on = false;
     step({ type: "failed" });
   }, [fade]);
@@ -168,7 +158,7 @@ export function App({ name, from }: { name: string; from: string }) {
     was.current = { open, place };
   }, [open, place, away]);
   useEffect(() => {
-    // Opening leaves it on the cover, which is out of reach now: hand it to Skip, or Close. A replay does too.
+    // Opening leaves it on the cover, which is out of reach now: hand it to Skip, or Restart.
     const lost = document.activeElement === document.body || document.activeElement === cover.current;
     if (open && (!settled || failed) && lost) (skip.current ?? close.current)?.focus();
   }, [open, settled, now.started, failed]);
@@ -306,7 +296,6 @@ export function App({ name, from }: { name: string; from: string }) {
             skipShow();
             close.current?.focus(); // Skip goes away once the words settle
           }}
-          onReplay={replay}
           onBack={goBack}
           onGo={go}
         />

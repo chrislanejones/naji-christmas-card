@@ -8,7 +8,7 @@ import { makeRoad, makeRun } from "../../src/scene";
 import { makeSeat } from "../../src/world/seat";
 import { makeShowRun } from "../../src/world/showRun";
 import { makeYard } from "../../src/world/yard";
-import { openShow, replayShow, show, unfold } from "../../src/show";
+import { closeShow, openShow, show, unfold } from "../../src/show";
 import { sound } from "../../src/sound";
 import { tick } from "../../src/world/clock";
 import { field, scene } from "./farm";
@@ -89,7 +89,7 @@ describe("the hay he brushes in the show", () => {
       showRun.step(show.t, frame, { calm: false, visit: false });
     }
     const first = knock.mock.calls.map(([bale]) => bale);
-    replayShow();
+    closeShow();
     showRun.step(show.t, frame, { calm: false, visit: false });
     return { first, home: yard.hay.bales[12].at.distanceTo(yard.hay.bales[12].home) };
   };
@@ -135,7 +135,7 @@ describe("coming to meet him in the middle of his run", () => {
     expect(now()).toBeLessThan(run.stops);
   });
 
-  it("forgets that on a replay", () => {
+  it("forgets that on a restart", () => {
     const { run, showRun, go } = start();
     go(30, false);
     go(8, true);

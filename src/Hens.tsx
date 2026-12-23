@@ -304,7 +304,7 @@ function makeHens() {
   return {
     mesh, shade, flock, tracks: tracks.mesh,
     step(dt: number, land: Farmland, drive: Drive, calm: boolean, free: boolean) {
-      if (show.t < clock - 0.5) { // Replay
+      if (show.t < clock - 0.5) { // Restart
         flock.reset();
         tracks.clear();
       }

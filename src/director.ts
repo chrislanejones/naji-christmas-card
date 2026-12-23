@@ -1,5 +1,5 @@
 // Where the camera is at every moment of the card. One function of the clock, so close,
-// skip, replay and the video recorder all land on the same picture.
+// skip, restart and the video recorder all land on the same picture.
 //
 // The card lies open on the table. Most of the time the camera is the back camera, outside the
 // card past its bottom edge, so you see the whole farm on its board. It cuts in close now and

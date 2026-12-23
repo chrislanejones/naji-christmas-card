@@ -27,11 +27,11 @@ test("the still card stops the farm, keeps the names, and leads back", async ({ 
   await expect(page.locator(".fallback img")).toBeVisible();
   await expect(page.locator("canvas")).toHaveCount(0);
   await expect(button(page, "Try again")).toHaveCount(0);
-  await expect(button(page, "Close the card")).toBeFocused();
+  await expect(button(page, "Restart")).toBeFocused();
   await button(page, "About").click();
   await expect(page.locator(".card")).toHaveAttribute("data-flipped", "true");
   await page.keyboard.press("Escape");
-  await button(page, "Close the card").click();
+  await button(page, "Restart").click();
   await expect(page.locator(".greeting")).toHaveText("Merry Christmas, Bob");
   await page.locator(".cover").click();
   await button(page, "Back to the moving card").click();

@@ -67,7 +67,6 @@ export function CardModel({ made, open, name, from, calm, loader, onShown }: Pro
     // The cover's swing is wall time, before the clock starts: shut while closed, then open.
     if (show.state === "closed") unfold.u = 0;
     else if (calm) unfold.u = 1;
-    else if (unfold.hold > 0) unfold.hold -= Math.min(delta, 0.05);
     else if (!show.manual) unfold.u = Math.min(1, unfold.u + Math.min(delta, 0.05) / UNFOLD); // tests set it
     const u = unfold.u;
     if (cover.current) cover.current.rotation.z = coverAngle(u);

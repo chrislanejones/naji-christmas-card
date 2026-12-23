@@ -84,7 +84,7 @@ christmas-card/
 │   │   ├── rideCamera.ts   the camera down there with him
 │   │   ├── yard.ts         all he can knock about, and putting it back
 │   │   └── Land, Light, Snow, Words, Depth, Ease, Lost (.tsx)
-│   ├── show.ts             the clock's times, and what Replay, Close and the rest do to it
+│   ├── show.ts             the clock's times, and what Restart and the rest do to it
 │   ├── director.ts         the camera shots, worked out from his run
 │   ├── explore.ts          the ground's height and what is solid
 │   ├── quality.ts          how much a device gets, with device.ts and steady.ts

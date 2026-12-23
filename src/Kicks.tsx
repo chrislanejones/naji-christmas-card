@@ -1,7 +1,7 @@
 // Snow (and on the road, dirt) kicked up by his hooves: firm little clods that fly back from the hoof and fall,
 // and a low puff of powder that hangs a moment. The page only says where and when a hoof struck, 8 numbers each,
 // and the shader works out every flake from that: dots, so no triangles, and nothing sent per flake.
-// It runs on the card's clock (show.t), so a still frame or a replay shows the same snow.
+// It runs on the card's clock (show.t), so a still frame or a restart shows the same snow.
 import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
 import { BufferGeometry, ShaderMaterial, Vector3, Vector4 } from "three";
@@ -120,7 +120,7 @@ export function Kicks({ feet, ground, onStep, press, inside }: Props) {
     material.uniforms.uTime.value = t;
     material.uniforms.uScale.value = tall / (2 * Math.tan(((camera as { fov?: number }).fov ?? 40) * (Math.PI / 360)));
     material.uniforms.uMost.value = Math.min(90, tall * (level === 0 ? 0.04 : 0.08));
-    // A replay or a skip back: forget the old snow.
+    // A restart or a skip back: forget the old snow.
     if (t < state.last - 0.05) for (const s of where) s.w = -99;
     state.last = t;
     const g = ground.current;

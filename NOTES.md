@@ -25,9 +25,9 @@ What's left: [docs/whats-left.md](docs/whats-left.md).
 | Naji | The real one, with his Santa hat and red blanket, lit live |
 | Farm | Baked in Blender, the U road, snow falling over the board (none over the table), cut off at the board's edges |
 | Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky, Naji (the horse) and the cats" |
-| Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, Meet Naji, About, Save card. All squares, icon over word, in one row at the top right with the sound buttons last. On upright phones Replay, Explore and Meet Naji run along the bottom, and on any phone Save card is in About only (its first page) |
+| Buttons | On the greeting: Explore, Meet Naji, About, Restart, Save card, and Music last. While the show plays: Restart, Skip to greeting, Music. Restart goes back to the closed card, which waits to be opened again. All squares, icon over word, in one row at the top right; on upright phones two rows of three by the thumb |
 | Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Phones have a second pad to look around, and Reset view between the two. Riding on, the view also rights itself. Down backs him up slowly. He bumps into trees, the trough and the barn, stops at the fence round the card's edge, hops the striped rail, and knocks the hay over. Visit the barn, in the hint, stands him at the red rope in front of Grandma's nativity, seen from just behind his ears, with one line under it; riding, looking or dragging goes on from there. Back to card or Escape |
-| Save card | The greeting as a clean JPG, upright or wide like the screen (`src/Save.tsx`; `public/card-tall.jpg` and `card-wide.jpg`, fetched only when pressed). Phones get their share sheet, where Save Image puts it in Photos; everything else downloads it |
+| Save card | The card on paper, as a PDF of three Letter pages: the greeting, Chris and Becky, and Naji (`src/Save.tsx`; `public/christmas-card.pdf`, about 0.9 MB, fetched only when pressed). Phones get their share sheet, with Print and Save to Files; everything else downloads it. `node tools/print.mjs` makes it again, needed when the words change |
 | Meet Naji | The camera comes down close to Naji and turns round him: a thumb, a mouse, two fingers sideways on a trackpad, the red stick on a ThinkPad (with its middle button) or the arrow keys. Pinch or scroll to come closer. If he is still running he turns an ear to you at once, pulls up, turns his head and breathes out at you; Back to card and he gallops on. The view turns slowly by itself, once he has said hello, until touched (not with reduced motion). Back to card or Escape |
 | About | Fourteen short pages that never scroll, from Chris and Becky and how it was made to About Naji, turned with square Back, Previous and Next buttons or the arrow keys. It is on the card itself: the view goes white, the farm goes, and the board's right half turns over onto the left with the battery and the chip on its underside (only for looks). The camera pans, tilts and zooms in on the right page it uncovers, where About is. Phones, tablets and small windows skip all that (`handheld` in `src/device.ts`): white, then the page |
 | Text-message preview | `public/preview.jpg`, 1200 × 630 |
@@ -214,7 +214,7 @@ Playwright in Chromium, on a laptop, without a real graphics card (SwiftShader).
 | Enter and Space open it once | Pass |
 | Close goes back to the same cover, focus too | Pass |
 | Skip lands on the greeting | Pass |
-| Replay twice starts from the top | Pass |
+| Restart twice starts from the top | Pass |
 | Panels open, close, and give focus back | Pass |
 | The greeting is in the page as text | Pass |
 | Reduced motion opens on the greeting | Pass |
@@ -263,7 +263,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
 | Slopes | His body stays stiff and tips to suit all four legs, and each foot goes to the ground under it (`src/legs.ts`) | The same, but riding on Low he tips with the hill in one piece |
 | Bushes | He steps on them: they go flat with a puff of snow and spring back (`src/bushes.ts`) | The same |
 | His bored twitch | Standing still, his head goes once round like a joystick, back almost to the saddle, then he is himself again (`src/twitch.ts`). At random, 3 to 6 and a half minutes apart, and it stops at once if he is asked to go | The same |
-| Hoofprints | One where each hoof lands, in the show and in Explore, none in the barn (`src/Prints.tsx`). The last 640 stay, and a replay starts with fresh snow | Medium: the last 240. Slow: none |
+| Hoofprints | One where each hoof lands, in the show and in Explore, none in the barn (`src/Prints.tsx`). The last 640 stay, and a restart starts with fresh snow | Medium: the last 240. Slow: none |
 | Vapor | His breath, and off the open water (`src/Vapors.tsx`) | Medium: his breath. Slow: none |
 | Speed | After about a second and a half of straight galloping he goes up to 40% faster | One gallop |
 | The striped rail | He takes the hop by himself when he is near it and heading for it, lined up between its X's | He goes over it only if he lines himself up |
@@ -291,7 +291,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
   close behind him (`glance` in `src/world/rideCamera.ts` is how far you look away from there), and looking never steers him.
   A small push of the left pad is slower. To a side he goes round in a curve, straight back turns him round. On an upright phone the camera rides 9.7 m behind him, not 6.5 (`src/world/rideCamera.ts`), and goes back there after the barn or a tree has pushed it in.
 - **The water tank**, once tipped and empty, slides, spins and tumbles when he hits it (`kickTank` in `src/ice.ts`).
-- Replay goes back to the closed card, which opens again by itself.
+- Restart goes back to the closed card, which waits for a click.
 - Hills: `src/world/seat.ts` stands his front and back feet on the ground and eases the bumps.
   `src/Naji.tsx` shears him to the slope so his legs stay upright. Riding, he goes a little slower up
   hills and at full speed down. On fast devices each leg also reaches the ground under its own hoof (`reach`).
@@ -315,7 +315,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
 - `slim.mjs` turns the tank's water the right way up. Blender exports it facing down.
 
 Checked again after the pop-up, bumping, peel-back and slimming, the same day and the same way (no real
-graphics card): cover, Skip, Replay, Explore, How this was made, Close and open again, turning the
+graphics card): cover, Skip, Restart, Explore, How this was made, open again, turning the
 screen, reduced motion, failed download and Try again. All pass.
 
 Not checked yet:

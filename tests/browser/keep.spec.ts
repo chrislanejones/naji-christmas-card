@@ -1,4 +1,4 @@
-// Saving the card as a picture, and the music and sounds when a phone takes them away for a while.
+// The card as a PDF, and the music and sounds when a phone takes them away for a while.
 import { expect, test, type Page } from "@playwright/test";
 import { button } from "./helpers";
 
@@ -17,7 +17,7 @@ const about = async (page: Page) => {
   await button(page, "About").click();
   await expect(page.locator(".about")).toHaveAttribute("data-shown", "true");
 };
-const picture = async (page: Page) => {
+const printed = async (page: Page) => {
   const [file] = await Promise.all([page.waitForEvent("download"), button(page, "Save Christmas card").click()]);
   return file.suggestedFilename();
 };
@@ -25,7 +25,7 @@ const picture = async (page: Page) => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true });
 
-  test("hands the picture to the phone, says nothing when that is called off, and downloads it when it can't", async ({ page }) => {
+  test("hands the PDF to the phone, says nothing when that is called off, and downloads it when it can't", async ({ page }) => {
     await page.addInitScript(() => {
       const w = Object.assign(window as unknown as Shared, { shared: [], answer: "" });
       Object.assign(navigator, {
@@ -37,7 +37,7 @@ test.describe("on a phone", () => {
       });
     });
     let picked = "";
-    page.on("request", (r) => void (/card-(tall|wide)\.jpg/.test(r.url()) && (picked = r.url())));
+    page.on("request", (r) => void (/christmas-card\.pdf/.test(r.url()) && (picked = r.url())));
     let downloads = 0;
     page.on("download", () => downloads++);
     await about(page);
@@ -45,7 +45,7 @@ test.describe("on a phone", () => {
     await button(page, "Save Christmas card").click();
     await expect.poll(async () => (await shared()).length).toBe(1);
     expect((await shared())[0].size).toBeGreaterThan(10_000);
-    expect(picked).toContain("card-tall");
+    expect(picked).toContain("christmas-card.pdf");
     await page.evaluate(() => ((window as unknown as Shared).answer = "AbortError"));
     await button(page, "Save Christmas card").click();
     await expect.poll(async () => (await shared()).length).toBe(2);
@@ -53,18 +53,14 @@ test.describe("on a phone", () => {
     expect(downloads).toBe(0);
     await expect(button(page, "Save Christmas card")).toBeVisible();
     await page.evaluate(() => ((window as unknown as Shared).answer = "NotAllowedError"));
-    expect(await picture(page)).toMatch(/\.jpg$/);
-    await page.setViewportSize({ width: 700, height: 390 });
-    await page.evaluate(() => ((window as unknown as Shared).answer = ""));
-    await button(page, "Save Christmas card").click();
-    await expect.poll(() => picked).toContain("card-wide");
+    expect(await printed(page)).toMatch(/\.pdf$/);
   });
 });
 
-test("downloads the picture where nothing can be shared, and says so when it won't come", async ({ page }) => {
+test("downloads the PDF where nothing can be shared, and says so when it won't come", async ({ page }) => {
   await about(page);
-  expect(await picture(page)).toMatch(/\.jpg$/);
-  await page.route("**/card-*.jpg", (route) => route.abort());
+  expect(await printed(page)).toMatch(/\.pdf$/);
+  await page.route("**/christmas-card.pdf", (route) => route.abort());
   await button(page, "Save Christmas card").click();
   await expect(page.locator(".about .save")).toContainText("Try again");
 });

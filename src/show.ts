@@ -48,9 +48,9 @@ export const show: Show = { t: 0, state: "closed", manual: false };
 
 /**
  * Opening the card: 0 shut (its cover standing a little open) to 1 lying open. Wall time, before
- * the show's clock starts (see card.ts). `hold` is how long it stays shut first (Replay). Here so the page can reset it without loading three.js.
+ * the show's clock starts (see card.ts). Here so the page can reset it without loading three.js.
  */
-export const unfold = { u: 0, hold: 0 };
+export const unfold = { u: 0 };
 
 /**
  * About: it all dissolves to white and the farm goes, then the board's right half (taped, not glued) turns over onto the
@@ -87,19 +87,10 @@ export function skipShow() {
   show.t = TIME.end;
 }
 
-/** Back to the closed card: it lies there shut for a moment, then swings open again by itself. */
-export function replayShow() {
-  peel.u = 0; // if the camera was still on its way back from About
-  unfold.u = 0;
-  unfold.hold = 0.9;
-  show.t = 0;
-  show.state = "waiting";
-}
-
+/** Restart: back to the closed card, which waits for a click. */
 export function closeShow() {
   show.t = 0;
   show.state = "closed";
-  unfold.hold = 0;
   peel.on = false;
   peel.u = 0;
 }
