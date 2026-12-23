@@ -9,7 +9,7 @@ import { Bar, ShutBar } from "./page/Bar";
 import { Cover } from "./page/Cover";
 import { Boundary, Fallback } from "./page/Fallback";
 import { flow, pictured, shut, type Place } from "./page/flow";
-import { MeetHint, restartRideHint, RideHint, StillOffer } from "./page/Hints";
+import { MeetHint, restartHints, RideHint, StillOffer } from "./page/Hints";
 import { useFade } from "./page/useFade";
 import { useMusic } from "./page/useMusic";
 import { Pad, ResetView } from "./Pad";
@@ -40,6 +40,9 @@ const GREETING = "Merry Christmas from Chris, Becky, Naji (the horse) and the ca
 // For tests and the video recorder: the card's clock, from the browser console.
 if (import.meta.env.DEV) Object.assign(window, { cardShow: show, cardTime: TIME });
 
+type HintState = "up" | "over" | "closed";
+const again = (hint: HintState): HintState => (hint === "closed" ? hint : "up");
+
 /** `name` goes on the cover, and `from` under it. Either may be empty. */
 export function App({ name, from }: { name: string; from: string }) {
   const [now, step] = useReducer(flow, has3D, shut);
@@ -51,9 +54,9 @@ export function App({ name, from }: { name: string; from: string }) {
   const [sounds, setSounds] = useState(true); // hooves, wind and the rest, wherever you are down with him: on until they turn it off
   const [barn, setBarn] = useState(false); // the sign, the portrait, the TV and the ball: fetched the first time you ride
   const [noNativity, setNoNativity] = useState(false);
-  const [rideHint, setRideHint] = useState(true);
+  const [rideHint, setRideHint] = useState<HintState>("up");
   const [padUsed, setPadUsed] = useState(false);
-  const [meetHint, setMeetHint] = useState(true);
+  const [meetHint, setMeetHint] = useState<HintState>("up");
   const [found, setFound] = useState({ words: "", n: 0 }); // the big words after a treat or the ice bucket
   const hush = () => setFound((last) => ({ ...last, words: "" }));
 
@@ -119,6 +122,10 @@ export function App({ name, from }: { name: string; from: string }) {
     opener.current = pressed;
     if (!all) skipped.current = true; // off before the end
     step({ type: "go", place: to });
+    // How to get about, for 15 seconds, unless they have put it away.
+    restartHints();
+    if (to === "explore") setRideHint(again);
+    if (to === "meet") setMeetHint(again);
     // With no 3D the picture card turns over instead, which style.css does.
     if (to === "about" && !failed) peel.on = true;
     if (to === "about" && failed && calm) step({ type: "arrived" });
@@ -186,7 +193,7 @@ export function App({ name, from }: { name: string; from: string }) {
   const onNoNativity = useCallback(() => setNoNativity(true), []);
   const onHopeless = useCallback(() => step({ type: "hopeless" }), []);
   const onLooked = useCallback(() => {
-    restartRideHint();
+    restartHints();
     step({ type: "looked" });
   }, []);
 
@@ -257,12 +264,12 @@ export function App({ name, from }: { name: string; from: string }) {
           <div className="riding">
             {news}
             {now.looking && <p className="quiet-line">This was the Christmas display in Grandma’s front yard.</p>}
-            {rideHint && !now.offer && !now.looking && !now.fading && (
+            {rideHint === "up" && !now.offer && !now.looking && !now.fading && (
               <RideHint
                 riding={padUsed}
                 onBarn={barn && !noNativity ? visitBarn : undefined}
                 onGone={(byHand) => {
-                  setRideHint(false);
+                  setRideHint(byHand ? "closed" : "over");
                   if (byHand) backToCard.current?.focus();
                 }}
               />
@@ -286,9 +293,9 @@ export function App({ name, from }: { name: string; from: string }) {
         {meeting && (
           <div className="riding">
             {news}
-            {meetHint && !now.offer && <MeetHint
+            {meetHint === "up" && !now.offer && <MeetHint
               onGone={(byHand) => {
-                setMeetHint(false);
+                setMeetHint(byHand ? "closed" : "over");
                 if (byHand) backToCard.current?.focus();
               }}
             />}

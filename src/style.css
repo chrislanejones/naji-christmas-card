@@ -196,9 +196,9 @@ button {
   height: 24px;
 }
 
-/* As the pen starts "cats": a slow ring round Explore, twenty times, or until it is pressed. */
+/* As the pen starts "cats": a slow ring round Explore, five times, or until it is pressed. */
 .bar button[data-ring="true"] {
-  animation: ring 1.2s ease-in-out 20;
+  animation: ring 1.2s ease-in-out 5;
 }
 
 @media (prefers-reduced-motion: reduce) {

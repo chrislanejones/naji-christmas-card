@@ -1,17 +1,18 @@
-// How to ride him, and how to look round him: each goes away by itself 20 seconds after it first showed, or with its x.
+// How to ride him, and how to look round him: each shows for 15 seconds every time you go there, until its x is pressed.
+// You can ride about meanwhile.
 import { Gamepad2, Rotate3d, Snail, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { level } from "../quality";
 
-const HINT = 20_000; // ms
-/** When each one goes. Leaving and coming back doesn't start it over. */
+const HINT = 15_000; // ms
+/** When each one goes. */
 const until: Record<string, number> = {};
 
 /** `byHand`: with its x, so the button that had the focus has gone. */
 type Gone = (byHand: boolean) => void;
 
-/** He has been looking at the nativity, and the hint wasn't there: now it has its 20 seconds. */
-export const restartRideHint = () => void delete until.ride;
+/** From the start again: you have just gone there, or he has been looking at the nativity and the hint wasn't there. */
+export const restartHints = () => Object.keys(until).forEach((name) => delete until[name]);
 
 function Hint({ name, icon, children, onGone }: { name: string; icon: ReactNode; children: ReactNode; onGone: Gone }) {
   const gone = useRef(onGone);
@@ -35,7 +36,7 @@ function Hint({ name, icon, children, onGone }: { name: string; icon: ReactNode;
 export function RideHint({ riding, onBarn, onGone }: { riding: boolean; onBarn?: () => void; onGone: Gone }) {
   const things = level === 0 ? "" : onBarn ? " Knock the hay around and visit the hens." : " Go knock the hay around!";
   return (
-    <Hint name="ride" icon={<Gamepad2 aria-hidden="true" />} onGone={onGone}>
+    <Hint name={riding ? "look" : "ride"} icon={<Gamepad2 aria-hidden="true" />} onGone={onGone}>
       <span className="click">Arrow keys to ride, down to back up, down and a side to turn round.{things}</span>
       <span className="tap">{riding ? `Hold the right pad to look around.${things}` : "Push the left pad up to walk."}</span>
       {onBarn && (
