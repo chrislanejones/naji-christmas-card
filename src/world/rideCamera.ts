@@ -6,7 +6,6 @@
 import type { OrbitControls } from "@react-three/drei";
 import type { ComponentRef } from "react";
 import { Quaternion, Vector3, type PerspectiveCamera } from "three";
-import { cut } from "../cut";
 import { device } from "../device";
 import type { Farmland } from "../explore";
 import type { Drive, Riding } from "../Naji";
@@ -21,19 +20,27 @@ export type Controls = ComponentRef<typeof OrbitControls>;
 /** A touch screen: the view follows him all by itself, and looking around is calmer. */
 const THUMBS = device.touch;
 
-/** The camera's angle, down here. */
-const FOV = 45;
+/** The camera's angle, down here, and how much wider it is in the barn, where there is no room to stand back. */
+const FOV = 45, WIDER = 15;
 /** How far up the view tips in the barn: nearly straight up. */
 const TIPS = 1.15;
 /** The second pad pushed all the way: how far the view goes round him, down on him from above, lower, and tipped up out of doors. */
 const LOOK = { round: 2.9, down: 0.75, up: 0.3, tip: 0.3 };
 
+/** As close as you can bring it to him yourself, riding. */
+const CLOSEST = 2.5;
+
 type Now = { dt: number; aspect: number; calm: boolean; explore: boolean; visit: boolean; looking: boolean; onLooked?: () => void };
 type Parts = { him: Drive; me: Riding; ground: Ground; barn: BarnSpot; atRope: () => boolean };
 
 export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
-  const middle = new Vector3(), eye = new Vector3(), free = new Vector3(), aim = new Vector3();
+  const middle = new Vector3(), eye = new Vector3(), free = new Vector3(), aim = new Vector3(), wished = new Vector3();
   let aimed = false; // it is down here with him, so it goes on from where it was
+  /** Where it would ride with nothing in its way, from him. A wall or a tree only holds it for as long as it is there. */
+  const wish = new Vector3();
+  let handled = true; // you have moved it yourself since, so it goes on from where you left it
+  let held = false; // something is in its way
+  const was = new Vector3(), slip = new Vector3(); // where it was, from him, and what is left of a jump
   /** How far behind him it rides, and the screen and the scene that was for. */
   let away = { far: 6.5, aspect: 0, visit: false };
 
@@ -47,8 +54,8 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
   let tipped = 0; // how far the view is tipped up, to see the rafters and up into the tower
   let lookedUp = false; // with the pad, so the view comes down again once it is let go
 
-  /** The barn: how much the view is its own in there, how far it is cut open, and seconds since it was in the way. */
-  const room = { in: 0, open: 0, clear: 9 };
+  /** The barn: how much the view is its own in there. */
+  const room = { in: 0 };
 
   // Meet Naji, and the rope.
   let turning = false; // it goes round him by itself, until you do
@@ -69,21 +76,20 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
     cam.fov = tall ? 62 : 48;
     cam.updateProjectionMatrix();
     cam.lookAt(aim.set(to.x, y + (tall ? -0.45 : 0.62), to.z));
-    cut(cam.position, him.at);
-    room.open = 0;
     glide = { k: 0, at: cam.position.clone(), turn: cam.quaternion.clone(), fov: cam.fov, own: new Vector3(), ownTurn: new Quaternion() };
     aimed = false;
   }
 
   /** The view backs off to where it rides, by its own reckoning, and what you see comes along gently. */
   function glideOn(cam: PerspectiveCamera, g: NonNullable<typeof glide>, { dt, calm, explore }: Now) {
+    const own = cam.fov;
     g.k = calm || !explore ? 1 : Math.min(1, g.k + dt / 0.9);
     g.own.copy(cam.position);
     g.ownTurn.copy(cam.quaternion);
     const w = smoother(g.k);
     cam.position.lerpVectors(g.at, g.own, w);
     cam.quaternion.slerpQuaternions(g.turn, g.ownTurn, w);
-    cam.fov = g.fov + (FOV - g.fov) * w;
+    cam.fov = g.fov + (own - g.fov) * w;
     cam.updateProjectionMatrix();
     if (g.k === 1) glide = null;
   }
@@ -177,13 +183,12 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
 
   /**
    * Touch screens: the second pad looks round him and up for as long as it is held, a drag while he goes for a moment longer.
-   * Says where the view would have been without it, while the pad is held.
    */
   function lookAway(cam: PerspectiveCamera, target: Vector3, { dt, calm }: Now) {
-    const held = look.x !== 0 || look.z !== 0;
+    const pushed = look.x !== 0 || look.z !== 0;
     const { round, up } = from(cam, target);
-    if (held || (!dragging && (me.effort < 0.05 || performance.now() - draggedAt > 1200))) {
-      const k = calm ? 1 : part(dt, held ? 7 : 4), most = 5 * dt; // up is up: the camera sinks, and then the view tips
+    if (pushed || (!dragging && (me.effort < 0.05 || performance.now() - draggedAt > 1200))) {
+      const k = calm ? 1 : part(dt, pushed ? 7 : 4), most = 5 * dt; // up is up: the camera sinks, and then the view tips
       const by = (-look.x * LOOK.round - glance.round) * k;
       glance.round += calm ? by : Math.max(-most, Math.min(most, by));
       glance.up += ((look.z > 0 ? look.z * LOOK.down : look.z * LOOK.up) - glance.up) * k;
@@ -195,22 +200,17 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
     const to = Math.min(1.25, Math.max(0.08, up + glance.up));
     glance.up = to - up;
     orbitTo(cam, target, round + glance.round, to);
-    return held ? { round, up } : null;
   }
 
-  /** Out of the snow, the barn and the trees. `under`: how much you look up at the rafters, which is only from inside. */
-  function keepClear(cam: PerspectiveCamera, target: Vector3, land: Farmland, under: number, visit: boolean) {
-    if (visit && inBarn(land)) land.indoors(cam.position);
-    else {
-      if (under > 0) {
-        land.indoors(free.copy(cam.position));
-        cam.position.lerp(free, under);
-      }
+  /** Out of the snow, the barn's walls and the trees. With him in the barn it stays in there, or looks in through the doorway. */
+  function keepClear(cam: PerspectiveCamera, target: Vector3, land: Farmland, visit: boolean) {
+    land.see(him.at, cam.position);
+    if (!inBarn(land)) {
       // Just as far in as it needs to be: whole steps made the picture hop.
       free.copy(cam.position);
       const blocked = (k: number) => {
         const { x, z } = cam.position.lerpVectors(free, target, k);
-        return (visit && land.inBarn(x, z, 0.3)) || land.inTree(x, z);
+        return land.inTree(x, z);
       };
       let clear = 0;
       while (clear < 0.95 && blocked(clear)) clear += 0.05;
@@ -228,15 +228,20 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
     if (cam.position.y < low) cam.position.y = low; // off the farm there is no height (NaN), and this is false
   }
 
-  /** The barn opens where it is in the way, whether he is in it or behind it. */
-  function openBarn(cam: PerspectiveCamera, land: Farmland, inside: boolean, under: number, { dt }: Now, atOnce: boolean) {
-    const { x, z } = cam.position, dx = him.at.x - x, dz = him.at.z - z;
-    let between = inside;
-    for (let i = 0; i < 12 && !between; i++) between = land.inBarn(x + (dx * i) / 12, z + (dz * i) / 12, 0.4);
-    room.clear = between ? 0 : room.clear + dt;
-    room.open = Math.min(1, Math.max(0, atOnce && between ? 1 : room.open + (room.clear < 0.25 ? dt : -dt) / 0.45));
-    const w = smoother(room.open), all = Math.hypot(dx, dz) + 0.5;
-    cut(cam.position, him.at, w > 0 ? all + (0.45 + 3 * under - all) * w : undefined);
+  /** With a wall close behind him the view goes up and looks over his back, not into it. */
+  function overHim(cam: PerspectiveCamera) {
+    const near = Math.hypot(cam.position.x - him.at.x, cam.position.z - him.at.z);
+    cam.position.y = Math.max(cam.position.y, him.at.y + 2.2 * Math.min(1, Math.max(0, (2.8 - near) / 0.8)));
+  }
+
+  /** When a wall or the doorway makes it jump, it goes from where the view was, gently, to where it goes on. */
+  function noJumps(cam: PerspectiveCamera, target: Vector3, { dt }: Now, atOnce: boolean) {
+    aim.subVectors(cam.position, target);
+    if (atOnce) slip.set(0, 0, 0);
+    else if (aim.distanceTo(was) > 0.5) slip.add(was).sub(aim);
+    slip.multiplyScalar(1 - part(dt, 7));
+    was.copy(aim);
+    cam.position.add(slip);
   }
 
   /** Tips the view up, and level again once he is out of the barn, or off he goes. */
@@ -264,22 +269,29 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
     const wanted = (outside + (near - outside) * room.in) * (1 - under) + 1.5 * under;
     const usual = Math.atan2(1.1 + outside * 0.25 - (middle.y - him.at.y), outside * 0.97), high = usual + (0.5 - usual) * room.in; // how high up behind him it starts
 
+    if (aimed && !visit && !handled && !dragging) cam.position.copy(target).add(wish);
+    handled = false;
     if (aimed) comeAlong(cam, target, now);
     else start(cam, target, wanted, now);
     if (!dragging) dropBack(cam, target, wanted, dt);
     swingBack(cam, target, wanted, high, now);
     if (visit) goRound(cam, target, dt);
     else getBehind(cam, target, high, now);
-    const own = THUMBS && !visit ? lookAway(cam, target, now) : null;
-    if (land) keepClear(cam, target, land, under, visit);
+    if (THUMBS && !visit) lookAway(cam, target, now);
+    wish.subVectors(cam.position, target);
+    if (land) keepClear(cam, target, land, visit);
+    if (!visit) {
+      if (under < 0.5) overHim(cam);
+      held = cam.position.distanceTo(wished.copy(wish).add(target)) > 0.05;
+      noJumps(cam, target, now, atOnce);
+      cam.fov = FOV + WIDER * room.in;
+      cam.updateProjectionMatrix();
+    }
     controls.update();
-    if (land && !visit) openBarn(cam, land, inside, under, now, atOnce);
-    else cut(cam.position, him.at);
     if (THUMBS) {
       const { round, up } = from(cam, target);
       glance.lastRound = round;
       glance.lastUp = up;
-      if (own) Object.assign(glance, { round: turnTo(own.round, round), up: up - own.up }); // a wall may have stopped it sooner
     }
     tip(cam, inside, now);
   }
@@ -308,21 +320,20 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
       if (g) glideOn(cam, g, now);
     },
 
-    /** Back to the card: the next time it starts afresh, and the barn is whole again. */
-    leave(cam: PerspectiveCamera) {
+    /** Back to the card: the next time it starts afresh. */
+    leave() {
       aimed = false;
       glide = null;
-      room.open = 0;
-      cut(cam.position, him.at);
     },
 
     // What you do with a mouse or a finger on the picture itself.
-    grab: () => void (dragging = true),
+    grab: () => void (dragging = handled = true),
     /** Let go. How far off you have left it is how far it rides from now on. */
     drop(controls: Controls | null) {
       dragging = false;
+      handled = true;
       draggedAt = performance.now();
-      if (controls && aimed && room.in < 0.1) away.far = controls.object.position.distanceTo(controls.target);
+      if (controls && aimed && !held && room.in < 0.1) away.far = Math.max(CLOSEST, controls.object.position.distanceTo(controls.target));
     },
     /** Dragging: once the view is as low as it goes, it tips up from there, but only in the barn. `up`: how much of the picture's height. */
     drag(controls: Controls | null, up: number) {
@@ -333,6 +344,7 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
     /** Sideways scrolling goes round him. */
     roll(controls: Controls | null, round: number) {
       turning = false;
+      handled = true;
       if (controls && round) circle(controls.object, controls.target, round, 0);
     },
   };

@@ -3,7 +3,6 @@
 // past, turn over as they fall, and shatter. Slow devices have them too, but there they stay put.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
-import { cutAt } from "./cut";
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Euler, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3 } from "three";
 import { AIR, air } from "./air";
 import type { Bits } from "./Bits";
@@ -33,7 +32,7 @@ function strip() {
 
 function makeIcicles(list: Hung[]) {
   const material = new ShaderMaterial({
-    uniforms: { uAir: air, uCut: cutAt },
+    uniforms: { uAir: air },
     vertexShader: /* glsl */ `
       varying vec2 vAt;
       varying vec3 vWorld;
@@ -55,7 +54,6 @@ function makeIcicles(list: Hung[]) {
     fragmentShader: /* glsl */ `
       ${AIR}
       uniform float uAir;
-      uniform vec4 uCut; // the part of the barn that is left out (cut.ts)
       varying vec2 vAt;
       varying vec3 vWorld;
       varying vec3 vSide;
@@ -75,7 +73,6 @@ function makeIcicles(list: Hung[]) {
         return mix(c, vec3(0.90, 0.95, 0.99), smoothstep(0.0, 0.5, -way.y));
       }
       void main() {
-        if (dot(uCut.xyz, vWorld) + uCut.w < 0.0) discard;
         float v = vAt.y, tall = vSize.x, own = vSize.z, down = v * tall;
         // Its outline: thick at the foot, long and thin below, with the ripples real ones have, about a centimeter
         // and a half apart, and a round drop at the end. It hangs a little crooked.

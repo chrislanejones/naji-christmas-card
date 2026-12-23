@@ -12,6 +12,7 @@ import { level } from "./quality";
 /** The barn from naji_route.py: length along the aisle, width, the aisle's half-width (meters). */
 const BARN_SIZE = [5.6, 6.905, 1.253]; // since tools/barn.mjs
 const STALLS = [[-1.95, -0.45]]; // the opening along the aisle to his own stall. The other one is the nativity's, with a rope across it: he stays out
+const TV = { u: 1.72, deep: 1.2 }; // where the TV stands along the aisle, and how far out from the wall the camera stays there (BarnTv.tsx)
 const BODY = 0.45; // about half his width, plus a little
 const EDGE = 1.2; // keep this far in from the edge of the farm's ground
 const TIGHT = 0.8; // and behind the barn, where there is just room between it and the fence
@@ -50,8 +51,8 @@ export type Farmland = {
    * along them. If there is no room at all he stays as he was, at `from`. True if a wall touched him.
    */
   keepOut: (from: Stance, to: Stance) => boolean;
-  /** Brings the camera inside the barn walls (or its open doorway), for when he is in there. */
-  indoors: (eye: { x: number; y: number; z: number }) => void;
+  /** Brings the camera to where no wall of the barn is between it and him: in there with him, or through the open doorway. */
+  see: (him: { x: number; z: number }, eye: { x: number; y: number; z: number }) => void;
   /** In among a tree's branches (for the camera too). */
   inTree: (x: number, z: number) => boolean;
   /**
@@ -158,15 +159,36 @@ export function makeFarmland(ground: Mesh, data: SceneData, field?: Mesh): Farml
     const left = STALLS.some(([from, to]) => u > from + BODY - 0.1 && u < to - BODY + 0.1) ? 0.9 - width / 2 : BODY - aisle;
     return v > left && v < right && u > -length / 2 + 0.6;
   };
-  const indoors = (eye: { x: number; y: number; z: number }) => {
-    const { u, v } = local(eye.x, eye.z);
-    // Straight behind him through the doorway is fine. Otherwise stay inside the walls.
-    const door = u > length / 2 - 0.3 && Math.abs(v) < aisle - 0.25;
-    const nu = door ? u : Math.min(length / 2 - 0.3, Math.max(0.35 - length / 2, u));
-    const nv = Math.min(width / 2 - 0.35, Math.max(0.35 - width / 2, v));
-    eye.x = bx + nu * cos - nv * sin;
-    eye.z = bz - (nu * sin + nv * cos);
-    eye.y = Math.min(2.3, eye.y);
+  const see = (him: { x: number; z: number }, eye: { x: number; y: number; z: number }) => {
+    const h = local(him.x, him.z), e = local(eye.x, eye.z), front = length / 2, inside = Math.abs(h.u) < front && Math.abs(h.v) < width / 2;
+    let { u, v } = e;
+    // Do they see each other through the big doorway?
+    const through = () => {
+      const k = (front - h.u) / (u - h.u);
+      return (inside || h.u > front) && k > 0 && k < 1 && Math.abs(h.v + (v - h.v) * k) < aisle - 0.1;
+    };
+    let door = through();
+    if (inside ? !door : door) {
+      u = Math.min(front - 0.3, Math.max(0.35 - front, u));
+      const tv = Math.min(1, Math.max(0, (1.7 - Math.abs(u - TV.u)) / 0.7)); // not in behind the TV
+      v = Math.min(width / 2 - 0.35 - TV.deep * tv, Math.max(0.35 - width / 2, v));
+      door = through();
+    } else if (inside) return void (eye.y = Math.min(2.3, eye.y));
+    if (!inside && !door) {
+      [u, v] = [e.u, e.v];
+      // He is outside, and no wall may come between: up to the first one, seen from him.
+      let clear = 1;
+      for (let i = 1; i <= 40 && clear === 1; i++) {
+        const a = h.u + ((e.u - h.u) * i) / 40, b = h.v + ((e.v - h.v) * i) / 40, deep = Math.max(Math.abs(a) - front, Math.abs(b) - width / 2);
+        if (deep < 0.3 && deep < Math.max(Math.abs(h.u) - front, Math.abs(h.v) - width / 2)) clear = (i - 1) / 40;
+      }
+      if (clear === 1) return;
+      u = h.u + (e.u - h.u) * clear;
+      v = h.v + (e.v - h.v) * clear;
+    }
+    eye.x = bx + u * cos - v * sin;
+    eye.z = bz - (u * sin + v * cos);
+    if (inside || door) eye.y = Math.min(2.3, eye.y);
   };
 
   // The trough and the trailer's sides are thick lines: [x1, z1, x2, z2, half their thickness].
@@ -438,5 +460,5 @@ export function makeFarmland(ground: Mesh, data: SceneData, field?: Mesh): Farml
   };
   /** How far along the trailer a spot is, or null for off it. */
   const alongTrailer = (x: number, z: number) => (onTrailer(x, z) === null ? null : bedOwn(x, z)[0]);
-  return { height, allowed, roomy, alongTrailer, onTrailer: (x: number, z: number) => onTrailer(x, z) !== null, inBarn, inTree, indoors, putDown, moveTrough, guide, keepOut, pushOut, hop };
+  return { height, allowed, roomy, alongTrailer, onTrailer: (x: number, z: number) => onTrailer(x, z) !== null, inBarn, inTree, see, putDown, moveTrough, guide, keepOut, pushOut, hop };
 }

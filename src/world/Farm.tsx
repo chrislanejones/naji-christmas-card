@@ -149,7 +149,7 @@ export function Farm({ calm, made, explore, visit, looking, onLooked, barn, tabl
       cardCamera.forget();
       return;
     }
-    rideCamera.leave(cam);
+    rideCamera.leave();
     if (cardCamera.step(cam, orbit.current, { width, height, calm })) invalidate();
   }, -1);
 
@@ -273,7 +273,7 @@ export function Farm({ calm, made, explore, visit, looking, onLooked, barn, tabl
         enablePan={false}
         enableDamping={false}
         // Riding: close behind him, all the way round. The greeting: a little drag either way.
-        minDistance={visit ? 1.9 : explore ? 2.5 : 6}
+        minDistance={visit ? 1.9 : explore ? 0.4 : 6} // riding, the barn's walls bring it in close; you can only come to 2.5 (rideCamera.ts)
         maxDistance={visit ? 10 : explore ? 13 : 18}
         minPolarAngle={down ? 0.25 : 0.05}
         maxPolarAngle={visit ? 1.6 : explore ? 1.4 : 0.95}
