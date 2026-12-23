@@ -229,11 +229,13 @@ keep up with. It uses nothing from this card or three.js, so it can go into othe
 | 55 and up | After 12 smooth seconds one step comes back: snow and shadow first, then sharpness. If that was too much, it waits twice as long next time, up to 4 minutes |
 | 40 to 54 | Stays as it is |
 | 30 to 39 | A little less sharp: 2, 1.75, 1.5, 1.25, 1 pixels for each one on the page |
-| 20 to 29 | Less sharp, half the falling snow and snow bits, and no neighbors: the mountains and the trees stay |
-| Under 20 | Also nothing in the background, only sky and snow, his shadow every second frame, and no lens flare or hoof shades |
+| 20 to 29 | Less sharp, half the falling snow and snow bits, and the neighbors plainer |
+| Under 20 | Also no neighbors and nothing in the background, only sky and snow, his shadow every second frame, and no lens flare or hoof shades |
 
 - The hens, his breath, the ice, the hay and the trees always stay.
 - A new scene, loading, another tab and turning the phone don't count. Nor does the odd slow frame.
+- Three hitches of 100 ms or more in five seconds do count, however good the average is. If easing off didn't help, it is undone.
+- Under 15 with everything left out, for ten seconds: it offers the still card, once.
 - Some phones hold the screen to 30 to save the battery. Drawing less doesn't help there, so it notices and puts it all back.
 - `src/quality.ts` guesses only how sharp to start: 2, 1.5 or 1.
 - The TV, sign and ball come for everyone when Explore is pressed, except with data saver on.

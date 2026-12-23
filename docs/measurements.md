@@ -1,4 +1,86 @@
-# Before and after the clean-up
+# Before and after: easing off, and simpler shapes
+
+12-23-2026. "Before" is commit `2578d6c`. All of it on the same cloud computer without a graphics card (Chromium 1243,
+SwiftShader, 4 cores of a 2.1 GHz Xeon, plugged in), at 960 × 600 and one dot for each pixel. **These times are not what a
+visitor gets.** They only compare one version with another.
+
+## What each frame draws
+
+`node tests/measure.mjs http://localhost:5173/ out.json 0`, the same ride three times for each version, everything shown. The shadow is part of each number.
+
+| Place | Draws, before | After | Triangles, before | After |
+|---|---|---|---|---|
+| Barn, close | 101 | 85 | 164,601 | 130,785 |
+| Whole farm | 107 | 99 | 170,830 | 145,562 |
+| Hay | 96 | 79 | 162,943 | 128,991 |
+| Hill, close | 102 | 85 | 169,995 | 136,031 |
+| Greeting | 94 | 76 | 161,799 | 122,943 |
+| Explore, standing | 110 | 97 | 171,363 | 138,176 |
+| Explore, riding | 110 | 97 | 171,506 | 138,188 |
+| Meet Naji | 107 | 95 | 169,885 | 143,738 |
+
+His shadow went from 50,361 triangles in 17 draws to 33,407 in 9. What is left is all his. Pictures, shapes held and shader programs are the same or fewer.
+
+## Frame times
+
+Middle of three runs, in ms.
+
+| Place | Middle frame, before | After | Slowest 5%, before | After | Slowest 1%, before | After | Worst gap, before | After |
+|---|---|---|---|---|---|---|---|---|
+| Barn, close | 204 | 194 | 266 | 290 | 266 | 290 | 274 | 297 |
+| Whole farm | 154 | 160 | 186 | 195 | 191 | 201 | 219 | 215 |
+| Hay | 182 | 182 | 261 | 239 | 261 | 239 | 284 | 250 |
+| Hill, close | 189 | 182 | 256 | 222 | 256 | 225 | 359 | 238 |
+| Greeting | 156 | 145 | 203 | 184 | 205 | 200 | 220 | 207 |
+| Explore, standing | 194 | 198 | 229 | 252 | 229 | 252 | 242 | 263 |
+| Explore, riding | 195 | 191 | 245 | 204 | 257 | 220 | 305 | 230 |
+| Meet Naji | 201 | 200 | 254 | 259 | 254 | 259 | 264 | 265 |
+
+- Every frame here is over 100 ms, so the counts over 50 and 100 ms a minute are simply the number of frames. There were no gaps over 400 ms in either version.
+- One version differs from itself by up to 60 ms from run to run, more than the two differ. None is 10% slower in the slowest 5%.
+
+## What each change saves
+
+Too small to see through that, so each was compared inside one frozen frame, at 480 × 300, drawn turn about with and without it.
+
+| | Without it, with it | Faster in |
+|---|---|---|
+| Neighbors as plain copies (the first step down) | 39.7, 38.5 ms | 48 of 60 pairs |
+| No neighbors (the second) | 39.8, 38.0 ms | 51 of 60 |
+| Hens, wheelbarrow and the rest drawn only where they can be seen | 40.8, 39.6 ms | 43 of 60 |
+| His shadow left out of a frame (every other one, at the second step) | 74.4, 60.4 ms | 40 of 40 |
+| Mountains painted or not (the second step) | 73.0, 72.9 ms, 1.0 between pairs | 29 of 40 |
+| Six martins gone altogether | 60.3, 60.5 ms | 17 of 40, so nothing |
+| Round trees, bushes and posts gone altogether | 57.2, 57.2 ms | 18 of 40, so nothing |
+| Trailer gone altogether | 57.4, 59.5 ms | 17 of 40, so nothing |
+
+So the martins, the trees and the trailer were left alone. The outhouse wasn't measured.
+
+## Easing off
+
+Frame times fed to `src/steady.ts` (`tests/unit/quality.test.ts`):
+
+| | Before | After |
+|---|---|---|
+| A hitch of 120 or 500 ms every second or so, smooth in between | Nothing happened | One step down, compared, and undone if it didn't help |
+| One hitch of 500 ms, or time in another app | Nothing | Nothing |
+| 18 frames a second, then 60 | Down, and back | Down, and back a step at a time |
+| Held to 30 to save the battery | Noticed, all put back | The same |
+
+Going down and up a step while riding made no hitch: the worst frame of the 25 after was 94 to 131 ms, against 96 to 104 before.
+
+## Round and round
+
+- Opened, ridden, About and closed ten times: 79 shapes, 36 pictures, 70 programs, 34 frame callbacks and 9 listeners after every one.
+- Five minutes of riding: level from the third minute (84 shapes, 37 pictures, 73 programs, 81 MB).
+- The recorder from the clean-up (below) says that where Naji and the camera are, every sound and every page are the same as before at every moment of its 12 runs. Only the list of shapes and the pictures differ, as they should.
+
+## Not checked
+
+- A real phone, a real graphics card, Safari and Firefox. All phone checks are Chromium at a phone's size, with touches made by the test.
+- Battery and heat. The times of the very first opening and the first Explore, before anything is stored.
+
+# Before and after the clean-up (the version before that)
 
 The code was reorganized on 12-22-2026 without changing the card. These are the checks that say so. "Before" is commit
 `ac5e009`.

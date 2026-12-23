@@ -45,8 +45,8 @@ pnpm dev
 | `pnpm build` | Puts the finished site in `dist` |
 | `pnpm typecheck` and `pnpm lint` | Check the code |
 | `pnpm test` | Unit tests: the clock, where you are, his run, riding, the ground, putting the farm back, easing off |
-| `pnpm test:browser` | The whole card in Chromium, by keyboard, mouse and touch, with failures and leaks. Once first: `pnpm exec playwright install chromium` |
-| `node tests/measure.mjs` | Counts draws, triangles and frame times, with `pnpm dev` running |
+| `pnpm test:browser` | The whole card in Chromium, by keyboard, mouse and touch, on six phone sizes, with failures and leaks. Once first: `pnpm exec playwright install chromium` |
+| `node tests/measure.mjs` | Counts draws, triangles, frame times and hitches, with `pnpm dev` running |
 
 ## How it is made
 
@@ -54,7 +54,8 @@ pnpm dev
 - Naji and the farm were modeled in Blender. The firs, leaves, feathers, buckles and snow are drawn by code while the card
   opens, so they add nothing to download but the code itself.
 - The songs are traditional carols. The other sounds, from hooves to hens, are made in the browser.
-- Every device gets the whole card. If frames get slow, it draws a little less sharp, then with less snow and background, and brings it back when it can (`src/steady.ts`).
+- Every device gets the whole card. If frames get slow, it draws a little less sharp, then with less snow and a plainer background, and brings it back when it can (`src/steady.ts`). If that is not enough, it offers a still picture.
+- It counts visits with Google Analytics, without the names or the codes in the links (`src/count.ts`).
 - It works with a keyboard, a mouse or two thumbs, and it keeps still if your device asks for less motion.
 
 ## Where things are
@@ -82,11 +83,12 @@ christmas-card/
 │   │   ├── cardCamera.ts   the camera in the show
 │   │   ├── rideCamera.ts   the camera down there with him
 │   │   ├── yard.ts         all he can knock about, and putting it back
-│   │   └── Land, Light, Snow, Words, Depth, Ease (.tsx)
+│   │   └── Land, Light, Snow, Words, Depth, Ease, Lost (.tsx)
 │   ├── show.ts             the clock's times, and what Replay, Close and the rest do to it
 │   ├── director.ts         the camera shots, worked out from his run
 │   ├── explore.ts          the ground's height and what is solid
 │   ├── quality.ts          how much a device gets, with device.ts and steady.ts
+│   ├── count.ts            counts visits, and never says whose
 │   ├── Naji.tsx            the horse, with gaits.ts, legs.ts, alive.ts, ears.ts, strands.ts ...
 │   ├── Hens.tsx, Trailer.tsx, Outhouse.tsx ...   one file for each thing on the farm
 │   └── sound.ts            the songs, and every other sound made from nothing
@@ -99,7 +101,7 @@ christmas-card/
 └── docs/
     ├── architecture.md     how it fits together, the frame order, who owns what
     ├── object-inventory.md everything on the farm and what it costs
-    ├── measurements.md     before and after the clean-up
+    ├── measurements.md     before and after each big change
     └── adr/                decisions, and why
 ```
 

@@ -4,7 +4,7 @@
 |---|---|
 | Try it on more real phones: an iPhone, and Safari | It has run on a Pixel 5. Every other check was on a computer without a graphics card |
 | A real screen reader | The accessibility rules find nothing, but nobody has listened to it yet |
-| Simplify the shapes | [object-inventory.md](object-inventory.md) says where to begin, and what to leave alone |
+| Measure on a phone what the round trees, martins, trailer and outhouse cost | Without a graphics card, leaving them out altogether saved nothing ([measurements.md](measurements.md)), so they were left as they are |
 
 ## Known
 

@@ -46,6 +46,10 @@ flowchart TD
 | `src/world/ground.ts` | The ground's height and what is solid, worked out once and shared (`src/explore.ts` does the sums) |
 | `src/world/files.ts` | The farm's files in the 3D scene, and letting them go for "Try again" |
 | `src/quality.ts` | How much of the card a device gets |
+| `src/steady.ts` | Decides, from frame times alone, when to take something away and when to give it back |
+| `src/world/Ease.tsx` | Times the frames for it, and passes on what it says |
+| `src/count.ts` | Counts visits with Google Analytics, only on the real address. It never tells whose card it is |
+| `src/world/Lost.tsx` | Notices when the graphics chip lets go for good |
 
 ## Each frame, in this order
 
@@ -84,6 +88,7 @@ farm's directions by where the camera is.
 | Explore | Goes on | From where he stands, at rest | All of it | The hint, for what is left of its 20 seconds |
 | Close | 0 | At the barn | All of it | The cover, with the focus. Files stay |
 | Try again | 0 | New | New | The files are dropped and fetched again |
+| View still card | Stops with the farm | New next time | All of it | The picture card, with "Back to the moving card" |
 
 ## Files and who lets them go
 
@@ -111,6 +116,34 @@ Three separate questions, all answered in `src/quality.ts`:
 
 A finger as the pointer says how the card is steered, not how fast the device is: it only asks more before starting at full
 sharpness, and halves his shadow's picture. Reduced motion is separate from all of this. It is what someone asked for.
+
+### Easing off
+
+The numbers are at the top of `src/steady.ts`. It looks for two different things:
+
+- **Slow all the time**: the average over two seconds. Sharpness goes first, then snow and background.
+- **Hitches that keep coming back**: three gaps of 100 ms or more in five seconds. The average hides these.
+
+One thing is taken away at a time. After a hitch it waits a second, then compares five seconds with the five before. If that
+didn't help, it gives it back and waits 30 seconds before the next try, then twice as long. A single hitch, a hidden tab,
+a new scene and a turned phone don't count. While developing, `cardEaseLog` in the console says what it did and why.
+
+| `eased.cut` | What is different |
+|---|---|
+| 0 | Nothing |
+| 1 | Half the snow. The neighbors are their plain copies (1,877 triangles, not 7,346), which stand in the same place |
+| 2 | No neighbors, mountains or far trees. His shadow is drawn every second frame. No lens flare or hoof shades |
+
+Nothing here ever turns off riding, the greeting or "Visit the barn".
+
+### When it can't be used at all
+
+At the lowest sharpness and `cut` 2, and still under 15 frames a second for ten seconds, a small "View still card" is offered,
+once a visit. It never goes there by itself. The picture card is also what shows when the farm can't load, there is no 3D,
+or the graphics chip lets go for more than five seconds. "Try again" is there for what might work a second time.
+
+The page lies within the phone's safe area already, because `index.html` doesn't ask for `viewport-fit=cover`. So nothing
+adds padding for the notch, or it would count twice.
 
 ### Room for more hints later
 
