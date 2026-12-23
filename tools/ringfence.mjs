@@ -1,6 +1,6 @@
 // One plain fence for the whole farm: two brown boards round the edge of the card, like the one round the far red barn
 // (src/house.ts). Every other fence comes out, with its shadow in the ground's picture and its icicles. Where the field's
-// fence had its gap, Naji hops a striped rail on two wooden X's. Run it last, after snow.mjs:
+// fence had its gap, Naji hops a striped pipe on two wooden X's. Run it last, after snow.mjs:
 //
 //   node ringfence.mjs [../public]
 //
@@ -55,7 +55,7 @@ console.log("old fences:", old.length, "triangles out");
 // ---------------------------------------------------------------- the new wood
 /** The sun is in its colors already: it comes from -x and +z. */
 const linear = (hex) => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
-const POST = linear("#6a5140"), RAIL = linear("#7a5f4b"), WHITE = linear("#f2efe6"), RED = linear("#c8202c"), WOOD = linear("#b3a273");
+const POST = linear("#6a5140"), RAIL = linear("#7a5f4b"), WHITE = linear("#f2efe6"), RED = linear("#c8202c"), WOOD = linear("#b3a273"), DARK = linear("#4a4a4c");
 const SUN = [-0.453, 0.665, 0.593].map((v) => v / Math.hypot(0.453, 0.665, 0.593));
 const pos = [], color = [], pop = [], tris = [];
 const LOW = -1, SPAN = 8; // heights in a byte, as in slim.mjs and src/pop.ts
@@ -104,7 +104,7 @@ corners.forEach(([x0, z0], i) => {
 });
 const ring = tris.length / 3;
 
-/** The jump, where the field's fence had its gap: a white rail with red stripes and icicles under it, resting in two X's. */
+/** The jump, where the field's fence had its gap: a white pipe with a red stripe round it and icicles under it, resting in two X's. */
 const [g1, g2] = scene.spots.gapPosts, MID = (g1[0] + g2[0]) / 2, Z = g1[2], HALF = 1.38, ENDS = 1.2, CROSS = 0.24, REST = 0.43, LEAN = 0.84, TOP = 0.66;
 const rods = []; // for its shadow: from, to, how thick
 turn = 0.62;
@@ -122,19 +122,41 @@ turn = 0.62;
     quad([P(-1, d), P(1, d), P(1, c), P(-1, c)], WOOD);
     rods.push([P(0, p(0, 0)), P(0, p(TOP, 0)), t * 1.1]);
   }
-  // Square, with slanting stripes: each length of paint is its own piece, so no color lies on another.
-  const STRIPES = 7, WIDE = 0.075, step = (HALF * 2) / STRIPES, cuts = [-HALF];
-  for (let k = 0; k < STRIPES; k++) { const m = -HALF + step * (k + 0.5); cuts.push(m - WIDE / 2, m + WIDE / 2); }
-  cuts.push(HALF);
-  const ringAt = (k) => [[-r, r], [-r, -r], [r, -r], [r, r]].map(([up, z]) => [MID + cuts[k] + (k > 0 && k < cuts.length - 1 ? up * 0.35 : 0), y + REST + up, Z + z]);
-  for (let k = 0; k < cuts.length - 1; k++) {
-    const [a, b] = [ringAt(k), ringAt(k + 1)];
-    for (let s = 0; s < 4; s++) quad([a[(s + 1) % 4], b[(s + 1) % 4], b[s], a[s]].reverse(), k % 2 ? RED : WHITE);
+  // A round PVC pipe with a red stripe wound round it. Each length of paint is its own piece, so no color lies on another.
+  const AROUND = 12, TURNS = 6, WIDE = 0.3, step = (HALF * 2) / TURNS; // WIDE: how much of it is red
+  const out = (s) => { const a = (s / AROUND) * Math.PI * 2; return [0, Math.cos(a), Math.sin(a)]; };
+  const on = (x, s, far = r) => { const n = out(s); return { p: [MID + x, y + REST + n[1] * far, Z + n[2] * far], n }; };
+  /** Shaded round, not flat: each point has the light of its own side. */
+  const round = (points, paint) => {
+    const base = pos.length;
+    for (const { p, n } of points) {
+      const light = 0.74 + 0.62 * Math.max(0, n.reduce((sum, c, i) => sum + c * SUN[i], 0));
+      pos.push(p);
+      color.push(paint.map((q) => Math.min(1, q * light)));
+      pop.push([(foot - LOW) / SPAN, turn]);
+    }
+    for (let k = 2; k < points.length; k++) tris.push(base, base + k - 1, base + k);
+  };
+  const inside = (x) => Math.min(HALF, Math.max(-HALF, x));
+  for (let s = 0; s < AROUND; s++) for (let k = -1; k < TURNS; k++) for (const [from, to, paint] of [[0, WIDE, RED], [WIDE, 1, WHITE]]) {
+    const x = (part, side) => inside(-HALF + step * (k + part + side / AROUND));
+    const [a, b, c, d] = [x(from, s), x(to, s), x(to, s + 1), x(from, s + 1)];
+    if (b - a < 1e-6 && c - d < 1e-6) continue; // past the end of the pipe
+    round([on(a, s), on(d, s + 1), on(c, s + 1), on(b, s)], paint);
   }
-  const [a, b] = [ringAt(0), ringAt(cuts.length - 1)];
-  quad([a[1], a[0], a[3], a[2]], WHITE);
-  quad([b[0], b[1], b[2], b[3]], WHITE);
+  // Its ends are open: a white rim, and dark inside.
+  for (const e of [-1, 1]) {
+    const flat = (s, far) => ({ ...on(e * HALF, -e * s, far), n: [e, 0, 0] }), all = Array.from({ length: AROUND }, (_, s) => s);
+    for (const s of all) round([flat(s, r), flat(s, r * 0.78), flat(s + 1, r * 0.78), flat(s + 1, r)], WHITE);
+    round(all.map((s) => flat(s, r * 0.78)).reverse(), DARK);
+  }
   rods.push([[MID - HALF, y + REST, Z], [MID + HALF, y + REST, Z], r * 1.1]);
+}
+for (let k = ring * 3; k < tris.length; k += 3) { // the pipe's sides must face out, or you look into it
+  const [a, b, c] = [0, 1, 2].map((q) => pos[tris[k + q]]), u = b.map((v, i) => v - a[i]), v = c.map((w, i) => w - a[i]);
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], my = heightAt(MID, Z) + REST;
+  const mid = [0, 1, 2].map((i) => (a[i] + b[i] + c[i]) / 3), far = Math.hypot(mid[1] - my, mid[2] - Z), end = Math.abs(mid[0] - MID) > HALF - 1e-6;
+  if (far < 0.0625 && (end ? n[0] * (mid[0] - MID) : n[1] * (mid[1] - my) + n[2] * (mid[2] - Z)) < 0) throw new Error("A side of the pipe faces in.");
 }
 console.log("ring fence:", posts, "posts,", spans, "lengths of two boards,", ring, "triangles; jump:", tris.length / 3 - ring);
 

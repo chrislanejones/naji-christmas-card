@@ -122,7 +122,7 @@ The barn is not from Blender any more: `src/barn.ts` builds it as the page loads
 
 `tools/ringfence.mjs` (last of all, since 12-23-2026) takes every old fence out, with its shadow and its icicles, and puts
 one plain fence round the edge of the card: two brown boards, like the one round the far red barn. It also makes the striped
-rail on two X's that Naji hops. Together 744 triangles, where the old fences had 1,230, and one draw and one picture less.
+rail on two X's that Naji hops: a round PVC pipe with a red stripe wound round it. Together 1,002 triangles, where the old fences had 1,230, and one draw and one picture less.
 The fence stops nothing by itself: the card's edge already keeps Naji in (`EDGE` in `src/explore.ts`). Its shadow is drawn by
 the snow's shader (`RAILS` in `src/road.ts` has the same numbers as the tool).
 

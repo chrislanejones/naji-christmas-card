@@ -32,7 +32,7 @@ Several things share one mesh in `farm.glb`, so they are one draw together. A `_
 | Their leaves | `src/leaves.ts` | 3 | 1,986 | 1 | No | With the trees | No | From the trees |
 | Firs | `src/firs.ts` | 3 | 2,456 | 1 | Baked | Shiver | A circle each | `solid.trees` |
 | Bushes | `farm.glb` `Farm points` | 4 | about 2,500 | shared | Baked | He treads them flat | No | `src/bushes.ts` |
-| The fence, the striped rail, trough and the rest of that mesh | `farm.glb` `Farm points` | 34 posts, 40 boards | 580 fence, 164 rail | shared | The fence's by the snow's shader, the rest baked | The trough tips | The fence: the card's edge. The rail: circles at its X's | `spots.jump`, `spots.trough` |
+| The fence, the striped rail, trough and the rest of that mesh | `farm.glb` `Farm points` | 34 posts, 40 boards | 580 fence, 422 rail | shared | The fence's by the snow's shader, the rest baked | The trough tips | The fence: the card's edge. The rail: circles at its X's | `spots.jump`, `spots.trough` |
 | Hay bales | `farm.glb` tags, `src/bale.ts` | 13 | 4,470 | 1 | Baked | Tumble, break into 6 flakes of 12 each | He pushes them | `solid.bales`, by number |
 | Hen house and eggs | `farm.glb` `Farm hen yard` | 1 | 1,806 | 1 | Baked | No | A circle | `solid` |
 | Hens | `src/Hens.tsx`, `src/flock.ts` | 5 | 4,990 (was 10,200) | 1 | Casts, near him | Walk, peck, run | No | By number |
