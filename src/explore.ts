@@ -1,10 +1,11 @@
 // Where Naji may go in Explore: on the farm's own ground (its height from the "Farm ground"
-// mesh), not off its edge, and not through the barn's walls, the trees, the fences or the trough. The bushes he steps on (bushes.ts).
+// mesh), not off its edge, and not through the barn's walls, the trees or the trough. The fence stands along that edge, so nothing more is needed for it. The bushes he steps on (bushes.ts).
 // Everything he bumps into is a circle or a thick line on the ground plan, never the real shapes.
 import { sag, share } from "./sag";
 import { MARTINS, OUTHOUSE } from "./privy";
 import { isBush } from "./bushes";
 import { Vector3, type Mesh } from "three";
+import { INNER } from "./card";
 import type { SceneData } from "./scene";
 import { level } from "./quality";
 
@@ -13,7 +14,9 @@ const BARN_SIZE = [5.6, 6.905, 1.253]; // since tools/barn.mjs
 const STALLS = [[-1.95, -0.45]]; // the opening along the aisle to his own stall. The other one is the nativity's, with a rope across it: he stays out
 const BODY = 0.45; // about half his width, plus a little
 const EDGE = 1.2; // keep this far in from the edge of the farm's ground
-const TIGHT = 0.3; // and behind the barn
+const TIGHT = 0.8; // and behind the barn, where there is just room between it and the fence
+/** Half the striped rail he hops, up to its X's (tools/ringfence.mjs). */
+export const RAIL = 1.1;
 const CELL = 0.25;
 
 /** Where he stands and which way he faces. */
@@ -25,7 +28,7 @@ export type Farmland = {
   /** On the trailer or its ramp. */
   onTrailer: (x: number, z: number) => boolean;
   alongTrailer: (x: number, z: number) => number | null;
-  /** The step to where there is room to turn round, by a fence or in the barn. Null where there is room already. */
+  /** The step to where there is room to turn round, by a tree or in the barn. Null where there is room already. */
   roomy: (x: number, z: number) => { x: number; z: number } | null;
   /** The ground's height here, or NaN off the farm. */
   height: (x: number, z: number) => number;
@@ -56,17 +59,19 @@ export type Farmland = {
    * Says if it touched something, and if that was the water trough.
    */
   pushOut: (spot: { x: number; z: number }, radius: number, noTrough?: boolean) => false | "solid" | "trough";
-  /** How high his hop over the gap's low rail is here: 0 away from it. */
+  /** How high his hop over the striped rail is here: 0 away from it. */
   hop: (x: number, z: number) => number;
 };
 
-export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
-  // The ground's height on a grid, from its triangles (in world space: the file is quantized).
-  ground.updateWorldMatrix(true, false);
-  const pos = ground.geometry.getAttribute("position");
-  const index = ground.geometry.index;
-  const world: Vector3[] = [];
-  for (let i = 0; i < pos.count; i++) world.push(new Vector3().fromBufferAttribute(pos, i).applyMatrix4(ground.matrixWorld));
+export function makeFarmland(ground: Mesh, data: SceneData, field?: Mesh): Farmland {
+  // The ground's height on a grid, from its triangles (in world space: the file is quantized), and the plain snow's round it, to the card's edge.
+  const world: Vector3[] = [], order: number[] = [];
+  for (const mesh of field ? [ground, field] : [ground]) {
+    mesh.updateWorldMatrix(true, false);
+    const pos = mesh.geometry.getAttribute("position"), index = mesh.geometry.index, first = world.length;
+    for (let i = 0; i < pos.count; i++) world.push(new Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld));
+    for (let i = 0; i < (index ? index.count : pos.count); i++) order.push(first + (index ? index.getX(i) : i));
+  }
   let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
   for (const v of world) {
     minX = Math.min(minX, v.x);
@@ -74,11 +79,12 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     minZ = Math.min(minZ, v.z);
     maxZ = Math.max(maxZ, v.z);
   }
+  if (field) [minX, maxX, minZ, maxZ] = [Math.max(minX, INNER.x0), Math.min(maxX, INNER.x1), Math.max(minZ, INNER.z0), Math.min(maxZ, INNER.z1)];
   const nx = Math.ceil((maxX - minX) / CELL) + 1;
   const nz = Math.ceil((maxZ - minZ) / CELL) + 1;
   const grid = new Float32Array(nx * nz).fill(NaN);
-  const tris = index ? index.count / 3 : pos.count / 3;
-  const corner = (t: number, k: number) => world[index ? index.getX(t * 3 + k) : t * 3 + k];
+  const tris = order.length / 3;
+  const corner = (t: number, k: number) => world[order[t * 3 + k]];
   for (let t = 0; t < tris; t++) {
     const a = corner(t, 0), b = corner(t, 1), c = corner(t, 2);
     const det = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
@@ -94,7 +100,8 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
         const wb = ((c.z - a.z) * (x - c.x) + (a.x - c.x) * (z - c.z)) / det;
         const wc = 1 - wa - wb;
         if (wa < -1e-4 || wb < -1e-4 || wc < -1e-4) continue;
-        grid[j * nx + i] = wa * a.y + wb * b.y + wc * c.y;
+        const y = wa * a.y + wb * b.y + wc * c.y, had = grid[j * nx + i];
+        grid[j * nx + i] = had > y ? had : y; // the ground lies on the plain snow
       }
     }
   }
@@ -136,7 +143,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   };
   const onFarm = (x: number, z: number) => {
     // The barn's back corner comes close to the edge: there he may go nearer, to get round behind it.
-    const edge = x < bx && inBarn(x, z, 2) ? TIGHT : EDGE;
+    const edge = x < bx ? [2, 2.5, 3, 3.5].reduce((near, reach, i) => (near === EDGE && inBarn(x, z, reach) ? TIGHT + ((EDGE - TIGHT) * i) / 4 : near), EDGE) : EDGE;
     for (const [dx, dz] of [[0, 0], [edge, 0], [-edge, 0], [0, edge], [0, -edge]]) {
       if (Number.isNaN(height(x + dx, z + dz))) return false;
     }
@@ -162,9 +169,9 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     eye.y = Math.min(2.3, eye.y);
   };
 
-  // Rails and the trough are thick lines: [x1, z1, x2, z2, half their thickness].
+  // The trough and the trailer's sides are thick lines: [x1, z1, x2, z2, half their thickness].
   const [tx, , tz] = data.spots.trough as number[];
-  const lines = [...data.solid.rails.map((r) => [...r, 0.05]), [tx, tz - 0.32, tx, tz + 0.32, 0.42]];
+  const lines = [[tx, tz - 0.32, tx, tz + 0.32, 0.42]];
   if (bed) {
     // Its two long sides, ramp and all, and its front with the hitch: he goes on from behind and comes off the same way.
     const L = bed.long / 2, W = bed.wide / 2, line = (s1: number, w1: number, s2: number, w2: number, r: number) => lines.unshift([...bedSpot(s1, w1), ...bedSpot(s2, w2), r]);
@@ -240,23 +247,20 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     return false;
   };
   /**
-   * Near a fence (or a tree, the trailer, the barn's outside, the farm's edge) he turns to go along it, a little more the
+   * Near a tree, the trailer, the barn's outside or the farm's edge (where its fence is) he turns to go along it, a little more the
    * closer he is, and curls round its end by himself. Closer than he likes, he eases back out from it.
    * Only where he is counts, never what he bumped into a moment ago: that made him shake against the boards.
    */
-  const SIDE = 0.85, TIGHTER = 0.45, NOSE = 0.85; // how close his side comes (less at a gap or a tree), and how much further his chest reaches
+  const TIGHTER = 0.45, NOSE = 0.85; // how close his side comes, and how much further his chest reaches
   const circles = [...data.solid.circles.filter(([x, z]) => !isBush(x, z)), [OUTHOUSE.x, OUTHOUSE.z, OUTHOUSE.r], [MARTINS.x, MARTINS.z, MARTINS.r]]; // he steps on the bushes
-  type Skirt = { x1: number; z1: number; ex: number; ez: number; long: number; r: number; side: number; loose: [boolean, boolean]; what: "fence" | "barn" | "edge" };
+  type Skirt = { x1: number; z1: number; ex: number; ez: number; long: number; r: number; side: number; loose: [boolean, boolean]; what: "thing" | "barn" | "edge" };
   const skirted: Skirt[] = [];
-  const skirt = ([x1, z1, x2, z2]: number[], r: number, side: number, what: Skirt["what"] = "fence", loose: [boolean, boolean] = [false, false]) =>
+  const skirt = ([x1, z1, x2, z2]: number[], r: number, side: number, what: Skirt["what"] = "thing", loose: [boolean, boolean] = [false, false]) =>
     skirted.push({ x1, z1, ex: x2 - x1, ez: z2 - z1, long: Math.hypot(x2 - x1, z2 - z1), r, side, loose, what });
-  // The fences: not their posts, the rails cover those. A rail's end that joins nothing is the side of a gap.
-  const joins = (x: number, z: number, own: number) => data.solid.rails.some((r, i) => i !== own && Math.min(Math.hypot(r[0] - x, r[1] - z), Math.hypot(r[2] - x, r[3] - z)) < 0.3);
-  data.solid.rails.forEach((r, i) => skirt(r, 0, SIDE, "fence", [!joins(r[0], r[1], i), !joins(r[2], r[3], i)]));
   for (const [x, z, r] of circles) if (r > 0.2) skirt([x, z, x, z], r - 0.05, TIGHTER + 0.1);
   if (bed) {
     const L = bed.long / 2, W = bed.wide / 2;
-    for (const w of [-W, W]) skirt([...bedSpot(-L, w), ...bedSpot(L + bed.ramp - 0.2, w)], 0, TIGHTER, "fence", [false, true]);
+    for (const w of [-W, W]) skirt([...bedSpot(-L, w), ...bedSpot(L + bed.ramp - 0.2, w)], 0, TIGHTER, "thing", [false, true]);
     for (const w of [-W - 0.17, W + 0.17]) skirt([...bedSpot(-0.42, w), ...bedSpot(0.42, w)], 0.13, TIGHTER);
     skirt([...bedSpot(-L, 0), ...bedSpot(-2.3, 0)], 0.12, TIGHTER);
     if (level === 0) skirt([...bedSpot(L + bed.ramp - 0.2, -W), ...bedSpot(L + bed.ramp - 0.2, W)], 0, TIGHTER);
@@ -282,7 +286,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
   };
   // Which way he went when he met it, and for how many more frames he sticks to that.
   let turnedTo = 0, sticks = 0;
-  const alongFence = (at: Stance, goal: number) => {
+  const goAlong = (at: Stance, goal: number) => {
     let gx = Math.sin(goal), gz = Math.cos(goal), met = false;
     const fx = Math.sin(at.yaw), fz = Math.cos(at.yaw);
     const near = around(at.x, at.z, NOSE);
@@ -294,7 +298,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
       const wish = Math.abs(along) > 0.6 ? along : turnedTo || along + 0.6 * (fx * tx + fz * tz);
       const flat = Math.sqrt(1 - n.into ** 2);
       const go = (way: number) => [tx * way * flat - n.nx * n.into, tz * way * flat - n.nz * n.into];
-      const fits = ([x, z]: number[]) => near.every((o) => -(x * o.nx + z * o.nz) <= o.into + 0.4); // a slight bend in the fence is no corner
+      const fits = ([x, z]: number[]) => near.every((o) => -(x * o.nx + z * o.nz) <= o.into + 0.4); // a slight bend is no corner
       let way = wish < 0 ? -1 : 1;
       if (!fits(go(way)) && fits(go(-way))) way = -way; // out of a corner, not into it
       [gx, gz] = go(way);
@@ -330,7 +334,7 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
       const down = Math.cos(goal - bed.turn);
       return (Math.abs(down) > 0.3 ? down : Math.cos(at.yaw - bed.turn)) > 0 ? bed.turn : bed.turn + Math.PI;
     }
-    if (!inBarn(at.x, at.z, 0.2) || wall.ago > 20) return alongFence(at, goal);
+    if (!inBarn(at.x, at.z, 0.2) || wall.ago > 20) return goAlong(at, goal);
     const into = Math.sin(goal) * wall.x + Math.cos(goal) * wall.z;
     if (into >= -0.05) return goal;
     // Along the wall, whichever way is nearer to where he was going (or already faces, if square on).
@@ -408,15 +412,14 @@ export function makeFarmland(ground: Mesh, data: SceneData): Farmland {
     return touched;
   };
 
-  // The gap in the field fence has one low rail. He can't bump into it: he hops it, as in his run.
-  const [g1, g2] = data.spots.gapPosts as number[][];
+  // The striped rail. He can't bump into it, only into the X's at its ends: he hops it, as in his run.
+  const [jx, , jz] = data.spots.jump as number[];
   const hop = (x: number, z: number) => {
-    if (x < Math.min(g1[0], g2[0]) || x > Math.max(g1[0], g2[0])) return 0;
-    const near = Math.max(0, 1 - Math.abs(z - (g1[2] + g2[2]) / 2) / 1.6);
-    return 0.62 * near * near * (3 - 2 * near);
+    const near = Math.max(0, 1 - Math.abs(z - jz) / 1.6), over = Math.min(1, Math.max(0, (RAIL + 0.4 - Math.abs(x - jx)) / 0.5));
+    return 0.62 * near * near * (3 - 2 * near) * over * over * (3 - 2 * over);
   };
   const inTree = (x: number, z: number) => data.solid.trees.some(([tx, tz, r]) => Math.hypot(x - tx, z - tz) < r + 0.15);
-  /** Which way to step, and how far, to where there is room to turn round: off the fences, or in the barn to its open side. */
+  /** Which way to step, and how far, to where there is room to turn round: off what is near, or in the barn to its open side. */
   const roomy = (x: number, z: number) => {
     if (!inBarn(x, z, 0.4)) {
       const step = { x: 0, z: 0 };

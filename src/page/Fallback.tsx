@@ -9,10 +9,10 @@ export function Fallback({ canRetry, still, onRetry }: { canRetry: boolean; stil
     <div className="fallback">
       {picture && <picture>
         <source media="(max-aspect-ratio: 1/1)" srcSet={`${BASE}reveal-tall.webp`} />
-        <img src={`${BASE}reveal-wide.webp`} alt="“Merry Christmas from Chris, Becky, Naji and the cats” in red felt letters on a snowy hill." onError={() => setPicture(false)} />
+        <img src={`${BASE}reveal-wide.webp`} alt="“Merry Christmas from Chris, Becky, Naji (the horse) and the cats” in red felt letters on a snowy hill." onError={() => setPicture(false)} />
       </picture>}
       <p className="fallback-words">
-        Merry Christmas <span>from Chris, Becky, Naji and the cats</span>
+        Merry Christmas <span>from Chris, Becky, Naji (the horse) and the cats</span>
       </p>
       {canRetry ? <button onClick={onRetry}>{still ? "Back to the moving card" : "Try again"}</button> : <p className="fallback-note">This browser can’t show the 3D farm, so here’s the picture.</p>}
     </div>

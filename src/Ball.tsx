@@ -1,11 +1,11 @@
 // Naji's ball: a big horse ball in the card's colors, by the corner of the barn that faces the water tank.
-// He bumps it and it rolls: down hills, off fences, trees, bales and the barn, through the big doors, and
-// over the field's low rail if he hits it hard enough. A few numbers and no physics engine. Only the fastest
+// He bumps it and it rolls: down hills, off the fence, trees, bales and the barn, through the big doors, and
+// over the striped rail if he hits it hard enough. A few numbers and no physics engine. Only the fastest
 // devices fetch it, once Explore is pressed (treats() in quality.ts).
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, Quaternion, SphereGeometry, Vector3 } from "three";
-import type { Farmland } from "./explore";
+import { RAIL, type Farmland } from "./explore";
 import type { Hay } from "./hay";
 import { pop } from "./pop";
 import type { SceneData } from "./scene";
@@ -27,8 +27,7 @@ function makeGame(scene: SceneData) {
   const angle = scene.spots.barnAisle as number;
   const cos = Math.cos(angle), sin = Math.sin(angle);
   const home = new Vector3(bx + SPOT.u * cos - SPOT.v * sin, 0, bz - (SPOT.u * sin + SPOT.v * cos));
-  const [g1, g2] = scene.spots.gapPosts as number[][];
-  const railTop = (scene.spots.bottomRail as number[])[0] + 0.06;
+  const [jumpX, high, jumpZ] = scene.spots.jump as number[], railTop = high + 0.06;
 
   const at = home.clone();
   const speed = new Vector3();
@@ -55,10 +54,9 @@ function makeGame(scene: SceneData) {
     const x = at.x + dx, z = at.z + dz;
     probe.x = x;
     probe.z = z;
-    // The field's low rail: only a ball in the air clears it.
+    // The striped rail: only a ball in the air clears it.
     const low = at.y - R - land.height(at.x, at.z) < railTop;
-    const rail = g1[2];
-    if (low && x > g1[0] && x < g2[0] && Math.abs(z - rail) < R + 0.05) probe.z = rail + Math.sign(at.z - rail) * (R + 0.05);
+    if (low && Math.abs(x - jumpX) < RAIL + 0.28 && Math.abs(z - jumpZ) < R + 0.06) probe.z = jumpZ + Math.sign(at.z - jumpZ) * (R + 0.06);
     land.pushOut(probe, R);
     hay.block(probe, at.y - R, R);
     const px = probe.x - x, pz = probe.z - z;

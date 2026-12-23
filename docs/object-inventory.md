@@ -16,7 +16,7 @@ The hens and the wheelbarrow have been simplified since the first count, and the
 | Eyes | `naji.glb`, `src/breathes.ts` | 1 | 2,200 | 1 | Gets |
 | Buckles | `src/buckles.ts` | 1 | 1,812 | 2 | Casts, gets |
 | A small extra on him | `src/Naji.tsx` | 1 | 120 | 1 | Casts |
-| The greeting | `greeting.glb` | 1 | 10,032 | 1 | A painted one, 662 |
+| The greeting | `greeting.glb` | 1 | 12,316 | 1 | A painted one, 745 |
 
 ## The farm
 
@@ -32,10 +32,9 @@ Several things share one mesh in `farm.glb`, so they are one draw together. A `_
 | Their leaves | `src/leaves.ts` | 3 | 1,986 | 1 | No | With the trees | No | From the trees |
 | Firs | `src/firs.ts` | 3 | 2,456 | 1 | Baked | Shiver | A circle each | `solid.trees` |
 | Bushes | `farm.glb` `Farm points` | 4 | about 2,500 | shared | Baked | He treads them flat | No | `src/bushes.ts` |
-| Fence posts, trough and the rest of that mesh | `farm.glb` `Farm points` | unknown | about 440 | shared | Baked | The trough tips | Circles | `solid.circles`, `spots.trough` |
-| Fence rails | `farm.glb` `Farm boards` | 17 solid rails | 414 | 1 | Baked | No | A thick line each | `solid.rails`, `spots.gapPosts` |
+| The fence, the striped rail, trough and the rest of that mesh | `farm.glb` `Farm points` | 34 posts, 40 boards | 580 fence, 164 rail | shared | The fence's by the snow's shader, the rest baked | The trough tips | The fence: the card's edge. The rail: circles at its X's | `spots.jump`, `spots.trough` |
 | Hay bales | `farm.glb` tags, `src/bale.ts` | 13 | 4,470 | 1 | Baked | Tumble, break into 6 flakes of 12 each | He pushes them | `solid.bales`, by number |
-| Hen yard, hen house and eggs | `farm.glb` `Farm hen yard` | 1 | 2,622 | 1 | Baked | No | Rails and circles | `solid` |
+| Hen house and eggs | `farm.glb` `Farm hen yard` | 1 | 1,806 | 1 | Baked | No | A circle | `solid` |
 | Hens | `src/Hens.tsx`, `src/flock.ts` | 5 | 4,990 (was 10,200) | 1 | Casts, near him | Walk, peck, run | No | By number |
 | Ice on the tank | `farm.glb` `Farm ice`, `src/IceSheet.tsx` | 1 | 980 | 2 | No | Cracks, slides, spills | With the tank | `spots.trough` |
 | Milk jug | `src/jug.ts` | 1 | 1,120 | 1 | No | Floats, flies out | No | `JUG` in `src/ice.ts` |
@@ -44,7 +43,7 @@ Several things share one mesh in `farm.glb`, so they are one draw together. A `_
 | Its two bales | `src/bale.ts`, `src/load.ts` | 2 | 720 | 4 | Casts, gets | Tumble | He pushes them | Bales 13 and 14 |
 | Outhouse | `src/Outhouse.tsx` | 1 | 1,549 | 8 | Casts, gets | Rocks, its door claps | A circle | `src/privy.ts` |
 | Martin house and 6 birds | `src/Martins.tsx` | 1 and 6 | 6,064 | 3 | No | Birds fly off | The pole, a circle | `src/privy.ts` |
-| Icicles | `src/Icicles.tsx` | 161 | 322 | 1 | No | Break off | No | `icicles` in `scene.json` |
+| Icicles | `src/Icicles.tsx` | 126 | 252 | 1 | No | Break off | No | `icicles` in `scene.json` |
 | Nativity and its rope | `nativity.glb`, `src/Nativity.tsx` | 1 | 2,668 | 4 | No | No | He stays out of that stall | `src/Nativity.tsx` |
 | TV and cabinet | `src/BarnTv.tsx` | 1 | 650 | 3 | No | The screen | A circle | Corner of the barn |
 | Sign and portrait | `src/BarnSign.tsx` | 2 | 84 | 2 | No | No | No | In the barn |
@@ -53,7 +52,7 @@ Several things share one mesh in `farm.glb`, so they are one draw together. A `_
 | The other horse | `src/Friend.tsx` | 1 | about 770, not counted here | unknown | No | Grazes, calls | Can't get there | `src/Friend.tsx` |
 | Snow, breath, kicked-up snow, prints | shaders | 1,800 flakes and more | about 300 | 9 | No | All of it | No | |
 
-**Seen from where:** the barn, the round trees, the firs, the fences and the hay are in every shot of the show. The hens, the
+**Seen from where:** the barn, the round trees, the firs, the fence and the hay are in every shot of the show. The hens, the
 outhouse, the wheelbarrow, the trailer and the martin house are small in the show and close only in Explore. The nativity,
 the TV and the sign are only seen from in the barn.
 

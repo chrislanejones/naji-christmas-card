@@ -18,7 +18,7 @@ const CREAM = "#ece7da";
 const SNOW = "#eef2f6";
 const BOARD_SIDE = "#d9d4c6";
 
-/** Right where "Merry Christmas from Chris, Becky, Naji and the cats" writes itself in (the greeting's middle in
+/** Right where "Merry Christmas from Chris, Becky, Naji (the horse) and the cats" writes itself in (the greeting's middle in
  *  scene.json), and about as big as the words. */
 const WREATH = { x: 5.98, y: Y.inner + 0.05, z: -2, pixel: 13 / 400 };
 

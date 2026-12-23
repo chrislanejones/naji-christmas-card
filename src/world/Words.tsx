@@ -4,7 +4,7 @@ import { useLoader } from "@react-three/fiber";
 import { useLayoutEffect } from "react";
 import { MeshBasicMaterial, MultiplyBlending, NoColorSpace, ShaderMaterial, TextureLoader, type BufferAttribute, type BufferGeometry, type Mesh, type Texture } from "three";
 
-/** "Merry Christmas / from Chris, Becky, Naji and the cats", written in as the pen moves (write: 0 to 2). */
+/** "Merry Christmas / from Chris, Becky, Naji (the horse) and the cats", written in as the pen moves (write: 0 to 2). */
 export function Words({ file, shadeFile, write }: { file: string; shadeFile: string; write: { value: number } }) {
   const { scene } = useGLTF(file);
   const shadeMap = useLoader(TextureLoader, shadeFile) as Texture;

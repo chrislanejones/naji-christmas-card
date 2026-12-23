@@ -29,7 +29,7 @@ const EDGES = [
 const SHADE = 6;
 
 /** The ground's points again, but only the triangles near him are drawn: that is all his shadow can land on. */
-function nearGround(ground: Mesh) {
+function nearGround(ground: Mesh, copy: Mesh) {
   const whole = ground.geometry;
   const all = whole.getIndex()!;
   const near = new BufferGeometry();
@@ -52,8 +52,8 @@ function nearGround(ground: Mesh) {
     boxes[b + 3] = first ? point.z : Math.max(boxes[b + 3], point.z);
   }
   const last = { x: Infinity, z: Infinity };
+  copy.geometry = near;
   return {
-    near,
     /** Picks the triangles again once he has moved a meter. */
     follow({ x, z }: Vector3) {
       if (Math.hypot(x - last.x, z - last.z) < 1) return;
@@ -65,6 +65,7 @@ function nearGround(ground: Mesh) {
         for (let k = 0; k < 3; k++) index.array[n++] = all.getX(t * 3 + k);
       }
       near.setDrawRange(0, n);
+      copy.visible = n > 0;
       index.needsUpdate = true;
     },
   };
@@ -72,20 +73,21 @@ function nearGround(ground: Mesh) {
 
 /** The farm, with Blender's light painted in: shown as is, no live lighting. */
 export function Land({ file, trees, bales, road, barn, light, near, at }: { file: string; trees: number[][]; bales: Bale[]; road: number[][]; barn: BarnSpot; light: SceneData["barnLight"]; near: boolean; at: { current: Drive } }) {
-  const shade = useRef<ReturnType<typeof nearGround> | null>(null);
+  const shades = useRef<ReturnType<typeof nearGround>[]>([]);
   const { scene } = useGLTF(file);
   const catcher = useMemo(() => popUp(new ShadowMaterial({ color: new Color("#26324a"), opacity: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -16, clippingPlanes: EDGES }), "ground"), []);
   useFrame(() => {
-    shade.current?.follow(at.current.at);
+    for (const shade of shades.current) shade.follow(at.current.at);
     // Up high his long shadow would run across the words as he passes: keep only a trace of it.
     catcher.opacity = near ? 0.3 : 0.3 - 0.22 * smooth((show.t - TIME.rise) / (TIME.over - TIME.rise));
   });
   useLayoutEffect(() => {
-    let ground: Mesh | undefined;
+    const snow: Mesh[] = []; // the ground, and the plain snow between it and the fence
+    shades.current = [];
     const farm: Mesh[] = [], added: (Mesh | null)[] = [];
     scene.traverse((part) => {
       const mesh = part as Mesh;
-      if (mesh.userData.near) shade.current = mesh.userData.near as ReturnType<typeof nearGround>;
+      if (mesh.userData.near) shades.current.push(mesh.userData.near as ReturnType<typeof nearGround>);
       if (!mesh.isMesh || mesh.userData.painted) return;
       const old = mesh.material as MeshBasicMaterial;
       const kind = /ground/i.test(mesh.name) ? "ground" : /snow_?field/i.test(mesh.name) ? "field" : /hay/i.test(mesh.name) ? "hay" : /\bice\b|_ice/i.test(mesh.name) ? "ice" : "tagged";
@@ -106,21 +108,19 @@ export function Land({ file, trees, bales, road, barn, light, near, at }: { file
       // The shader moves the points, so the box three.js worked out from the file is no use.
       if (kind === "hay" || kind === "ice") mesh.frustumCulled = false;
       mesh.userData.painted = true;
-      if (/ground/i.test(mesh.name)) ground = mesh;
+      if (kind === "ground" || kind === "field") snow.push(mesh);
     });
     if (level > 0) added.push(...farm.map((mesh) => plantFirs(mesh, trees)), ...farm.map((mesh) => growLeaves(mesh, trees)));
     for (const mesh of added) if (mesh) scene.add(mesh);
     // Naji's shadow lands on a see-through copy of the ground.
-    if (ground && !ground.userData.catcher) {
-      const copy = ground.clone();
-      shade.current = nearGround(ground);
-      copy.geometry = shade.current.near;
+    for (const ground of snow) {
+      const copy = ground.clone(), near = nearGround(ground, copy);
+      shades.current.push(near);
       copy.material = catcher;
       copy.receiveShadow = true;
       copy.renderOrder = 1;
       copy.userData = { painted: true, catcher: true };
-      ground.userData.catcher = copy;
-      ground.userData.near = shade.current;
+      ground.userData.near = near;
       ground.parent?.add(copy);
     }
   }, [scene, catcher, road, trees, bales, barn, light]);

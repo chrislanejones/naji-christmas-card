@@ -36,6 +36,8 @@ test("opening, riding and closing again leaves nothing behind", async ({ page })
   for (let round = 0; round < ROUNDS; round++) {
     await page.locator(".cover").click();
     await press("Skip to greeting");
+    // Things out of the picture too, or one that is first seen in a later round looks like one too many.
+    await page.evaluate(() => (window as unknown as { cardScene: { traverse: (each: (part: { frustumCulled: boolean }) => void) => void } }).cardScene.traverse((part) => { part.frustumCulled = false; }));
     for (const place of ["Explore", "Meet Naji"]) {
       await press(place);
       await page.waitForTimeout(700);

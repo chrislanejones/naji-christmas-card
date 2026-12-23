@@ -4,7 +4,7 @@
 // The card lies open on the table. Most of the time the camera is the back camera, outside the
 // card past its bottom edge, so you see the whole farm on its board. It cuts in close now and
 // then (Naji at the barn door, coming round the hay, coming down the hill) and back out again,
-// so nobody gets seasick. As he hops the field fence the camera hovers up and over the words
+// so nobody gets seasick. As he hops the striped rail the camera hovers up and over the words
 // until it looks straight down on them, with his road round the edges of the picture.
 //
 // Places are written in Blender's map (x east, y north, z up, meters) with b(), because the
@@ -82,7 +82,7 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
   }
 
   function door(t: number, aspect: number, out: Shot) {
-    // In close at the barn, over the hen yard and high enough to see past its gate posts: its lights,
+    // In close at the barn, from high enough to see him come out: its lights,
     // then onto him as he comes out in his hat.
     out.at.copy(b(-4.5, -4.9, 2.9)).lerp(b(-5.0, -4.2, 2.9), smooth((t - 2.6) / 2.4));
     naji(t);
@@ -164,7 +164,7 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
       if (t > CUT.back2) backCam(t, aspect, out);
       if (t > CUT.hill) hill(t, aspect, out);
       if (t > CUT.back3) backCam(t, aspect, out);
-      // As he hops the fence: a slow hover up and over the words, straight down on them.
+      // As he hops the striped rail: a slow hover up and over the words, straight down on them.
       if (t > TIME.rise) mix(out, last, smoother((t - TIME.rise) / (TIME.over - TIME.rise)), false);
       return out;
     },

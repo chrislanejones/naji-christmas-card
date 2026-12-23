@@ -2,6 +2,7 @@
 // The shader finds the dirt in it by its color, makes its edges crisp, and lays grit, small stones and two worn
 // tracks over it, and a fine grain and a few glints over the snow. No triangles and nothing to download. Not on slow devices.
 import { LONG, WIDE as ACROSS } from "./barn";
+import { SUN } from "./air";
 import { GRAIN } from "./grain";
 import { DataTexture, DataUtils, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping, Vector4, type Material } from "three";
 import { level } from "./quality";
@@ -128,13 +129,37 @@ export function upClose<M extends Material>(material: M, part: "ground" | "field
       .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;")
       .replace("transformed = (spot -", "vSpot = spot;\n          transformed = (spot -");
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform sampler2D uGrain;\nuniform sampler2D uMiddle;\nuniform vec4 uBarn;\nuniform sampler2D uFloor;\n" + GRAIN)
+      .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform sampler2D uGrain;\nuniform sampler2D uMiddle;\nuniform vec4 uBarn;\nuniform sampler2D uFloor;\n" + GRAIN + FENCE)
       .replace(part === "ground" ? "#include <map_fragment>" : "#include <color_fragment>", part === "ground" ? GROUND : `#include <color_fragment>\n{ ${SNOW} }`);
   };
   const key = material.customProgramCacheKey();
   material.customProgramCacheKey = () => `${key}-close`;
   return material;
 }
+
+/** The fence round the farm (tools/ringfence.mjs has the same numbers): how far out it stands, its two boards, and its posts, `apart` along each side. */
+const RAILS = { x: 17.2, back: -15.5, front: 7.5, boards: [[0.42, 0.57], [0.87, 1.02]], tall: 1.16, half: 0.08, apart: [34.4 / 10, 23 / 7] };
+/** How far a meter of it throws its shadow, along x and z. */
+const [PAST_X, PAST_Z] = [-SUN.x / SUN.y, -SUN.z / SUN.y];
+const g = (n: number) => n.toFixed(4);
+/** One side's shadow: "up" is how high on the fence the sun is stopped for this spot, "along" where on that side. */
+const FENCE = /* glsl */ `
+  uniform float uPop; // how far the farm has popped up (pop.ts)
+  float fenceShade(float up, float along, float from, float to, float apart) {
+    float soft = 0.02 + fwidth(up) + 0.03 * up, k = abs(fract((along - from) / apart + 0.5) - 0.5) * apart, wide = 0.02 + fwidth(along) + 0.03 * up;
+    float board = ${RAILS.boards.map(([lo, hi]) => `smoothstep(${g(lo)} - soft, ${g(lo)} + soft, up) * (1.0 - smoothstep(${g(hi)} - soft, ${g(hi)} + soft, up))`).join(" + ")};
+    float post = (1.0 - smoothstep(${g(RAILS.half)} - wide, ${g(RAILS.half)} + wide, k)) * (1.0 - smoothstep(${g(RAILS.tall)} - soft, ${g(RAILS.tall)} + soft, up));
+    return up < 0.0 || along < from || along > to ? 0.0 : max(board, post);
+  }`;
+const FENCED = /* glsl */ `
+  {
+    vec4 up = vec4(vSpot.x + ${g(RAILS.x)}, vSpot.x - ${g(RAILS.x)}, vSpot.z - ${g(RAILS.front)}, vSpot.z - ${g(RAILS.back)}) / vec4(${g(PAST_X)}, ${g(PAST_X)}, ${g(PAST_Z)}, ${g(PAST_Z)});
+    vec4 along = vec4(vSpot.zz - up.xy * ${g(PAST_Z)}, vSpot.xx - up.zw * ${g(PAST_X)});
+    float shade = max(
+      max(fenceShade(up.x, along.x, ${g(RAILS.back)}, ${g(RAILS.front)}, ${g(RAILS.apart[1])}), fenceShade(up.y, along.y, ${g(RAILS.back)}, ${g(RAILS.front)}, ${g(RAILS.apart[1])})),
+      max(fenceShade(up.z, along.z, ${g(-RAILS.x)}, ${g(RAILS.x)}, ${g(RAILS.apart[0])}), fenceShade(up.w, along.w, ${g(-RAILS.x)}, ${g(RAILS.x)}, ${g(RAILS.apart[0])})));
+    diffuseColor.rgb *= 1.0 - shade * smoothstep(0.56, 0.8, uPop) * vec3(0.3, 0.25, 0.19);
+  }`;
 
 /** The colors here are square roots of the light, near enough to how they look on the screen. */
 const SNOW = /* glsl */ `
@@ -147,7 +172,7 @@ const SNOW = /* glsl */ `
   vec3 toEye = normalize(cameraPosition - vSpot);
   float turn = fract(dot(toEye, vec3(7.0, 5.0, 9.0)) + dot(floor(vSpot.xz * 9.0), vec2(0.37, 0.71)));
   look += white * smoothstep(0.35, 0.9, bits.a) * smoothstep(0.5, 0.0, abs(turn - 0.5) * 2.0) * 0.3;
-  diffuseColor.rgb = look * look;`;
+  diffuseColor.rgb = look * look;${FENCED}`;
 
 const GROUND = /* glsl */ `
   {

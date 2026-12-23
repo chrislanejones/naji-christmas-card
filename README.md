@@ -12,17 +12,17 @@ gallops round the snow and writes the greeting. Then you can take the reins and 
       <br><b>Meet Naji</b><br>He pulls up, looks round at you and breathes out. Snow settles on his back while he stands.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/readme/greeting.webp" alt="The farm from above, with Merry Christmas from Chris, Becky, Naji and the cats written in red icing on the snow">
+      <img src="docs/readme/greeting.webp" alt="The farm from above, with Merry Christmas from Chris, Becky, Naji (the horse) and the cats written in red icing on the snow">
       <br><b>The greeting</b><br>He gallops the words into the snow, in red icing with white sprinkles.
     </td>
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <img src="docs/readme/hens.webp" alt="Four hens, one of them barred black and white, in the snow by their little red hen house">
+      <img src="docs/readme/hens.webp" alt="Hens in the snow, with their footprints, by their little red hen house and a brown fence">
       <br><b>The hens</b><br>Five of them, with opinions. They scatter if he comes too fast.
     </td>
     <td width="50%" valign="top">
-      <img src="docs/readme/farm.webp" alt="Snowy hay bales by the lane, a trailer with its ramp down, a white farmhouse and mountains behind, and red letters in the snow">
+      <img src="docs/readme/farm.webp" alt="Snowy hay bales by the lane, a trailer with its ramp down, a white farmhouse and a silo behind, and red letters in the snow">
       <br><b>Explore</b><br>Knock over the hay, walk up the trailer's ramp, crack the ice, and look for the hidden treat.
     </td>
   </tr>

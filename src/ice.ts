@@ -167,7 +167,7 @@ export function stepTank(dt: number) {
 // ---------------------------------------------------------------- empty, and knocked about
 
 const TALL = 0.62;
-const TUB = 0.5; // how much room it takes against fences, trees and hay
+const TUB = 0.5; // how much room it takes against trees and hay
 const GRAVITY = 9.8;
 /** The empty tank: its middle, how it moves, how far it has rolled over its long side, and its spin. */
 const loose = { on: false, rest: 0, still: true, at: new Vector3(), speed: new Vector3(), roll: 0, rolling: 0, spin: 0 };

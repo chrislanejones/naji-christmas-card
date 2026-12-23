@@ -1,5 +1,5 @@
 // The farm pops up out of the card part by part: the ground, then the trees in a wave, the barn,
-// the bushes, the fences and the hay. tools/slim.mjs gives every point a hinge height and a turn in
+// the bushes, the fence and the hay. tools/slim.mjs gives every point a hinge height and a turn in
 // the order (the _POP attribute), so the whole farm still draws in the same few pieces.
 // Fast devices get a real pop-up book: everything swings up from lying flat, the barn as a folding
 // box, and rocks a little before it stands still. Elsewhere each part just grows up.
@@ -112,7 +112,7 @@ const BENT = BUSH_ORDER.map((order, i) => /* glsl */ `
             spot.y = foot + (spot.y - foot) * (1.0 - 0.84 * uBent[${i}].w);
           }`).join("");
 
-/** A tree he ran into: its top sways most. The barn and the fences by it come up at other times, so they stand still. */
+/** A tree he ran into: its top sways most. The barn comes up at other times, so it stands still. */
 const SHIVER = /* glsl */ `
           if (uShiver.w != 0.0 && _pop.y > 0.1 && _pop.y < 0.51 && abs(_pop.y - ${BARN.toFixed(2)}) > 0.003 && distance(spot.xz, uShiver.xy) < uShiver.z + 0.4) {
             float high = max(0.0, spot.y - (${LOW.toFixed(1)} + _pop.x * ${SPAN.toFixed(1)}));

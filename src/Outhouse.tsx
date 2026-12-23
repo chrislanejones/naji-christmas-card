@@ -292,7 +292,7 @@ function makeOuthouse() {
       sound.creak(0.5 + 0.5 * hard);
       return ran && hits === HITS;
     },
-    /** He goes by its front, close along the fence: his hooves shake the door loose, once each time. */
+    /** He goes by its front, close by: his hooves shake the door loose, once each time. */
     pass(x: number, z: number, pace: number) {
       const near = Math.hypot(x - OUTHOUSE.x, z - OUTHOUSE.z) < 3.5 && z > OUTHOUSE.z + 1;
       if (near && !passing && pace > 1.5) {

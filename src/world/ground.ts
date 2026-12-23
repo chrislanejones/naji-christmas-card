@@ -15,17 +15,17 @@ export function makeGround(world: Object3D, scene: SceneData): Ground {
   let land: Farmland | null = null;
   return {
     get: () => land,
-    need: () => (land ??= makeFarmland(findGround(world), scene)),
+    need: () => (land ??= makeFarmland(find(world, /ground/i), scene, find(world, /snow_?field/i))),
   };
 }
 
-/** The farm's own ground (not its see-through shadow copy). */
-function findGround(world: Object3D): Mesh {
-  let ground: Mesh | undefined;
+/** The farm's own ground, or the plain snow round it (not their see-through shadow copies). */
+function find(world: Object3D, name: RegExp): Mesh {
+  let found: Mesh | undefined;
   world.traverse((o) => {
     const mesh = o as Mesh;
-    if (mesh.isMesh && /ground/i.test(mesh.name) && mesh.userData.catcher !== true) ground = mesh;
+    if (mesh.isMesh && name.test(mesh.name) && mesh.userData.catcher !== true) found = mesh;
   });
-  if (!ground) throw new Error("The farm has no ground mesh");
-  return ground;
+  if (!found) throw new Error(`The farm has no mesh called ${name.source}`);
+  return found;
 }

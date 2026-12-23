@@ -90,7 +90,7 @@ const PAGES: Page[] = [
   },
   {
     title: "He got a farm",
-    words: ["The fences, the hay and the hills are Blender too. The barn goes up board by board as the card loads. The winter sun is worked out ahead of time and painted on, so your screen only has to light Naji."],
+    words: ["The hay, the trees and the hills are Blender too. The barn goes up board by board as the card loads. The winter sun is worked out ahead of time and painted on, so your screen only has to light Naji."],
     pics: [["rafters", "Straight up into the barn's roof: brown boards, crossing rafters and beams, and daylight in the square tower at the top."]],
     under: "Look up from Naji’s stall. Every beam in this barn is built in code.",
   },

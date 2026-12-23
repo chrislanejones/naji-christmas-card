@@ -34,7 +34,7 @@ function canDraw3D() {
 
 const has3D = canDraw3D();
 const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-const GREETING = "Merry Christmas from Chris, Becky, Naji and the cats";
+const GREETING = "Merry Christmas from Chris, Becky, Naji (the horse) and the cats";
 
 // For tests and the video recorder: the card's clock, from the browser console.
 if (import.meta.env.DEV) Object.assign(window, { cardShow: show, cardTime: TIME });
@@ -200,7 +200,7 @@ export function App({ name, from }: { name: string; from: string }) {
 
   return (
     <main className="table">
-      <h1 className="sr-only">A Christmas card from Chris, Becky, Naji and the cats</h1>
+      <h1 className="sr-only">A Christmas card from Chris, Becky, Naji (the horse) and the cats</h1>
       {/* The card lies open on the green table: the whole window is the 3D view. */}
       {!failed && (
         <div className="scene" role="img" aria-label={sceneWords} data-shown={open && now.taken} data-fading={now.fading}>
@@ -338,6 +338,6 @@ export function App({ name, from }: { name: string; from: string }) {
 const sceneWords =
   "The card lies open on a green table and a snowy farm grows up out of it like a pop-up card. " +
   "Naji, a chestnut horse in a Santa hat and red blanket, gallops out of a barn hung with Christmas lights. " +
-  "He gallops round the hay and down the hill, and as he hops the low rail of the field fence the view hovers up over the card " +
-  "until it looks straight down on “Merry Christmas from Chris, Becky, Naji and the cats”, writing itself in red felt on the snow, " +
+  "He gallops round the hay and down the hill, and as he hops a red and white striped rail hung with icicles the view hovers up over the card " +
+  "until it looks straight down on “Merry Christmas from Chris, Becky, Naji (the horse) and the cats”, writing itself in red felt on the snow, " +
   "while he finishes his laps and stops to look at an iced-over water trough with an old milk jug floating in it.";

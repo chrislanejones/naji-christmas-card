@@ -355,7 +355,7 @@ function makeHens() {
   };
 }
 
-/** `land` is the farm's ground, once it is known. `free`: Explore, when they may go out of the gate. */
+/** `land` is the farm's ground, once it is known. `free`: Explore, when they may wander off. */
 export function Hens({ land, drive, calm, free }: { land: () => Farmland | null; drive: { current: Drive }; calm: boolean; free: boolean }) {
   const made = useMemo(() => makeHens(), []);
   const flock = useRef(made);

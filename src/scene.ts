@@ -17,7 +17,7 @@ export type SceneData = {
   /** Barn to the stop at the water trough. */
   road: Path;
   /**
-   * Scene 3: from the field turn over the fence gap and back onto the lane. It leaves the road
+   * Scene 3: from the field turn over the striped rail and back onto the lane. It leaves the road
    * `leave` meters along it and rejoins it at `rejoin`. The hop is in its points, `hop.at`
    * meters along it.
    */
@@ -29,11 +29,11 @@ export type SceneData = {
   barnLight: { corners: string; floor: string; size: number[]; hidden: string };
   /**
    * What Naji can bump into in Explore, from tools/slim.mjs, on the ground plan (x, z): trees, bushes
-   * and posts as [x, z, radius], fence rails as [x1, z1, x2, z2], the hay
+   * and the X's of his jump as [x, z, radius], the hay
    * bales, and how far each tree's branches reach (for the camera). A bale's `turn`
    * is the way its narrow side faces.
    */
-  solid: { circles: number[][]; rails: number[][]; trees: number[][]; bales: Bale[] };
+  solid: { circles: number[][]; trees: number[][]; bales: Bale[] };
   greeting: { lines: Record<"top" | "low", { outline: V3[] }> };
 };
 
@@ -53,7 +53,7 @@ function makePath(path: Path) {
 }
 
 /**
- * His whole course: the first run to the field turn, then `laps` times the lap over the fence and
+ * His whole course: the first run to the field turn, then `laps` times the lap over the striped rail and
  * back round the U, and on the last time round he stops at the water trough. Distances along it are
  * "course meters"; the road's own landmarks map into each time round.
  */

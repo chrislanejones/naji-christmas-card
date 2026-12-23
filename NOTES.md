@@ -21,12 +21,12 @@ What's left: [docs/whats-left.md](docs/whats-left.md).
 | Cover | A 5 × 7 upright hard card on a green table, its cover standing a little open (more on hover). One big button: Naji in his hat, the name, and along the bottom "Click to open the card, play music and see Naji gallop" (phones say Tap) |
 | Opening | The cover swings over to the left like a store card and the camera backs off to about 38°. The card lies open: a 10 × 7 spread, with the farm on a second hard board glued across both pages |
 | Loading | A wreath with the percent, lying on the board right where the greeting will write itself in, lighting an eighth at a time. The show starts as soon as the farm is ready: the wreath fades and the farm pops up out of the board part by part |
-| The run | **Done**: the first run, then 3 laps with a hop over the fence's bottom rail. The greeting settles at 26 s and he stops at the water trough at about 54 s |
+| The run | **Done**: the first run, then 3 laps with a hop over the striped rail. The greeting settles at 26 s and he stops at the water trough at about 54 s |
 | Naji | The real one, with his Santa hat and red blanket, lit live |
 | Farm | Baked in Blender, the U road, snow falling over the board (none over the table), cut off at the board's edges |
-| Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky, Naji and the cats" |
+| Greeting | Written into the snow by a pen as the camera hovers over it: "Merry Christmas / from Chris, Becky, Naji (the horse) and the cats" |
 | Buttons | Close (always), Skip to greeting (while it plays), then Replay, Explore, Meet Naji, About, Save card. All squares, icon over word, in one row at the top right with the sound buttons last. On upright phones Replay, Explore and Meet Naji run along the bottom, and on any phone Save card is in About only (its first page) |
-| Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Phones have a second pad to look around, and Reset view between the two. Riding on, the view also rights itself. Down backs him up slowly. He bumps into trees, fences, the trough and the barn, hops the low rail, and knocks the hay over. Visit the barn, in the hint, stands him at the red rope in front of Grandma's nativity, seen from just behind his ears, with one line under it; riding, looking or dragging goes on from there. Back to card or Escape |
+| Explore | Ride Naji round the farm: arrow keys or WASD, a thumb pad on phones, drag to look. Phones have a second pad to look around, and Reset view between the two. Riding on, the view also rights itself. Down backs him up slowly. He bumps into trees, the trough and the barn, stops at the fence round the card's edge, hops the striped rail, and knocks the hay over. Visit the barn, in the hint, stands him at the red rope in front of Grandma's nativity, seen from just behind his ears, with one line under it; riding, looking or dragging goes on from there. Back to card or Escape |
 | Save card | The greeting as a clean JPG, upright or wide like the screen (`src/Save.tsx`; `public/card-tall.jpg` and `card-wide.jpg`, fetched only when pressed). Phones get their share sheet, where Save Image puts it in Photos; everything else downloads it |
 | Meet Naji | The camera comes down close to Naji and turns round him: a thumb, a mouse, two fingers sideways on a trackpad, the red stick on a ThinkPad (with its middle button) or the arrow keys. Pinch or scroll to come closer. If he is still running he turns an ear to you at once, pulls up, turns his head and breathes out at you; Back to card and he gallops on. The view turns slowly by itself, once he has said hello, until touched (not with reduced motion). Back to card or Escape |
 | About | Fourteen short pages that never scroll, from Chris and Becky and how it was made to About Naji, turned with square Back, Previous and Next buttons or the arrow keys. It is on the card itself: the view goes white, the farm goes, and the board's right half turns over onto the left with the battery and the chip on its underside (only for looks). The camera pans, tilts and zooms in on the right page it uncovers, where About is, so phones can read it |
@@ -39,15 +39,15 @@ What's left: [docs/whats-left.md](docs/whats-left.md).
 | Seconds | You see |
 |---|---|
 | Before 0 | The cover swings open (1.8 s), the camera backs off to the back camera, the wreath loads on the board |
-| 0 to 2 | Back camera: the ground rises, then the trees in a wave, the barn, the bushes, the fences and the hay. On upright phones the camera moves in on the barn meanwhile |
+| 0 to 2 | Back camera: the ground rises, then the trees in a wave, the barn, the bushes, the fence and the hay. On upright phones the camera moves in on the barn meanwhile |
 | 2.4 to 4 | The camera pans and tilts in close to the barn, lit up inside |
-| 3 to 6.2 | Close: Naji comes out of the barn and through the gate |
+| 3 to 6.2 | Close: Naji comes out of the barn and down the road |
 | 6.2 | Cut to the back camera: the whole farm with him running |
 | About 9 to 11.7 | Cut to the hay camera: he goes away round the hay bales and comes back past them. At about 10.4 he brushes the near stack and three bales tip over behind him |
 | 11.7 to 13.2 | Back camera. The words start writing themselves in on the empty hill at 12.5, top line first, done at about 22 |
 | 13.2 to 15.1 | Close: down the hill toward us |
-| 15.1 to 16.6 | Back camera as he comes round to the fence |
-| 16.6 to 21.6 | As he hops the bottom rail, a slow hover up and over the words, ending straight above them |
+| 15.1 to 16.6 | Back camera as he comes round to the striped rail |
+| 16.6 to 21.6 | As he hops the striped rail, a slow hover up and over the words, ending straight above them |
 | 26 on | It holds on the greeting. He runs round the road at its edges, and hops at 27.3 and 38.1 |
 | About 54 | Naji stops at the water trough |
 
@@ -118,7 +118,13 @@ The barn is not from Blender any more: `src/barn.ts` builds it as the page loads
 `tools/doors.mjs` runs before those and makes the barn doors plain boxes: 96 triangles each, was 768.
 
 `tools/icicles.mjs` (after yard.mjs) finds where icicles can hang and writes the list to `scene.json`.
-`tools/snow.mjs` (last of all) slims the snow on the trees and the barn, and the plain field round the farm.
+`tools/snow.mjs` (after those) slims the snow on the trees and the barn, and the plain field round the farm.
+
+`tools/ringfence.mjs` (last of all, since 12-23-2026) takes every old fence out, with its shadow and its icicles, and puts
+one plain fence round the edge of the card: two brown boards, like the one round the far red barn. It also makes the striped
+rail on two X's that Naji hops. Together 744 triangles, where the old fences had 1,230, and one draw and one picture less.
+The fence stops nothing by itself: the card's edge already keeps Naji in (`EDGE` in `src/explore.ts`). Its shadow is drawn by
+the snow's shader (`RAILS` in `src/road.ts` has the same numbers as the tool).
 
 `tools/trailer.mjs` (after doors.mjs, once, on fresh copies) takes out the fir behind the hay, evens the slope there,
 swaps the fir's painted shadow for the trailer's shade, and writes `trailer` to `scene.json`: place, turn, lean and sizes.
@@ -140,7 +146,8 @@ four, and thins the letters: 10,000 triangles for the longer line, was 13,300.
 To change the words, see the top of `card_naji.py` in the Naji folder. The cover uses the same
 font, Pacifico.
 
-The signature says "from Chris, Becky, Naji and the cats" since 12-22-2026. The second line is a little
+The signature says "from Chris, Becky, Naji (the horse)" and under it "and the cats" since 12-23-2026. New words only need
+`web_farm.py -- --card --words` in the Naji folder, then `node slim.mjs <its folder> --words`. The second line is a little
 smaller so it still fits beside the road.
 
 ## The arrow-key field
@@ -248,18 +255,18 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
 | Hay | He can knock bales about, and the third or fourth good knock breaks one into 6 flakes to kick around. Three tip over in the show | Medium: he can knock them about, but they never break. Slow: solid |
 | Barn | Once Explore is pressed: a small framed Naji in his stall, the "Horses > Reindeer" sign, and a 1990s TV (below) | None of it, and nothing downloaded |
 | Water tank | Frozen over, cracked only by the jug (`src/IceSheet.tsx`). Each bump runs the cracks further and frees the pieces under them, and more vapor rises. A gallop (4 m/s) once it is cracked, or 8 bumps, knocks it right over, and the water spreads over the snow | Still |
-| Hens | Five, in their yard behind the barn (`src/Hens.tsx`, `src/flock.ts`). They peck and stroll and run from him. The first one stays near the eggs. In Explore one or two at a time go out of the open gate, about 2 m at most, and come home | None. The yard, the lit hen house and the eggs in it are there for everyone |
+| Hens | Five, round their house behind the barn (`src/Hens.tsx`, `src/flock.ts`). They peck and stroll and run from him. The first one stays near the eggs. In Explore one or two at a time wander toward the field, about 2 m at most, and come home | None. The lit hen house and the eggs in it are there for everyone |
 | Wheelbarrow | By the barn's near side, with a heap of manure, a dusting of snow and a shovel on top (`src/Barrow.tsx`, `src/muck.ts`), about 6,100 triangles. Each lump is 2 triangles, a flat square drawn as a ball. He knocks it over, and it is back when Explore starts again | Medium: the same. Slow: it stays put, on a simpler wheel |
 | Road and snow up close | Grit, stones, worn tracks, crisp edges and glints, all in the ground's shader (`src/road.ts`): no triangles, no download. It finds the dirt by its color in `farm-ground` | The same on medium. Slow: the plain picture |
 | Kicked-up snow | Each hoof throws clods back and a low puff of powder; on the road some is dirt, and in the barn it is all dust (`src/Kicks.tsx`). Dots, so no triangles: the page sends 8 numbers a hoofbeat and the shader makes 44 flakes of them | Medium: 28 flakes. Slow: 12 |
-| Icicles | 161 on the barn, the fences and the hen house, 2 triangles each and one draw: a flat strip that faces you, with rippled clear ice drawn on it (`src/Icicles.tsx`). In Explore the ones he can reach break off, fall and shatter, and hang there again next time | Slow: they stay put |
+| Icicles | 126 on the barn, the hen house and the rail he hops, 2 triangles each and one draw: a flat strip that faces you, with rippled clear ice drawn on it (`src/Icicles.tsx`). In Explore the ones he can reach break off, fall and shatter, and hang there again next time | Slow: they stay put |
 | Slopes | His body stays stiff and tips to suit all four legs, and each foot goes to the ground under it (`src/legs.ts`) | The same, but riding on Low he tips with the hill in one piece |
 | Bushes | He steps on them: they go flat with a puff of snow and spring back (`src/bushes.ts`) | The same |
 | His bored twitch | Standing still, his head goes once round like a joystick, back almost to the saddle, then he is himself again (`src/twitch.ts`). At random, 3 to 6 and a half minutes apart, and it stops at once if he is asked to go | The same |
 | Hoofprints | One where each hoof lands, in the show and in Explore, none in the barn (`src/Prints.tsx`). The last 640 stay, and a replay starts with fresh snow | Medium: the last 240. Slow: none |
 | Vapor | His breath, and off the open water (`src/Vapors.tsx`) | Medium: his breath. Slow: none |
 | Speed | After about a second and a half of straight galloping he goes up to 40% faster | One gallop |
-| The field's low rail | He takes the hop by himself when he is near it and heading for it, lined up between the posts | He goes over it only if he lines himself up |
+| The striped rail | He takes the hop by himself when he is near it and heading for it, lined up between its X's | He goes over it only if he lines himself up |
 | Riding into the barn | Yes | Yes |
 | Hills while riding | Feet on the ground front and back | Medium: the same. Slow: he tips in one piece, the old way |
 
@@ -269,7 +276,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
   turned off. Its cabinet stays shut. With reduced motion the screen holds still.
 - **The ball** (`src/Ball.tsx`): waits by the barn corner that faces the water tank, for the same devices and
   fetched the same way as the TV. He bumps it. It rolls down hills, bounces off whatever is solid, can go
-  through the barn doors, and hops the field's low rail if he hits it hard. Back to card puts it back.
+  through the barn doors, and hops the striped rail if he hits it hard. Back to card puts it back.
 - **Sound** (`src/sound.ts`): the songs are two recordings of a small sampled orchestra, arranged and made by `tools/music.py`:
   Jingle Bells as a sleigh ride (`public/jingle-bells.mp3`, 550 KB) as the card is clicked open, and a galloping Joy to the
   World (`public/joy-to-the-world.mp3`, 580 KB) in Explore. Each is fetched when first wanted. If one won't come,
@@ -294,7 +301,7 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
 - **In the barn** the camera stays behind him too, a little closer and higher. The barn opens like a doll's house: whatever part of it is
   between the camera and him isn't drawn (`src/cut.ts`, a clipping plane that all the barn's materials share). It opens the same way when he is
   behind the barn. On the left pad he only walks in there. Looking up at the rafters, the camera comes in under them (`indoors` in `src/explore.ts`).
-- **Fences, trees and bushes** (`alongFence` in `src/explore.ts`) turn him along them before he touches, and round the end.
+- **Trees and the card's edge, where the fence is** (`goAlong` in `src/explore.ts`) turn him along them before he touches, and round the end.
   He keeps to the side he picked, so he doesn't shake.
 - **His tail** (`TAIL` in `src/Naji.tsx`) is let down a little at each joint, on top of the run from Blender, which held it
   up like a hook.
@@ -336,7 +343,7 @@ Not checked yet:
   Naji's portrait. `tools/nativity.mjs` took it from 9,800 triangles to 2,464 and from four draws to one. It is fetched (127 KB)
   only once Explore is pressed. A red rope hangs across the
   opening and Naji stays out of that stall (`STALLS` in `src/explore.ts`). He can look in over the rope.
-- **The outhouse** (`src/Outhouse.tsx`): when he bumps into it, or goes by close in front (the fence keeps him off it there), it rocks, the door creaks open a little and claps shut. From the
+- **The outhouse** (`src/Outhouse.tsx`): when he bumps into it, or goes by close in front, it rocks, the door creaks open a little and claps shut. From the
   hens' side you can see the toilet in there. The third time he runs into it the door stays open, and there is a framed sign
   over the toilet: "Please flush twice. It's a long way to Washington." The door has gaps between its boards, and a crescent moon sawn through it, so you
   can look in; the other walls are tight. It leans: it has stood there a long time. The lantern's light is only colors. The inside is drawn from within 15 meters, or while the door is open.
@@ -365,7 +372,7 @@ Not checked yet:
   in the snow, and a head shake once enough snow lies on him. The first of these that has something to say gets his head:
   the other horse, hens in a fright, a falling icicle or the martins, you in Meet Naji, the snow.
 - **Hello**: come to Meet Naji and the ear on your side is on you at once, even at a gallop. He pulls up in about two seconds (`src/world/showRun.ts`,
-  not over the low rail: he hops it first), turns to the camera, blinks twice and breathes out a cloud. Leave, and he goes on with his run, that much later.
+  not over the striped rail: he hops it first), turns to the camera, blinks twice and breathes out a cloud. Leave, and he goes on with his run, that much later.
 - **Grandma's nativity**: `src/world/rideCamera.ts` has that view, and `ROPE` in `src/world/places.ts` is where he stands and where the camera is. `mood.gaze` is what he looks at.
 - **What he hears** goes through `src/mood.ts`: anything with a place calls `hear(what, x, z)`. His breath and his chest read it too.
 - **His ears** (`src/ears.ts`) come out through holes in the sides of his hat. In Blender they are folded down inside it, so these are
@@ -395,7 +402,7 @@ Not checked yet:
 - **The neighbors** (`src/house.ts`): a gravel turning circle 20 feet off the card by the trailer, its road to a white house with
   a silo, and far behind them a yellow house, a water tower and, to the north, a red barn. On High there is a large shed by the turning circle too. One draw; the road is painted by the
   snow's shader. He can't leave the card.
-- **The outhouse** (`src/Outhouse.tsx`, place in `src/privy.ts`): brown, between the hens' fence and the fir, and solid.
+- **The outhouse** (`src/Outhouse.tsx`, place in `src/privy.ts`): brown, between the hens and the fir, and solid.
 
 ### Movement, snow, trees, hens and small things (12-22-2026, last)
 
@@ -428,8 +435,8 @@ All of it is drawn by code as the farm loads. No new picture or model is downloa
   off the snow, sky in his eyes and, on High, light off the tank's ice. `src/HoofShades.tsx`: soft shade under each hoof, High only.
 - **About faces**: down and a side turns him right round, a side alone is a tight turn, straight down backs him up
   (`src/world/reins.ts`). On the thumb pad any pull back turns him round, so there is no backing up there.
-  `roomy` in `src/explore.ts` steps him to where there is room, off a fence or to the barn's open side.
-- **Fences** and other solid things (`skirted` in `src/explore.ts`): he keeps about 85 cm off, less at gaps, trees and the
+  `roomy` in `src/explore.ts` steps him to where there is room, off a tree or to the barn's open side.
+- **Solid things** (`skirted` in `src/explore.ts`): he keeps a little off, less at trees and the
   trailer, and eases out if he is closer. His turning builds up and eases off (`rate`), so nothing jerks.
 - **The trailer** (`src/Trailer.tsx`): 7 feet, one axle, open sides, ramp down, a hitch and no truck. It leans with the hill.
   Its boards, tread plate and tires are pictures drawn as it loads. About 5,600 triangles on High. Naji can walk up the

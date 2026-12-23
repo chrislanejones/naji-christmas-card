@@ -1,5 +1,5 @@
 // What he runs into, and what comes of it. He is two circles, chest and hindquarters. Anything solid pushes them out, so he
-// slides along a fence and stops at a tree. Hay goes flying and slows him down.
+// slides along a wall and stops at a tree. Hay goes flying and slows him down.
 import type { Farmland } from "../explore";
 import { bumpIce, kickTank, open, tank, tipTank } from "../ice";
 import type { Bits } from "../Bits";
@@ -101,7 +101,7 @@ export function makeBumps({ scene, him, me, yard: { hay, barrow, ball }, bits, e
       z = probe.z - wayZ * along;
       if (touched !== "trough" || !tank.over) bumped = true;
     }
-    // One knock as he runs into something, not a rattle all along the fence.
+    // One knock as he runs into something, not a rattle all along it.
     if (solid && !leaning && pace > 0.8) sound.thud(Math.min(1, pace * 0.22));
     leaning = solid;
     /** `bumped`: something stood in his way. `stumbled`: hard enough to lose his sprint. */

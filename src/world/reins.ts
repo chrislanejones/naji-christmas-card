@@ -6,7 +6,7 @@
 //   Down and to a side        an about face: he wheels round that way, then goes on where he came from while it is held.
 //   Left or right alone       turns him tightly for as long as it is held (a thumb out of doors: he goes on round in a curve).
 //
-// None of them minds a fence: it only pushes him off a little.
+// None of them minds a wall: it only pushes him off a little.
 import type { Farmland } from "../explore";
 import { backUp, steer, wheel, type Heading, type Riding } from "../Naji";
 import { ride } from "../ride";

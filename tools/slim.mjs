@@ -1,10 +1,11 @@
 // Makes Blender's files light enough for phones, and tags the farm's parts so the page can pop them
 // up one after another and let Naji bump into them. Run it after ./make_card.sh:
 //
-//   cd tools && npm install && node slim.mjs <folder with Blender's files> [../public]
+//   cd tools && npm install && node slim.mjs <folder with Blender's files> [../public] [--words]
 //
 // It reads farm.glb, greeting.glb, naji.glb, card-shade.png and scene.json, and writes the slim
 // ones (card-shade becomes a .webp). Then run clothes.mjs on naji.glb. It refuses files it has already slimmed.
+// With --words it only does the words and their shade (Blender: web_farm.py -- --card --words).
 import { tidyFence } from "./fence.mjs";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
@@ -15,7 +16,7 @@ import { join, resolve } from "node:path";
 import sharp from "sharp";
 
 const from = process.argv[2];
-const to = process.argv[3] ?? "../public";
+const to = process.argv.slice(3).find((a) => !a.startsWith("--")) ?? "../public";
 if (!from) throw new Error("Which folder has Blender's files? node slim.mjs <folder> [../public]");
 await Promise.all([MeshoptDecoder.ready, MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 MeshoptSimplifier.useExperimentalFeatures = true;
@@ -202,8 +203,68 @@ async function finish(doc, name) {
 const kb = (file) => Math.round(statSync(file).size / 1000);
 
 const data = JSON.parse(readFileSync(join(from, "scene.json"), "utf8"));
-const farm = await open("farm.glb");
 const named = (doc, name) => doc.getRoot().listNodes().find((n) => n.getName() === name);
+
+// ---------------------------------------------------------------- the words and their shade
+
+{
+  const doc = await open("greeting.glb");
+  const node = named(doc, "Card words");
+  const mesh = read(node, ["TEXCOORD_0", "COLOR_0"]);
+  // Both the pen's time and the felt's colors have to survive.
+  const { TEXCOORD_0: pen, COLOR_0: color } = mesh.attrs;
+  const both = new Float32Array(mesh.n * (pen.size + color.size));
+  for (let i = 0; i < mesh.n; i++) {
+    both.set(pen.list.subarray(i * pen.size, (i + 1) * pen.size), i * (pen.size + color.size));
+    both.set(color.list.subarray(i * color.size, (i + 1) * color.size), i * (pen.size + color.size) + pen.size);
+  }
+  mesh.attrs.both = { size: pen.size + color.size, list: both };
+  // The page paints Blender's light on them, so only their outline needs points.
+  const parts = pieces(mesh);
+  const cream = (p) => p.tris < 400 && Math.max(...p.idx.map((v) => color.list[v * color.size + 1])) > 0.3;
+  const [stitches, letters] = [parts.filter(cream), parts.filter((p) => !cream(p)).flatMap((p) => p.idx)];
+  const kept = simplify(mesh, letters, KEEP.words, "both", 0.5);
+  // The stitches are tiny pillows seen from above: each becomes a flat dash of four triangles, on six of its own points.
+  for (const p of stitches) {
+    const own = [...new Set(p.idx)], top = Math.max(...own.map((v) => mesh.pos[v * 3 + 1]));
+    let xx = 0, xz = 0, zz = 0;
+    for (const v of own) { const x = mesh.pos[v * 3] - p.at[0], z = mesh.pos[v * 3 + 2] - p.at[2]; xx += x * x; xz += x * z; zz += z * z; }
+    const turn = 0.5 * Math.atan2(2 * xz, xx - zz), c = Math.cos(turn), s = Math.sin(turn);
+    let long = 0, wide = 0;
+    for (const v of own) { const x = mesh.pos[v * 3] - p.at[0], z = mesh.pos[v * 3 + 2] - p.at[2]; long = Math.max(long, Math.abs(x * c + z * s)); wide = Math.max(wide, Math.abs(z * c - x * s)); }
+    // As light as its top, and written in all at once.
+    const shades = own.map((v) => [0, 1, 2].map((k) => color.list[v * color.size + k])).sort((a, b) => b[1] - a[1]);
+    const shade = shades[Math.floor(shades.length * 0.1)], [when, line] = [0, 1].map((k) => own.reduce((t, v) => t + pen.list[v * pen.size + k], 0) / own.length);
+    const six = own.slice(0, 6);
+    [[-1, 0], [-0.7, -1], [0.7, -1], [1, 0], [0.7, 1], [-0.7, 1]].forEach(([a, b], k) => {
+      const v = six[k];
+      mesh.pos.set([p.at[0] + a * long * c - b * wide * s, top + 0.004, p.at[2] + a * long * s + b * wide * c], v * 3);
+      shade.forEach((q, i) => { color.list[v * color.size + i] = q; });
+      pen.list.set([when, line], v * pen.size);
+    });
+    kept.push(...[[0, 5, 1], [1, 5, 4], [1, 4, 2], [2, 4, 3]].flat().map((k) => six[k]));
+  }
+  console.log("letters:", letters.length / 3, "stitches:", stitches.length);
+  delete mesh.attrs.both;
+  console.log("words:", mesh.idx.length / 3, "->", write(doc, node, mesh, kept));
+  await finish(doc, "greeting.glb");
+}
+
+{
+  // Its colors are numbers (light left, pen time, which line), so it is packed without loss.
+  const out = join(to, "card-shade.webp");
+  await sharp(join(from, "card-shade.png")).webp({ lossless: true, effort: 6 }).toFile(out);
+  console.log(`card-shade: ${kb(join(from, "card-shade.png"))} -> ${kb(out)} KB`);
+}
+
+// Only the words are new: the rest of the farm stays as it is.
+if (process.argv.includes("--words")) {
+  const file = join(to, "scene.json"), now = JSON.parse(readFileSync(file, "utf8"));
+  writeFileSync(file, JSON.stringify({ ...now, greeting: data.greeting, reveal: data.reveal }));
+  process.exit(0);
+}
+
+const farm = await open("farm.glb");
 
 const [bx, , bz] = data.spots.barn;
 const cos = Math.cos(data.spots.barnAisle), sin = Math.sin(data.spots.barnAisle);
@@ -485,50 +546,7 @@ for (const mesh of farm.getRoot().listMeshes()) {
 tidyFence(farm, data.spots.barn);
 await finish(farm, "farm.glb");
 
-// ---------------------------------------------------------------- the words, Naji, the shade
-
-{
-  const doc = await open("greeting.glb");
-  const node = named(doc, "Card words");
-  const mesh = read(node, ["TEXCOORD_0", "COLOR_0"]);
-  // Both the pen's time and the felt's colors have to survive.
-  const { TEXCOORD_0: pen, COLOR_0: color } = mesh.attrs;
-  const both = new Float32Array(mesh.n * (pen.size + color.size));
-  for (let i = 0; i < mesh.n; i++) {
-    both.set(pen.list.subarray(i * pen.size, (i + 1) * pen.size), i * (pen.size + color.size));
-    both.set(color.list.subarray(i * color.size, (i + 1) * color.size), i * (pen.size + color.size) + pen.size);
-  }
-  mesh.attrs.both = { size: pen.size + color.size, list: both };
-  // The page paints Blender's light on them, so only their outline needs points.
-  const parts = pieces(mesh);
-  const cream = (p) => p.tris < 400 && Math.max(...p.idx.map((v) => color.list[v * color.size + 1])) > 0.3;
-  const [stitches, letters] = [parts.filter(cream), parts.filter((p) => !cream(p)).flatMap((p) => p.idx)];
-  const kept = simplify(mesh, letters, KEEP.words, "both", 0.5);
-  // The stitches are tiny pillows seen from above: each becomes a flat dash of four triangles, on six of its own points.
-  for (const p of stitches) {
-    const own = [...new Set(p.idx)], top = Math.max(...own.map((v) => mesh.pos[v * 3 + 1]));
-    let xx = 0, xz = 0, zz = 0;
-    for (const v of own) { const x = mesh.pos[v * 3] - p.at[0], z = mesh.pos[v * 3 + 2] - p.at[2]; xx += x * x; xz += x * z; zz += z * z; }
-    const turn = 0.5 * Math.atan2(2 * xz, xx - zz), c = Math.cos(turn), s = Math.sin(turn);
-    let long = 0, wide = 0;
-    for (const v of own) { const x = mesh.pos[v * 3] - p.at[0], z = mesh.pos[v * 3 + 2] - p.at[2]; long = Math.max(long, Math.abs(x * c + z * s)); wide = Math.max(wide, Math.abs(z * c - x * s)); }
-    // As light as its top, and written in all at once.
-    const shades = own.map((v) => [0, 1, 2].map((k) => color.list[v * color.size + k])).sort((a, b) => b[1] - a[1]);
-    const shade = shades[Math.floor(shades.length * 0.1)], [when, line] = [0, 1].map((k) => own.reduce((t, v) => t + pen.list[v * pen.size + k], 0) / own.length);
-    const six = own.slice(0, 6);
-    [[-1, 0], [-0.7, -1], [0.7, -1], [1, 0], [0.7, 1], [-0.7, 1]].forEach(([a, b], k) => {
-      const v = six[k];
-      mesh.pos.set([p.at[0] + a * long * c - b * wide * s, top + 0.004, p.at[2] + a * long * s + b * wide * c], v * 3);
-      shade.forEach((q, i) => { color.list[v * color.size + i] = q; });
-      pen.list.set([when, line], v * pen.size);
-    });
-    kept.push(...[[0, 5, 1], [1, 5, 4], [1, 4, 2], [2, 4, 3]].flat().map((k) => six[k]));
-  }
-  console.log("letters:", letters.length / 3, "stitches:", stitches.length);
-  delete mesh.attrs.both;
-  console.log("words:", mesh.idx.length / 3, "->", write(doc, node, mesh, kept));
-  await finish(doc, "greeting.glb");
-}
+// ---------------------------------------------------------------- Naji
 
 {
   // Only the coat's picture changes. His shape, bones and moves are packed better by Blender's
@@ -556,13 +574,6 @@ await finish(farm, "farm.glb");
   glb.writeUInt32LE(glb.length, 8);
   writeFileSync(join(to, "naji.glb"), glb);
   console.log(`naji.glb: ${kb(join(from, "naji.glb"))} -> ${kb(join(to, "naji.glb"))} KB`);
-}
-
-{
-  // Its colors are numbers (light left, pen time, which line), so it is packed without loss.
-  const out = join(to, "card-shade.webp");
-  await sharp(join(from, "card-shade.png")).webp({ lossless: true, effort: 6 }).toFile(out);
-  console.log(`card-shade: ${kb(join(from, "card-shade.png"))} -> ${kb(out)} KB`);
 }
 
 writeFileSync(join(to, "scene.json"), JSON.stringify({ ...data, solid }));

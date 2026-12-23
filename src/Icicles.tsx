@@ -1,4 +1,4 @@
-// Icicles under the barn's eaves, the fences' top rails and the hen house's roof (tools/icicles.mjs finds the spots).
+// Icicles under the barn's eaves, the hen house's roof and the rail he hops (tools/icicles.mjs and ringfence.mjs find the spots).
 // Each is 2 triangles and they are one draw. In Explore the ones he can reach break off as he brushes
 // past, turn over as they fall, and shatter. Slow devices have them too, but there they stay put.
 import { useFrame } from "@react-three/fiber";

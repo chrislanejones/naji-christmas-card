@@ -2,7 +2,7 @@
 // can use it without loading the 3D code.
 
 /**
- * How many times he goes round after the first run, hopping the field fence each time. On the
+ * How many times he goes round after the first run, hopping the striped rail each time. On the
  * last one he stops at the water trough. The camera plan needs at least 2 (lap 2 is the close-ups).
  */
 export const LAPS = 3;
@@ -15,12 +15,12 @@ export const TIME = {
   grow: 2.0, // the farm grows up out of the card
   run: 3.0, // he sets off from the barn aisle
   ramp: 1.0, // and is at a full gallop a second later
-  rise: 16.6, // as he hops the field fence the camera starts its slow hover over the words
+  rise: 16.6, // as he hops the striped rail the camera starts its slow hover over the words
   over: 21.6, // straight above them
   write: 12.5, // the pen starts on "Merry Christmas" a second or so after the whole hill comes into view
   top: 4.6, // seconds of ink for the top line
   pause: 0.35,
-  low: 4.75, // and for "from Chris, Becky, Naji and the cats"
+  low: 5.6, // and for "from Chris, Becky, Naji (the horse)" and "and the cats" under it
   end: 26.0, // settled on the words. The clock keeps going while he runs his last laps.
 };
 

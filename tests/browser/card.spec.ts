@@ -32,7 +32,7 @@ test("opens with the keyboard, plays, skips, closes, and opens again", async ({ 
   await page.locator(".cover").focus();
   await page.keyboard.press("Enter");
   await button(page, "Skip to greeting").click({ timeout: 60_000 });
-  await expect(page.locator(".overlay > [role=status]")).toHaveText("Merry Christmas from Chris, Becky, Naji and the cats");
+  await expect(page.locator(".overlay > [role=status]")).toHaveText("Merry Christmas from Chris, Becky, Naji (the horse) and the cats");
   await button(page, "Close the card").click();
   await expect(page.locator(".cover")).toBeFocused();
   expect(await clock(page)).toMatchObject({ t: 0, state: "closed" });

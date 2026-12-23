@@ -59,7 +59,7 @@ export function makeRider({ scene, him, ground, yard, seat, effects, bits, barn,
 
     const wayX = Math.sin(me.facing), wayZ = Math.cos(me.facing);
     let x = wasX + wayX * meters, z = wasZ + wayZ * meters;
-    // The barn's aisle is narrower than he is long, and a fence stops his nose: he steps over to where there is room as he turns.
+    // The barn's aisle is narrower than he is long, and a tree stops his nose: he steps over to where there is room as he turns.
     const room = step.wheeling ? land.roomy(wasX, wasZ) : null;
     if (room) {
       const far = Math.hypot(room.x, room.z), over = Math.min(far, 1.5 * dt) / (far || 1);
@@ -81,7 +81,7 @@ export function makeRider({ scene, him, ground, yard, seat, effects, bits, barn,
     me.facing = to.yaw;
     reins.unstick(facedLast, dt);
     if ((hit.bumped || walled) && Math.abs(meters) > 1e-6) {
-      // How much of the step he got: none against a tree, nearly all of it along a rail.
+      // How much of the step he got: none against a tree, nearly all of it along a wall.
       const got = Math.max(0, ((him.at.x - wasX) * wayX + (him.at.z - wasZ) * wayZ) / meters);
       if (got < 0.75) me.effort -= me.effort * Math.min(1, dt * 7 * (1 - got));
     }
