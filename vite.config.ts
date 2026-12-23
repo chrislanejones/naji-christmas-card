@@ -13,4 +13,6 @@ const home = CARD_URL ? CARD_URL.replace(/\/*$/, "/") : host ? `https://${host}/
 const address: Plugin = { name: "card-address", transformIndexHtml: { order: "pre", handler: (html) => html.replaceAll("%CARD_URL%", home) } };
 
 // Relative paths, so the build works at christmas.example.com and at example.com/christmas/.
-export default defineConfig({ base: "./", plugins: [address, react()], define: { __CARD_SIZES__: JSON.stringify(sizes) } });
+// Old iPhones stop at iOS 15. Vite alone builds for Safari 16.4 and up: there the whole 3D file fails to load, and every
+// (max-width: ...) in the styles is ignored.
+export default defineConfig({ base: "./", build: { target: ["es2021", "safari15", "chrome100", "firefox100"], cssTarget: ["safari15", "chrome100", "firefox100"] }, plugins: [address, react()], define: { __CARD_SIZES__: JSON.stringify(sizes) } });

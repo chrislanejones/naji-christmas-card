@@ -7,6 +7,13 @@ const PATIENCE = 4000; // ms. After that the card opens without a name
 
 export type Person = { name: string; from: string };
 
+/** AbortSignal.timeout, which Safari has only since 16. */
+function giveUpAfter(ms: number) {
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), ms);
+  return stop.signal;
+}
+
 /** Who the card is for, or null when this isn't anyone's link. */
 export async function whoFor(at: Location): Promise<Person | null> {
   if (atHome(at)) {
@@ -16,7 +23,7 @@ export async function whoFor(at: Location): Promise<Person | null> {
   const code = cardId(at);
   if (!code) return null;
   try {
-    const answer = await fetch(`${LIST}?code=${code}`, { signal: AbortSignal.timeout(PATIENCE) });
+    const answer = await fetch(`${LIST}?code=${code}`, { signal: giveUpAfter(PATIENCE) });
     if (!answer.ok) throw new Error(String(answer.status));
     const { card } = (await answer.json()) as { card: { name?: unknown } | null };
     return card && { name: tidy(card.name), from: "" };

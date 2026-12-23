@@ -322,7 +322,7 @@ screen, reduced motion, failed download and Try again. All pass.
 
 Not checked yet:
 
-- A real iPhone and Android phone.
+- A real iPhone and Android phone. iOS 15 is the oldest the build is made for (`vite.config.ts`): old iPhones stop there. In the styles, no `not (...)` in a media query: Safari before 16.4 skips the whole rule.
 - A real graphics card for the frame rate.
 
 ### Better birds, and a farm that answers him (12-22-2026, latest)

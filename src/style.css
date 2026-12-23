@@ -1175,7 +1175,7 @@ button {
 }
 
 /* With the pad (touch screens), the hint goes up under Back to card, out of the thumb's way. */
-@media not ((hover: hover) and (pointer: fine)) {
+@media (hover: none), (pointer: coarse) {
   .hint-ride {
     left: 16px;
     top: 96px;
@@ -1189,7 +1189,7 @@ button {
 }
 
 /* A phone on its side is too short for that: beside the buttons instead. */
-@media (orientation: landscape) and (max-height: 420px) and (not ((hover: hover) and (pointer: fine))) {
+@media (orientation: landscape) and (max-height: 420px) and (hover: none), (orientation: landscape) and (max-height: 420px) and (pointer: coarse) {
   .hint-ride {
     top: 12px;
     max-width: min(20rem, calc(100% - 290px));
@@ -1197,7 +1197,7 @@ button {
 }
 
 /* Upright phones have nothing at the top now, so the hint goes there, and the pad keeps clear of the buttons. */
-@media (orientation: portrait) and (max-width: 700px) and (not ((hover: hover) and (pointer: fine))) {
+@media (orientation: portrait) and (max-width: 700px) and (hover: none), (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
   .hint-ride {
     top: 16px;
   }
@@ -1252,19 +1252,19 @@ button {
 }
 
 /* Over the pads, and upright over the squares too. */
-@media not ((hover: hover) and (pointer: fine)) {
+@media (hover: none), (pointer: coarse) {
   .quiet-line {
     bottom: 166px;
   }
 }
 
-@media (orientation: portrait) and (max-width: 700px) and (not ((hover: hover) and (pointer: fine))) {
+@media (orientation: portrait) and (max-width: 700px) and (hover: none), (orientation: portrait) and (max-width: 700px) and (pointer: coarse) {
   .quiet-line {
     bottom: 250px;
   }
 }
 
-@media (orientation: landscape) and (max-height: 420px) and (not ((hover: hover) and (pointer: fine))) {
+@media (orientation: landscape) and (max-height: 420px) and (hover: none), (orientation: landscape) and (max-height: 420px) and (pointer: coarse) {
   .quiet-line {
     bottom: 16px;
     max-width: calc(100% - 340px);
@@ -1284,7 +1284,7 @@ button {
 }
 
 /* The narrowest of those: its words over its button again. */
-@media (orientation: landscape) and (max-width: 620px) and (max-height: 420px) and (not ((hover: hover) and (pointer: fine))) {
+@media (orientation: landscape) and (max-width: 620px) and (max-height: 420px) and (hover: none), (orientation: landscape) and (max-width: 620px) and (max-height: 420px) and (pointer: coarse) {
   .hint-ride p {
     display: block;
   }
@@ -1312,7 +1312,9 @@ button {
   margin: 0;
 }
 
-@media (orientation: portrait) and (max-width: 700px) and (not ((hover: hover) and (pointer: fine))) {
+/* A tall, narrow window has the squares at the bottom, with a mouse too: any hint goes at the top. */
+@media (orientation: portrait) and (max-width: 700px) {
+  .hint-ride,
   .hint-ride.invite {
     top: 16px;
     bottom: auto;
