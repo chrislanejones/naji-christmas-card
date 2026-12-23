@@ -667,6 +667,22 @@ button {
   white-space: nowrap;
 }
 
+/* Who made it, on a line of its own under the buttons. */
+.words .credit {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 18px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.credit a {
+  padding: 5px 0;
+  color: inherit;
+}
+
 .turn button[aria-disabled="true"] {
   opacity: 0.45;
   cursor: default;
@@ -724,7 +740,7 @@ button {
 /* No 3D: the picture card's wide back. The words and the buttons at the left, the pictures at the right. */
 @media (min-aspect-ratio: 1/1) {
   .back.words {
-    padding: clamp(14px, 4%, 40px) clamp(18px, 3%, 48px);
+    padding: clamp(14px, 4%, 40px) clamp(18px, 3%, 48px) 20px;
   }
 
   .back .leaf {
@@ -738,7 +754,6 @@ button {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding-bottom: 84px; /* the buttons */
   }
 
   .back .leaf .pics {
@@ -751,8 +766,17 @@ button {
   .back .turn {
     position: absolute;
     left: clamp(18px, 3%, 48px);
-    bottom: clamp(14px, 4%, 40px);
+    bottom: 56px;
     width: 42%;
+  }
+
+  .back .credit {
+    align-self: flex-start;
+    width: 44%;
+  }
+
+  .back .leaf .text {
+    padding-bottom: 88px; /* the buttons */
   }
 }
 
@@ -766,13 +790,23 @@ button {
     position: fixed;
     left: 12px;
     right: 12px;
-    bottom: 12px;
+    bottom: 50px;
   }
 
+  .about .credit {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 10px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: var(--thread);
+    background: var(--pine-deep);
+  }
 }
 
 /* Phones on their side: the page is small, so its buttons go down the screen's right edge instead. */
-@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+@media (max-height: 640px) and (min-aspect-ratio: 1/1) {
   .about .leaf {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -831,12 +865,90 @@ button {
 }
 
 /* Off the page, over the green table: its own dark label, so it can be read. */
-@media (max-aspect-ratio: 1/1), (max-height: 520px) {
+@media (max-aspect-ratio: 1/1), (max-height: 640px) {
   .about .turn .count {
     padding: 4px 8px;
     border-radius: 6px;
     color: var(--thread);
     background: var(--pine-deep);
+  }
+}
+
+@media (max-height: 640px) and (min-aspect-ratio: 1/1) {
+  .about .leaf {
+    font-size: min(0.92em, 13.5px);
+  }
+
+  .about.words {
+    gap: 2px;
+    padding-inline: clamp(16px, 5%, 40px);
+  }
+
+  .words .credit {
+    flex-wrap: nowrap;
+    column-gap: 14px;
+    margin-bottom: -6px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* The page with the most to read. */
+  .about .leaf.long {
+    grid-template-columns: minmax(0, 2.6fr) minmax(0, 1fr);
+    font-size: min(0.82em, 12px);
+  }
+
+  .about .leaf.long p {
+    line-height: 1.3;
+  }
+}
+
+/* The same with no 3D: the buttons down the right side of the card. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .back.words {
+    padding: 12px 84px 12px 14px;
+    font-size: 12px;
+  }
+
+  .back h2 {
+    font-size: 1.2em;
+  }
+
+  .back.words {
+    gap: 2px;
+  }
+
+  .back .credit {
+    width: auto;
+  }
+
+  .back .leaf {
+    gap: 14px;
+  }
+
+  .back .leaf .text {
+    gap: 5px;
+    padding-bottom: 0;
+  }
+
+  .back .turn {
+    left: auto;
+    right: 12px;
+    bottom: 12px;
+    width: auto;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+
+  .back .turn button {
+    width: 60px;
+    height: 56px;
+  }
+
+  .back .turn .count {
+    order: -1;
+    margin: 0;
   }
 }
 
@@ -853,8 +965,23 @@ button {
 
   /* About's lie under the page, all in one row. */
   .about .turn {
-    flex-wrap: nowrap;
+    bottom: 34px;
     gap: 4px;
+  }
+
+  .about .leaf.long,
+  .back .leaf {
+    font-size: 0.9em;
+  }
+
+  .words .credit {
+    column-gap: 12px;
+    font-size: 12px;
+  }
+
+  .about .credit {
+    bottom: 4px;
+    padding: 1px 4px;
   }
 
   .about .turn .count {

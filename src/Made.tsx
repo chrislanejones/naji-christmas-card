@@ -204,7 +204,7 @@ export function Made({ back, shown, onBack }: Props) {
 
   const words = (
     <>
-      <div className="leaf" key={at}>
+      <div className={page.words && page.words.length > 2 ? "leaf long" : "leaf"} key={at}>
         <div className="text">
           <h2 id="made-title" ref={title} tabIndex={-1}>
             {page.title}
@@ -234,6 +234,10 @@ export function Made({ back, shown, onBack }: Props) {
           <span>Next</span>
         </button>
       </nav>
+      <p className="credit">
+        <a href="https://chrislanejones.com" target="_blank" rel="noopener">Created by Chris Lane Jones</a>
+        <a href="https://github.com/chrislanejones/naji-christmas-card" target="_blank" rel="noopener">See the code on GitHub</a>
+      </p>
     </>
   );
   return (

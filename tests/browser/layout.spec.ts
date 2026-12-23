@@ -9,14 +9,15 @@ const SIZES = [[320, 568], [390, 844], [412, 915], [568, 320], [844, 390], [915,
 /** What is wrong with the things that can be pressed, in words. */
 const wrong = (page: Page) =>
   page.evaluate(() => {
-    const all = [...document.querySelectorAll<HTMLElement>("button, .pad, .hint-ride")].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !el.closest("[inert]") && !el.closest(".closed"));
+    const all = [...document.querySelectorAll<HTMLElement>("button, .pad, .hint-ride, .credit")].filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && !el.closest("[inert]") && !el.closest(".closed"));
     const name = (el: HTMLElement) => el.getAttribute("aria-label") ?? (el.textContent?.trim().slice(0, 20) || el.className);
     const bad: string[] = [];
-    const boxes = all.map((el) => ({ el, box: el.getBoundingClientRect() }));
+    // What a long page has scrolled away doesn't lie over anything.
+    const boxes = all.map((el) => ({ el, box: el.getBoundingClientRect() })).filter(({ el, box }) => box.bottom <= (el.closest(".leaf")?.getBoundingClientRect().bottom ?? Infinity) + 1);
     for (const { el, box } of boxes) {
       if (box.left < -0.5 || box.top < -0.5 || box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5) bad.push(`${name(el)} is off the screen`);
       const reach = el.classList.contains("hide") ? 16 : 0; // easier to hit than it looks (style.css)
-      if (Math.min(box.width, box.height) + reach < 44) bad.push(`${name(el)} is ${Math.round(box.width)} by ${Math.round(box.height)}`);
+      if (!el.matches(".credit") && Math.min(box.width, box.height) + reach < 44) bad.push(`${name(el)} is ${Math.round(box.width)} by ${Math.round(box.height)}`);
       if (el.matches("button:not(.hide)") && el.scrollWidth > el.clientWidth + 1) bad.push(`${name(el)} is cut off`);
       for (const other of boxes) {
         if (other.el === el || el.contains(other.el) || other.el.contains(el)) continue;
@@ -24,6 +25,9 @@ const wrong = (page: Page) =>
         if (box.left < o.right - 1 && o.left < box.right - 1 && box.top < o.bottom - 1 && o.top < box.bottom - 1) bad.push(`${name(el)} lies over ${name(other.el)}`);
       }
     }
+    const leaf = document.querySelector<HTMLElement>(':is(.about, .back)[data-shown="true"] .leaf');
+    // The smallest phones may scroll a page. Nobody else has to.
+    if (leaf && Math.min(innerWidth, innerHeight) > 340 && leaf.scrollHeight > leaf.clientHeight + 1) bad.push(`the page's words are ${leaf.scrollHeight - leaf.clientHeight} too long`);
     return bad;
   });
 
@@ -55,3 +59,26 @@ for (const place of ["Explore", "Meet Naji", "About"])
     }
     expect(found).toEqual([]);
   });
+
+for (const no3D of [false, true]) test(`every page of About fits, and its last line leads to who made it and to the code${no3D ? ", with no 3D" : ""}`, async ({ page }) => {
+  if (no3D) await page.addInitScript(() => (HTMLCanvasElement.prototype.getContext = () => null));
+  await page.goto("/");
+  await page.locator(".cover").click();
+  if (!no3D) await button(page, "Skip to greeting").click({ timeout: 60_000 });
+  await button(page, "About").click();
+  await expect(page.locator(no3D ? ".back" : ".about")).toHaveAttribute("data-shown", "true");
+  await page.waitForTimeout(1200);
+  const found: string[] = [];
+  for (const [width, height] of [[1200, 720], [1280, 650], [1024, 560], [320, 568], [844, 390], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(400);
+    for (let n = 1; n <= 14; n++) {
+      found.push(...(await wrong(page)).map((w) => `page ${n}, ${width} by ${height}: ${w}`));
+      await page.keyboard.press("ArrowRight");
+    }
+    for (let n = 1; n < 14; n++) await page.keyboard.press("ArrowLeft");
+  }
+  expect(found).toEqual([]);
+  await expect(page.getByRole("link", { name: "Created by Chris Lane Jones" })).toHaveAttribute("href", "https://chrislanejones.com");
+  await expect(page.getByRole("link", { name: "See the code on GitHub" })).toHaveAttribute("href", "https://github.com/chrislanejones/naji-christmas-card");
+});
