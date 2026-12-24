@@ -71,8 +71,11 @@ export function makeBumps({ scene, him, me, yard: { hay, barrow, ball }, bits, e
     const tree = calm ? null : knockTree(scene.solid.trees, probe.x, probe.z, vx, vz);
     if (tree) effects.treeSnow(tree, vx, vz);
     if (!near(MARTINS)) return;
-    const hard = knockPole(vx, vz);
+    const { hard, mad } = knockPole(vx, vz, calm);
     if (hard > 0) effects.martins(hard, MARTINS.x, MARTINS.z);
+    if (!mad) return;
+    sound.scold();
+    onFound("“Do you mind? We live here!”");
   }
 
   /** He would like to be at x, z. Changes nothing about where he is: says where he can be, and what stopped him. */

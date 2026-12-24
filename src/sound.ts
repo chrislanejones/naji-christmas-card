@@ -335,6 +335,15 @@ function makeBand(ctx: BaseAudioContext, out: AudioNode) {
       }
       for (let i = 0; i < 8; i++) puff(yard, at + 0.1 + i * 0.075, "bandpass", some(900, 1500), 1, 0.07 * (1 - i * 0.1), 0.05, 0.01); // wings
     },
+    /** One of them has had enough: a harsh chatter in bursts, right in his face, for as long as it stays there. */
+    scold(at: number) {
+      for (let burst = 0, t = at + 0.7; burst < 6; burst++, t += some(0.35, 0.6)) for (let i = 0, many = 4 + Math.floor(some(0, 4)); i < many; i++) {
+        const hz = some(2500, 3100) - i * 60;
+        tone(yard, t, hz, 0.05, 0.06, "sawtooth", hz * 0.6);
+        puff(yard, t, "bandpass", 3400, 2, 0.05, 0.05);
+        t += some(0.075, 0.1);
+      }
+    },
     /** One martin takes off as he goes by: a chirp or two, and wings. */
     flit(at: number) {
       for (let i = 0; i < 6; i++) puff(yard, at + i * 0.07, "bandpass", some(900, 1500), 1, 0.05 * (1 - i * 0.12), 0.05, 0.01);
@@ -628,6 +637,7 @@ export const sound = {
   whinny: (near: number) => play("whinny", (b, t) => b.whinny(t, near), 1),
   answer: () => play("answer", (b, t) => b.whinny(t, 1.5, true), 1.5),
   martins: (hard: number) => play("martins", (b, t) => b.martins(t, hard), 1),
+  scold: () => play("scold", (b, t) => b.scold(t), 5),
   creak: (hard: number) => play("creak", (b, t) => b.creak(t, hard), 0.8),
   clap: (hard: number) => play("clap", (b, t) => b.clap(t, hard), 0.12),
   flit: () => play("flit", (b, t) => b.flit(t), 2),

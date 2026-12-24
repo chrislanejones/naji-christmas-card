@@ -1,6 +1,7 @@
 // A purple martin house on a tall pole, in the card's near corner on the right: two floors of white rooms with porches,
 // under a swooping green roof. Naji can run into the pole but never knock it down. It shakes, and two birds fly off. They
-// come back after a while. When he only goes by, one of them takes a turn in the air and sits down again. All the birds are one draw, and so is the house.
+// come back after a while. When he only goes by, one of them takes a turn in the air and sits down again. Every sixth knock or so (temper.ts) one comes at him and
+// scolds him to his face. All the birds are one draw, and so is the house.
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {
@@ -16,6 +17,7 @@ import { sound } from "./sound";
 import type { Drive } from "./Naji";
 import { curved, joined, maker, painted, rod, V } from "./shapes";
 import { level } from "./quality";
+import { makeTemper } from "./temper";
 
 const TALL = 3.5, FLOOR = 0.4, W = 0.6, IN = 0.27, OUT = 0.46; // the pole, one floor, half its width, and the walls and porches from the middle
 const TAN = "#c9b48e", GREEN = "#1f4038", WHITE = "#f1f1ec", HOLE = "#15130f";
@@ -79,7 +81,7 @@ const RINGS = curved([
 ], 2);
 
 /** One purple martin, facing +z, feet at 0, lying flat with its wings out: the shader folds them and sits it up.
- *  `part`: across its feathers, along them, and what it is: 0 body, 1 wing, 2 tail, 3 its own color, 4 a foot. `folded`: where a wing's point lies when folded. */
+ *  `part`: across its feathers, along them, and what it is: 0 body, 1 wing, 2 tail, 3 its own color, 3.25 its angry face, 4 a foot. `folded`: where a wing's point lies when folded. */
 function birdShape() {
   const at: number[] = [], color: number[] = [], part: number[] = [], folded: number[] = [], side: number[] = [], index: number[] = [], seams: number[][] = [];
   const point = (p: number[], q: number[], c = [1, 1, 1], f = p, w = 0) => {
@@ -120,6 +122,18 @@ function birdShape() {
       const rim = Array.from({ length: 8 }, (_, k) => point([s * x, 0.1075 + dy + Math.sin((k / 8) * 6.2832) * size, 0.1075 + dz + Math.cos((k / 8) * 6.2832) * size], [0, 0, 3], [...c]));
       rim.forEach((v, k) => index.push(m, ...(s > 0 ? [rim[(k + 1) % 8], v] : [v, rim[(k + 1) % 8]])));
     }
+    // Its angry face, hidden inside its head until then: big pale eyes that glare ahead, and heavy brows down to its beak.
+    const face = V(s * 0.55, 0.12, 0.83).normalize(), across = V(face.z, 0, -face.x).normalize().multiplyScalar(s), upward = V(0, 1, 0);
+    const mad = (x: number, y: number, out: number, c: number[]) => {
+      const p = V(s * 0.0125, 0.1105, 0.113).addScaledVector(face, 0.008 + out).addScaledVector(across, x).addScaledVector(upward, y);
+      return point([p.x, p.y, p.z], [0, 0, 3.25], c, [0, 0.105, 0.09]);
+    };
+    for (const [size, out, c, x, y] of [[0.0125, 0, [0.95, 0.88, 0.6], 0, 0], [0.0052, 0.0012, [0.005, 0.005, 0.006], -0.003, -0.002]] as const) {
+      const m = mad(x, y, out, [...c]), rim = Array.from({ length: 12 }, (_, k) => mad(x + Math.cos((k / 12) * 6.2832) * size, y + Math.sin((k / 12) * 6.2832) * size, out, [...c]));
+      rim.forEach((v, k) => index.push(m, v, rim[(k + 1) % 12]));
+    }
+    const brow = [[-0.016, -0.001], [0.015, 0.0125], [0.0165, 0.0195], [-0.0145, 0.0085]].map(([x, y]) => mad(x, y, 0.0026, [0.32, 0.02, 0.015]));
+    index.push(brow[0], brow[1], brow[2], brow[0], brow[2], brow[3]);
     // A forked tail: six feathers a side, the outer ones longest.
     const T = [0, 0.4, 0.8, 1];
     for (let k = 0; k < 6; k++) {
@@ -165,7 +179,7 @@ function birdShape() {
 const plumage = (shader: WebGLProgramParametersWithUniforms) => {
   shader.vertexShader = shader.vertexShader
     .replace("#include <common>", /* glsl */ `#include <common>
-      attribute float wing; attribute vec3 part; attribute vec3 folded; attribute vec4 pose; // pose: the wings' beat (below -1 folded), its head's turn, its nod, and whether it is a hen
+      attribute float wing; attribute vec3 part; attribute vec3 folded; attribute vec4 pose; // pose: the wings' beat (below -1 folded), its head's turn, its nod, and whether it is a hen (2 more: it is angry)
       varying vec3 vPart; varying float vHen; varying float vShut;
       vec3 turned(vec3 p, float real) {
         float head = part.z > 3.5 || part.z == 1.0 || part.z == 2.0 ? 0.0 : smoothstep(0.05, 0.085, position.z);
@@ -186,7 +200,8 @@ const plumage = (shader: WebGLProgramParametersWithUniforms) => {
       if (abs(wing) > 0.5 && pose.x < -1.0) objectNormal = normalize(vec3(wing * 0.75, 0.62, 0.12));
       objectNormal = turned(objectNormal, 0.0);`)
     .replace("#include <begin_vertex>", /* glsl */ `#include <begin_vertex>
-      vPart = part; vHen = pose.w; vShut = step(pose.x, -1.0);
+      vPart = part; vHen = mod(pose.w, 2.0);
+      if (abs(part.z - 3.25) < 0.1 && pose.w < 1.5) transformed = folded; vShut = step(pose.x, -1.0);
       if (abs(wing) > 0.5) {
         if (pose.x < -1.0) transformed = folded;
         else {
@@ -245,7 +260,7 @@ const plumage = (shader: WebGLProgramParametersWithUniforms) => {
 /** From one side to the other, quickly but not at once. */
 const quick = (v: number, soft: number) => Math.max(-1, Math.min(1, v / soft));
 
-type Bird = { home: Vector3; turn: number; at: Vector3; speed: Vector3; mode: "sits" | "turn" | "goes" | "gone" | "back"; clock: number; from: Vector3 };
+type Bird = { home: Vector3; turn: number; at: Vector3; speed: Vector3; mode: "sits" | "turn" | "goes" | "gone" | "back" | "mad"; clock: number; from: Vector3; /** How far it has puffed itself up, 0 to 1. */ big: number };
 /** Where each sits (from the pole's foot), which way it faces, and whether it is a hen: those are gray and brown. */
 const SEATS: [number, number, number, number, boolean][] = [
   [-0.12, TALL + 2 * FLOOR + 0.51, 0, 0.7, false], [0.12, TALL + 2 * FLOOR + 0.51, 0, -0.5, true],
@@ -272,7 +287,7 @@ function makeMartins() {
   feathers.customProgramCacheKey = () => "martins";
   const birds = new InstancedMesh(shape, feathers, SEATS.length);
   birds.boundingSphere = new Sphere(V(0, TALL + FLOOR, 0), 1.3); // all of them, on their perches
-  const flock: Bird[] = SEATS.map(([x, y, z, turn]) => ({ home: V(x, y, z), turn, at: V(x, y, z), speed: V(0, 0, 0), from: V(0, 0, 0), mode: "sits", clock: 0 }));
+  const flock: Bird[] = SEATS.map(([x, y, z, turn]) => ({ home: V(x, y, z), turn, at: V(x, y, z), speed: V(0, 0, 0), from: V(0, 0, 0), mode: "sits", clock: 0, big: 0 }));
 
   const top = new Group(), group = new Group();
   top.add(house, birds);
@@ -283,15 +298,25 @@ function makeMartins() {
   const ROUND = 4.6, NEAR = 4; // the seconds a turn in the air takes, and how close he comes
   const him = { x: 0, z: 0, wait: 3, near: false };
   let set = false, turns = 0;
+  const temper = makeTemper(), face = V(0, 0, 0), spot = V(0, 0, 0), UP = V(0, 1, 0);
+  const SCOLDS = 7.5, FAR = 14; // seconds, and how far from its house it follows him
+  /** One of them goes for him. A male if there is one, from its perch if one still sits there. */
+  const attack = () => {
+    const males = flock.filter((_, i) => !SEATS[i][4]), bird = males.find((b) => b.mode === "sits") ?? males.find((b) => b.mode === "gone") ?? males[0];
+    if (bird.mode === "gone") bird.at.copy(bird.home).add(V(0, 3, 0));
+    Object.assign(bird, { mode: "mad", clock: 0 });
+  };
   return {
     group, flock, sway,
-    /** He has run into the pole, going this way. Says whether it was hard enough to shake it. */
-    knock(vx: number, vz: number) {
+    /** He has run into the pole, going this way. Says how hard, 0 if not enough to shake it, and whether one of them has had enough of him. */
+    knock(vx: number, vz: number, calm: boolean) {
       const hard = Math.min(1, Math.hypot(vx, vz) / 5);
-      if (hard < 0.12 || sway.rest > 0) return 0;
+      if (hard < 0.12 || sway.rest > 0) return { hard: 0, mad: false };
       sway.rest = 1.2;
       sway.vx += vx * 0.045;
       sway.vz += vz * 0.045;
+      const mad = !calm && temper(performance.now() / 1000);
+      if (mad) attack();
       const off = flock.filter((b) => b.mode === "sits" || b.mode === "turn").slice(0, 2);
       off.forEach((b, k) => {
         const way = Math.atan2(vx, vz) + (k ? 0.7 : -0.5);
@@ -299,7 +324,7 @@ function makeMartins() {
         b.clock = -0.12 * k;
         b.speed.set(Math.sin(way) * 2.2, 2.4, Math.cos(way) * 2.2);
       });
-      return hard;
+      return { hard, mad };
     },
     /** He goes by: one bird is up and round, and back on its perch. */
     pass(dt: number, { at }: Drive) {
@@ -316,7 +341,7 @@ function makeMartins() {
       sound.flit();
       hear("birds", MARTINS.x, MARTINS.z, 3);
     },
-    step(dt: number, land: Farmland | null) {
+    step(dt: number, land: Farmland | null, { at: he, yaw }: Drive) {
       if (!set && land) {
         const y = land.height(MARTINS.x, MARTINS.z);
         if (Number.isFinite(y)) {
@@ -368,10 +393,29 @@ function makeMartins() {
           b.at.lerpVectors(b.from, b.home, k);
           b.at.y += Math.sin(t * Math.PI) * 0.8;
           b.speed.subVectors(b.at, b.speed);
-          scale *= Math.min(1, t * 6);
+          if (!b.big) scale *= Math.min(1, t * 6);
           if (t === 1) {
             b.mode = "sits";
             b.at.copy(b.home);
+          }
+        } else if (b.mode === "mad") {
+          // At him, and to and fro before his face, scolding. Twice it makes a dash at his nose. Then home, and it has said its piece.
+          const t = b.clock, swing = Math.sin(t * 1.9) * 0.75, dash = Math.max(0, Math.sin((t - 1.4) * 2.1)) ** 6;
+          const local = (x: number, y: number, z: number, to: Vector3) => to.set(x, y, z).sub(group.position).applyAxisAngle(UP, -MARTINS.turn);
+          local(he.x + Math.sin(yaw) * 1.25, he.y + 2.05, he.z + Math.cos(yaw) * 1.25, face);
+          const way = yaw + swing, out = 2.2 - 0.6 * dash;
+          local(he.x + Math.sin(way) * out, he.y + 2.05 + 0.12 * Math.sin(t * 9) - 0.2 * dash, he.z + Math.cos(way) * out, spot);
+          b.speed.copy(b.at);
+          b.at.lerp(spot, 1 - Math.exp(-dt * Math.min(7, 1.2 + t * 4)));
+          b.speed.subVectors(b.at, b.speed);
+          turn = Math.atan2(face.x - b.at.x, face.z - b.at.z);
+          tip = -0.35 + 0.25 * dash; // upright in the air
+          look = 0.35 * Math.sin(t * 23) * (1 - dash); // it shakes its head at him
+          nod = 0.35 + 0.15 * Math.sin(t * 17);
+          flap = (t * 46) % (Math.PI * 2);
+          if (t > SCOLDS || Math.hypot(he.x - MARTINS.x, he.z - MARTINS.z) > FAR) {
+            b.from.copy(b.at);
+            Object.assign(b, { mode: "back", clock: 0 });
           }
         } else if (b.mode === "sits") { // now and then it looks the other way
           tip = 0.03 * Math.sin(b.clock * 0.9 + i * 2);
@@ -390,7 +434,9 @@ function makeMartins() {
           // Martins beat a few times, then sail.
           if (b.mode === "turn" && b.clock > 0.9 && b.clock < ROUND - 0.8 && Math.sin(b.clock * 3.1) > 0.1) flap = 0.12;
         }
-        poses.setXYZ(i, flap, look, nod);
+        b.big = Math.min(1, Math.max(0, b.big + (b.mode === "mad" ? dt * 1.6 : -dt * 0.35)));
+        scale *= 1 + 1.1 * b.big;
+        poses.setXYZW(i, flap, look, nod, (SEATS[i][4] ? 1 : 0) + (b.big > 0.15 ? 2 : 0));
         birds.setMatrixAt(i, m.compose(b.at, q.setFromEuler(e.set(tip, turn, 0)), size.setScalar(Math.max(0.0001, scale))));
       });
       poses.needsUpdate = birds.instanceMatrix.needsUpdate = true;
@@ -407,7 +453,7 @@ function makeMartins() {
 }
 
 const martins = makeMartins();
-/** He has run into the pole: 0 if he only leaned on it. */
+/** He has run into the pole: `hard` is 0 if he only leaned on it. */
 export const knockPole = martins.knock;
 
 export function Martins({ land, drive, calm }: { land: () => Farmland | null; drive: { current: Drive }; calm: boolean }) {
@@ -419,7 +465,7 @@ export function Martins({ land, drive, calm }: { land: () => Farmland | null; dr
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     if (!calm) it.pass(dt, drive.current);
-    it.step(dt, land());
+    it.step(dt, land(), drive.current);
   });
   return <primitive object={it.group} />;
 }

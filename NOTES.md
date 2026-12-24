@@ -344,7 +344,9 @@ Not checked yet:
 - **Trees** (`src/trees.ts`): he runs into one, it shivers (`pop.ts`), and its snow comes down, a little of it on him. A tree
   knocked again right away has less to give; it is full again after 45 seconds.
 - **Martin house**: when he goes by, one bird takes a turn in the air and sits down again, at most every 11 seconds.
-  Running into the pole still sends two of them right off.
+  Running into the pole still sends two of them right off. Every sixth knock or so (five to seven, `src/temper.ts`) one of them
+  has had enough: it flies at his face, puffed up and glaring, and scolds him for eight seconds. Then four minutes of peace at
+  least. Not with reduced motion.
 - **The other horse** (`src/Friend.tsx`): once it has said hello it grazes, and lifts its head when Naji comes over to its
   side of the farm. He looks back.
 - **In the barn**: hens, birds and the other horse come through the wall at less than half as loud and dull (`yard` and `wall`
