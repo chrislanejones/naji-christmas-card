@@ -458,6 +458,10 @@ function makeBand(ctx: BaseAudioContext, out: AudioNode) {
     treat(at: number) {
       [67, 71, 74, 79, 83, 86].forEach((midi, i) => tone(effects, at + i * 0.07, pitch(midi), 0.13, i === 5 ? 0.5 : 0.12, "square"));
     },
+    /** An old game's beeps: what to play, when, and how long, in sixteenths of a second. */
+    beep(at: number, notes: [midi: number, start: number, long: number][]) {
+      for (const [midi, start, long] of notes) tone(effects, at + start / 16, pitch(midi), 0.09, long / 16 + 0.04, "square");
+    },
     /** The whole tank going over: a hollow boom, a wash of water, and the ice after it. */
     spill(at: number, hard: number) {
       tone(effects, at, 105, 0.42 * hard, 0.35, "sine", 48);
@@ -639,6 +643,8 @@ export const sound = {
   treat: () => play("treat", (b, t) => b.treat(t), 1),
   spill: (hard: number) => play("spill", (b, t) => b.spill(t, hard), 1),
   ice: (hard: number) => play("ice", (b, t) => b.ice(t, hard), 0.3),
+  /** The game on the barn's TV. */
+  beep: (notes: [midi: number, start: number, long: number][]) => play("beep", (b, t) => b.beep(t, notes), 0),
 };
 
 const lastly = new Map<string, number>();

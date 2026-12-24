@@ -1544,8 +1544,9 @@ button {
   height: 56px;
 }
 
-.arcade .keys {
+.arcade .rules {
   margin: 0;
+  text-align: center;
 }
 
 @media (hover: none), (pointer: coarse) {
@@ -1561,6 +1562,9 @@ button {
 @media (orientation: landscape) and (max-height: 520px) and (hover: none), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .arcade .tube {
     --high: min(100vh - 32px, 75vw - 190px);
+  }
+  .arcade .rules {
+    display: none;
   }
   .arcade .exit {
     position: absolute;

@@ -277,9 +277,11 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
   is made in code, with no picture file. It shows the title of a game, Donkey vs Horses. When he stops
   in front of it, facing it, the view slides to the screen and the game takes over (`src/watch.ts`, `src/page/Arcade.tsx`), on
   curved glass drawn by a plain 2D canvas, while the 3D view rests. Exit or Escape goes back, and it won't start again until he has
-  turned away or gone. The game is `src/tvGame.ts`, with no pictures to download: pick the small car (less horsepower) or the
-  big one (more), and race three donkeys. You steer, but how it ends is a joke and always the same: the small car wins, and
-  the big one stops for hay. With reduced motion the TV holds still and there is no game. Its cabinet stays shut.
+  turned away or gone. The game is `src/tvGame.ts`, with no pictures to download: pick the small car (less
+  horsepower, turns well) or the big one (more, fast but heavy), and win three races against three donkeys, each harder. Only
+  first place goes on. The car drives itself and you steer: bends push it out, snow is slow, hay makes the horse stop to eat,
+  ice slides, carrots are a turbo, and donkeys block. `tests/unit/tvgame.test.ts` has a robot driver that checks it can be lost
+  and won: run it after changing `CARS` or `RACE`. Its beeps follow the Sounds button. With reduced motion the TV holds still and there is no game. Its cabinet stays shut.
 - **The ball** (`src/Ball.tsx`): waits by the barn corner that faces the water tank, for the same devices and
   fetched the same way as the TV. He bumps it. It rolls down hills, bounces off whatever is solid, can go
   through the barn doors, and hops the striped rail if he hits it hard. Back to card puts it back.

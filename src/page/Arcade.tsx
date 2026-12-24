@@ -2,7 +2,8 @@
 // the barn. The 3D view rests meanwhile. Exit or Escape goes back to him.
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useRef, type PointerEvent } from "react";
-import { HIGH, makeGame, WIDE } from "../tvGame";
+import { sound } from "../sound";
+import { HIGH, makeGame, WIDE, type Heard } from "../tvGame";
 
 const BIG = 4; // dots of the glass for each of the game's
 const DOME = 0.055; // how much the glass bulges
@@ -37,6 +38,20 @@ function glass(out: CanvasRenderingContext2D) {
     },
   };
 }
+
+/** The beeps: notes as [pitch, when, how long], in sixteenths of a second and MIDI. */
+const BEEPS: Record<Heard, [number, number, number][]> = {
+  pick: [[76, 0, 1]],
+  tick: [[64, 0, 2]],
+  go: [[76, 0, 6]],
+  munch: [[40, 0, 1], [36, 3, 1], [40, 6, 1], [36, 9, 1]],
+  bump: [[38, 0, 1], [33, 1, 2]],
+  carrot: [[72, 0, 1], [76, 1, 1], [79, 2, 1], [84, 3, 2]],
+  slip: [[84, 0, 1], [80, 1, 1], [84, 2, 1], [80, 3, 1]],
+  won: [[72, 0, 2], [76, 2, 2], [79, 4, 2], [84, 6, 5]],
+  lost: [[70, 0, 3], [58, 3, 4], [70, 8, 3], [58, 11, 6]], // hee haw
+  cup: [[72, 0, 2], [72, 2, 1], [72, 3, 1], [76, 4, 2], [79, 6, 2], [76, 8, 2], [79, 10, 2], [84, 12, 8]],
+};
 
 const KEYS: Record<string, number> = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 };
 
@@ -77,6 +92,7 @@ export function Arcade({ onExit }: { onExit: () => void }) {
       const dt = Math.min(0.1, (time - last) / 1000);
       last = time;
       game.step(dt, Math.sign([...down.values()].reduce((a, b) => a + b, 0)));
+      for (const what of game.heard.splice(0)) sound.beep(BEEPS[what]);
       game.draw(flat);
       show(time / 1000);
     };
@@ -132,13 +148,16 @@ export function Arcade({ onExit }: { onExit: () => void }) {
           press.current?.(e.clientX < left + width / 2 ? 0 : 1);
         }}
       >
-        <canvas ref={screen} role="img" aria-label="Pick the small car or the big one, and race the donkeys" />
+        <canvas ref={screen} role="img" aria-label="Pick the small car or the big one, and race three donkeys. Miss the hay and the ice, and catch the carrots" />
       </div>
       <div className="wheel">
         <Hold name="Left" side={-1} onHold={hold} />
         <Hold name="Right" side={1} onHold={hold} />
       </div>
-      <p className="keys">Left and right arrows to pick and drive, Enter to start</p>
+      <p className="rules">
+        <span className="keys">Left and right arrows to pick and steer, Enter to go. </span>
+        Hay stops you, ice slides, carrots are turbo.
+      </p>
     </dialog>
   );
 }
