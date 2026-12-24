@@ -33,7 +33,7 @@ function Hint({ name, icon, children, onGone, look = "hint-ride" }: { look?: str
   );
 }
 
-/** After the show, once the ring round Explore has flashed: come and ride him. */
+/** As soon as the show is over: come and ride him. */
 export function ExploreHint({ onGo, onGone }: { onGo: () => void; onGone: Gone }) {
   return (
     <Hint name="invite" look="hint-ride invite" icon={<HorseHead />} onGone={onGone}>

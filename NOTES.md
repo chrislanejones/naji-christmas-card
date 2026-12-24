@@ -385,7 +385,7 @@ Not checked yet:
 - **The trailer** (`src/sag.ts`): the back of the bed and the top of the ramp sink on their springs under him, most by the tailgate.
   The hitch, the front, the wheels and the ramp's foot stay. Hooves on it ring hollow (`sound.step(…, "metal")`).
 - **No stall doors** (`tools/stalls.mjs`, after `barn.mjs`, once): both are cut out of `farm.glb`, and he can walk into the one with his portrait.
-- **The invitation**: once the show is over and the ring has flashed, a hint asks "Want to run around with Naji?", with a Let's go button, for 15 seconds, once each time the card is opened, and not if they have already been somewhere.
+- **The invitation**: as soon as the show is over, a hint asks "Want to run around with Naji?", with a Let's go button, for 15 seconds, once each time the card is opened, and not if they have already been somewhere.
 - **Hints** show for 15 seconds each time you press Explore or Meet Naji. Once closed with the x they stay away. On phones the one for the right pad has its own 15.
 - Reduced motion: he only blinks.
 

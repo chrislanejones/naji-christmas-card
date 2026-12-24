@@ -85,7 +85,7 @@ test("invites you to explore once the show is over, once", async ({ page }) => {
   await open(page);
   await button(page, "Skip to greeting").click({ timeout: 60_000 });
   const invitation = page.locator(".hint-ride", { hasText: "Want to run around with Naji?" });
-  await expect(invitation).toBeVisible({ timeout: 30_000 }); // after the ring
+  await expect(invitation).toBeVisible();
   await button(page, "Let’s go").click();
   await expect(page.locator(".hint-ride")).toContainText("Arrow keys to ride");
   await button(page, "Back to card").click();

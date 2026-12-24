@@ -265,7 +265,7 @@ export function App({ name, from }: { name: string; from: string }) {
         <p className="sr-only" role="status">
           {settled ? GREETING : now.started ? "The card is open. Naji is galloping round his snowy farm. You can skip to the greeting." : ""}
         </p>
-        {open && settled && now.ring === "over" && !failed && place === "card" && invite && !now.offer && (
+        {open && settled && !failed && place === "card" && invite && !now.offer && (
           <div className="riding">
             <ExploreHint
               onGo={() => explore.current && go("explore", explore.current)}
@@ -300,6 +300,7 @@ export function App({ name, from }: { name: string; from: string }) {
             <StillOffer
               onStill={goStill}
               onGone={() => {
+                restartHints(); // the one this took the place of has its full time again
                 step({ type: "carry on" });
                 (away ? backToCard : close).current?.focus();
               }}
