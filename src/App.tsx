@@ -22,6 +22,7 @@ import { Wreath } from "./Wreath";
 // three.js loads in its own file, so the cover shows right away. It and the farm's files start
 // loading at once, while the card is still closed.
 const loadWorld = () => import("./World");
+const Arcade = lazy(() => import("./page/Arcade").then(({ Arcade }) => ({ default: Arcade })));
 download().catch(() => {}); // a failure shows up again where the 3D scene waits for the files
 
 function canDraw3D() {
@@ -56,6 +57,8 @@ export function App({ name, from }: { name: string; from: string }) {
   const [noNativity, setNoNativity] = useState(false);
   const [rideHint, setRideHint] = useState<HintState>("up");
   const [invite, setInvite] = useState(true); // the invitation to explore, at the end of the show
+  const [tv, setTv] = useState(false); // the game on the barn's TV has the screen
+  const playing = tv && exploring && !failed;
   const [padUsed, setPadUsed] = useState(false);
   const [meetHint, setMeetHint] = useState<HintState>("up");
   const [found, setFound] = useState({ words: "", n: 0 }); // the big words after a treat or the ice bucket
@@ -140,6 +143,7 @@ export function App({ name, from }: { name: string; from: string }) {
     if (treats()) setBarn(true);
   };
   const goBack = useCallback(() => {
+    setTv(false);
     fade.cancel();
     peel.on = false;
     step({ type: "back" });
@@ -153,15 +157,15 @@ export function App({ name, from }: { name: string; from: string }) {
   };
 
   const onPad = useCallback(() => setPadUsed(true), []);
-  useRideKeys(away);
+  useRideKeys(away && !playing);
   useEffect(() => sound.ride(exploring), [exploring]);
   useEffect(() => sound.effects(away && sounds), [away, sounds]);
   useEffect(() => {
-    if (!away) return;
+    if (!away || playing) return;
     const press = (e: KeyboardEvent) => void (e.key === "Escape" && goBack());
     window.addEventListener("keydown", press);
     return () => window.removeEventListener("keydown", press);
-  }, [away, goBack]);
+  }, [away, playing, goBack]);
 
   // ------------------------------------------------------------ the focus never gets lost with a button that goes
 
@@ -202,6 +206,8 @@ export function App({ name, from }: { name: string; from: string }) {
     step({ type: "looked" });
   }, []);
 
+  const onTv = useCallback(() => setTv(true), []);
+
   /** What you have just found, or who has just seen you. */
   const news = (
     <div role="status">
@@ -232,13 +238,14 @@ export function App({ name, from }: { name: string; from: string }) {
                 open={open}
                 page={cover}
                 made={about}
-                still={about && now.arrived}
+                still={(about && now.arrived) || playing}
                 explore={exploring}
                 visit={meeting}
                 looking={now.looking}
                 barn={barn}
                 loader={board}
                 onLooked={onLooked}
+                onTv={onTv}
                 onShown={onShown}
                 onReady={onReady}
                 onCue={onCue}
@@ -346,6 +353,19 @@ export function App({ name, from }: { name: string; from: string }) {
 
       {/* The words on About's page, once the camera is there. */}
       {open && all && !failed && <Made back={false} shown={about && now.arrived} onBack={goBack} />}
+
+      {playing && (
+        <Boundary onError={() => setTv(false)}>
+          <Suspense fallback={null}>
+            <Arcade
+              onExit={() => {
+                setTv(false);
+                backToCard.current?.focus();
+              }}
+            />
+          </Suspense>
+        </Boundary>
+      )}
 
       {/* No 3D: the picture card, and About on its back. */}
       <div className="stage">

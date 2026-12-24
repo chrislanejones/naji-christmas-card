@@ -1,6 +1,6 @@
-// The barn's corner: a big 1990s TV on a wooden cabinet, stuck for good on one title screen. It can't be
-// turned off or changed, and the cabinet doesn't open (the controllers must be in there). The picture is
-// drawn here pixel by pixel, so there is nothing to download but this code, and only the fastest devices
+// The barn's corner: a big 1990s TV on a wooden cabinet, with one game in it (tvGame.ts). It shows its title. When Naji
+// stops in front of it (watch.ts), the game takes over the screen (page/Arcade.tsx). It can't be turned off, and the cabinet doesn't open (the controllers must be in there). The picture is
+// drawn pixel by pixel, so there is nothing to download but this code, and only the fastest devices
 // fetch even that, once Explore is pressed (treats() in quality.ts).
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
@@ -11,6 +11,8 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { popUp } from "./pop";
 import type { SceneData } from "./scene";
+import { HIGH, makeGame, WIDE } from "./tvGame";
+import { watch } from "./watch";
 
 /** Where it stands in the barn, by the doors on the empty side, and how it is turned to the room. */
 const SPOT = { u: 1.72, v: 2.42, turn: -0.5 };
@@ -18,72 +20,13 @@ const CABINET = { wide: 1.36, tall: 0.6, deep: 0.62 };
 const TV = { wide: 1.24, tall: 1.02, deep: 0.3 };
 const SCREEN = { wide: 1.0, tall: 0.75, up: 0.075 };
 
-// ---------------------------------------------------------------- the picture, 256 by 192
-
-const GLYPHS: Record<string, string> = {
-  A: "01110 10001 10001 11111 10001 10001 10001",
-  D: "11110 10001 10001 10001 10001 10001 11110",
-  E: "11111 10000 10000 11110 10000 10000 11111",
-  H: "10001 10001 10001 11111 10001 10001 10001",
-  K: "10001 10010 10100 11000 10100 10010 10001",
-  N: "10001 11001 11001 10101 10011 10011 10001",
-  O: "01110 10001 10001 10001 10001 10001 01110",
-  P: "11110 10001 10001 11110 10000 10000 10000",
-  R: "11110 10001 10001 11110 10100 10010 10001",
-  S: "01111 10000 10000 01110 00001 00001 11110",
-  T: "11111 00100 00100 00100 00100 00100 00100",
-  Y: "10001 10001 01010 00100 00100 00100 00100",
-  "1": "00100 01100 00100 00100 00100 00100 01110",
-  "2": "01110 10001 00001 00110 01000 10000 11111",
-  "&": "01100 10010 10100 01000 10101 10010 01101",
-  ">": "10000 11000 11100 11110 11100 11000 10000",
-};
+// ---------------------------------------------------------------- the picture
 
 function titleScreen() {
   const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 192;
-  const c = canvas.getContext("2d")!;
-  const box = (color: string, x: number, y: number, w: number, h: number) => {
-    c.fillStyle = color;
-    c.fillRect(x, y, w, h);
-  };
-  const write = (words: string, middle: number, y: number, size: number, color: string, under?: string) => {
-    const x0 = Math.round(middle - ((words.length * 6 - 1) * size) / 2);
-    for (const [shade, off] of [[under, Math.max(1, size - 1)], [color, 0]] as const) {
-      if (!shade) continue;
-      [...words].forEach((letter, i) => {
-        GLYPHS[letter]?.split(" ").forEach((row, r) => {
-          [...row].forEach((dot, k) => dot === "1" && box(shade, x0 + (i * 6 + k) * size + off, y + r * size + off, size, size));
-        });
-      });
-    }
-  };
-  /** A barrel on its side, end on: 24 by 24. */
-  const barrel = (x: number, y: number) => {
-    const half = [5, 7, 9, 10, 11, 11, 12, 12, 12, 12, 12, 12];
-    for (let r = 0; r < 24; r++) {
-      const w = half[r < 12 ? r : 23 - r];
-      box("#5a2408", x + 12 - w, y + r, w * 2, 1);
-      if (r > 1 && r < 22) box("#e08a2c", x + 14 - w, y + r, w * 2 - 4, 1);
-      if (r > 3 && r < 20) box("#a8531a", x + 16 - w, y + r, w * 2 - 8, 1);
-    }
-    for (const k of [8, 12, 16]) box("#7a3610", x + k - 1, y + 5, 1, 14);
-    box("#f6c26a", x + 6, y + 4, 4, 1);
-    box("#2a62d8", x + 9, y + 11, 6, 2);
-  };
-
-  box("#070716", 0, 0, 256, 192);
-  for (let i = 0; i < 46; i++) box(i % 5 ? "#39406e" : "#aab4e6", (i * 97) % 256, (i * 53) % 128, 1, 1);
-  write("DONKEYS", 128, 12, 5, "#ff9a2e", "#a32116");
-  write("&", 128, 53, 2, "#ffffff");
-  write("HORSES", 128, 70, 5, "#ff5a4a", "#7a1230");
-  write("1 HORSE", 131, 118, 2, "#ffffff");
-  write("2 HORSES", 137, 137, 2, "#ffffff");
-  write(">", 78, 118, 2, "#ffe14d");
-  write("PRESS START", 128, 164, 2, "#ffe14d");
-  // Barrels in a pile on each side.
-  for (const [x, y] of [[4, 166], [30, 166], [17, 144], [202, 166], [228, 166], [215, 144]]) barrel(x, y);
+  canvas.width = WIDE;
+  canvas.height = HIGH;
+  makeGame().draw(canvas.getContext("2d")!);
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.magFilter = NearestFilter;
@@ -180,7 +123,7 @@ function screenPaint(calm: boolean, time: { value: number }) {
       at.x += band * 0.02 * sin(off * 70.0) + 0.0007 * sin(at.y * 40.0 + uTv * 6.0);
       vec3 shown = vec3(texture2D(map, at + vec2(0.0016, 0.0)).r, texture2D(map, at).g, texture2D(map, at - vec2(0.0016, 0.0)).b);
       // PRESS START comes and goes, once a second and a bit.
-      if (at.y < 0.155 && at.y > 0.065 && at.x > 0.235 && at.x < 0.765) shown = mix(shown, vec3(0.002, 0.002, 0.008), step(0.62, fract(uTv * 0.8)));
+      if (at.y < 0.125 && at.y > 0.03 && at.x > 0.235 && at.x < 0.765) shown = mix(shown, vec3(0.002, 0.002, 0.008), step(0.62, fract(uTv * 0.8)));
       shown = shown * 1.25 + vec3(0.012, 0.014, 0.022);
       shown *= mix(1.0, 0.45, smoothstep(0.07, 0.02, abs(off - 0.045)));
       shown += vec3(0.5, 0.55, 0.62) * smoothstep(0.012, 0.0, abs(off));
@@ -198,7 +141,7 @@ function screenPaint(calm: boolean, time: { value: number }) {
 }
 
 export default function BarnTv({ scene, calm, onPlaced }: { scene: SceneData; calm: boolean; onPlaced: (x: number, z: number, radius: number) => void }) {
-  const { tv, tick, x, z, drop } = useMemo(() => {
+  const { tv, tick, x, z, way, high, drop } = useMemo(() => {
     const time = { value: 1 };
     const [bx, , bz] = scene.spots.barn as number[];
     const angle = scene.spots.barnAisle as number;
@@ -231,13 +174,21 @@ export default function BarnTv({ scene, calm, onPlaced }: { scene: SceneData; ca
         m.dispose();
       }
     };
+    const at = { x: bx + SPOT.u * c - SPOT.v * s, z: bz - (SPOT.u * s + SPOT.v * c) }, way = SPOT.turn + angle, high = glass;
     const tick = (delta: number) => {
       time.value = (time.value + Math.min(delta, 0.1)) % 1000;
     };
-    return { tv, tick, x: bx + SPOT.u * c - SPOT.v * s, z: bz - (SPOT.u * s + SPOT.v * c), drop };
+    return { tv, tick, ...at, way, high, drop };
   }, [scene, calm]);
   useEffect(() => onPlaced(x, z, 0.62), [onPlaced, x, z]);
   useEffect(() => drop, [drop]);
+  useEffect(() => {
+    if (calm) return;
+    watch.tv = { x, z, way, high };
+    return () => {
+      watch.tv = null;
+    };
+  }, [x, z, way, high, calm]);
   useFrame((_, delta) => {
     if (!calm) tick(delta);
   });

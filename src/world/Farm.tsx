@@ -75,6 +75,8 @@ export type FarmProps = {
   looking: boolean;
   /** Something was pressed: riding on from there. */
   onLooked?: () => void;
+  /** He has stopped before the TV in the barn. */
+  onTv?: () => void;
   /** What is in the barn, and his ball: only fetched once this is on. */
   barn: boolean;
   /** The table's color, all round the card. */
@@ -90,7 +92,7 @@ export type FarmProps = {
   onNoNativity: () => void;
 };
 
-export function Farm({ calm, made, explore, visit, looking, onLooked, barn, table, onReady, onCue, onSettled, onPeeled, onFound, onNoNativity }: FarmProps) {
+export function Farm({ calm, made, explore, visit, looking, onLooked, onTv, barn, table, onReady, onCue, onSettled, onPeeled, onFound, onNoNativity }: FarmProps) {
   const { urls, scene } = useFarmFiles();
   const { camera, size, gl, scene: world, invalidate } = useThree();
   const orbit = useRef<Controls>(null);
@@ -145,7 +147,7 @@ export function Farm({ calm, made, explore, visit, looking, onLooked, barn, tabl
   useFrame((_, delta) => {
     const cam = camera as PerspectiveCamera, { width, height } = size;
     if (down) {
-      rideCamera.step(cam, orbit.current, { dt: Math.min(delta, STEP), aspect: width / Math.max(1, height), calm, explore, visit, looking, onLooked });
+      rideCamera.step(cam, orbit.current, { dt: Math.min(delta, STEP), aspect: width / Math.max(1, height), calm, explore, visit, looking, onLooked, onTv });
       cardCamera.forget();
       return;
     }

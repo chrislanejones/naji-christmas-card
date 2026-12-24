@@ -11,6 +11,7 @@ import type { Farmland } from "../explore";
 import type { Drive, Riding } from "../Naji";
 import { look, ride } from "../ride";
 import { smoother } from "../scene";
+import { atTv, watch } from "../watch";
 import type { Ground } from "./ground";
 import { circle, lookFrom, orbitTo, part, turnTo } from "./orbit";
 import { inBarnAt, ROPE, type BarnSpot } from "./places";
@@ -30,7 +31,7 @@ const LOOK = { round: 2.9, down: 0.75, up: 0.3, tip: 0.3 };
 /** As close as you can bring it to him yourself, riding. */
 const CLOSEST = 2.5;
 
-type Now = { dt: number; aspect: number; calm: boolean; explore: boolean; visit: boolean; looking: boolean; onLooked?: () => void };
+type Now = { dt: number; aspect: number; calm: boolean; explore: boolean; visit: boolean; looking: boolean; onLooked?: () => void; onTv?: () => void };
 type Parts = { him: Drive; me: Riding; ground: Ground; barn: BarnSpot; atRope: () => boolean };
 
 export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
@@ -63,6 +64,9 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
   /** From the rope back to riding: how far along that is, where the view was, and where it would be by itself. */
   let glide: { k: number; at: Vector3; turn: Quaternion; fov: number; own: Vector3; ownTurn: Quaternion } | null = null;
 
+  /** At the TV: how long he has stood there, how far along to the screen the view is, and where it would be by itself. */
+  const seat = { still: 0, k: 0, own: new Vector3(), ownTurn: new Quaternion(), over: 0 };
+
   const from = (cam: PerspectiveCamera, target: Vector3) => lookFrom(eye.subVectors(cam.position, target));
   const inBarn = (land: Farmland | null) => Boolean(land?.inBarn(him.at.x, him.at.z, -0.1));
 
@@ -92,6 +96,37 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
     cam.fov = g.fov + (own - g.fov) * w;
     cam.updateProjectionMatrix();
     if (g.k === 1) glide = null;
+  }
+
+  // ---------------------------------------------------------------- the TV
+
+  /** Once he has stopped before it, the view goes to the screen, past his head, and then the game takes over. After it, back behind him. */
+  function atTheTv(cam: PerspectiveCamera, { dt, aspect, explore, looking, onTv }: Now) {
+    const { tv } = watch, leaves = ride.x !== 0 || ride.z !== 0 || look.x !== 0 || look.z !== 0 || dragging;
+    if (!tv || !explore || looking || !atTv(him)) watch.done = false;
+    if (!tv || !explore || looking || leaves || watch.done || !atTv(him) || me.effort > 0.05) seat.still = 0;
+    else seat.still += dt;
+    seat.k = Math.min(1, Math.max(0, seat.k + (seat.still > 0.6 ? dt : -dt) / 0.9));
+    if (seat.k === 1 && !watch.done) {
+      watch.done = true;
+      onTv?.();
+    }
+    seat.own.copy(cam.position);
+    seat.ownTurn.copy(cam.quaternion);
+    if (seat.k === 0 || !tv) return;
+    const tall = aspect < 0.75, off = tall ? 1.75 : 1.7, sin = Math.sin(tv.way), cos = Math.cos(tv.way), w = smoother(seat.k), own = cam.fov;
+    if (seat.k < 0.1) {
+      const his = (him.at.x - tv.x) * cos - (him.at.z - tv.z) * sin; // to the side he isn't on, and further the more he is in the way
+      seat.over = (his > 0 ? -1 : 1) * ((tall ? 0.75 : 0.6) + 0.55 * Math.max(0, 1 - Math.abs(his)));
+    }
+    const { over } = seat, y = him.at.y + tv.high;
+    free.set(tv.x + sin * off + cos * over, y + 0.12, tv.z + cos * off - sin * over);
+    cam.position.copy(free);
+    cam.lookAt(aim.set(tv.x + sin * 0.2, y - (tall ? 0.42 : -0.12), tv.z + cos * 0.2));
+    cam.position.lerpVectors(seat.own, free, w);
+    cam.quaternion.slerpQuaternions(seat.ownTurn, cam.quaternion.clone(), w);
+    cam.fov = own + ((tall ? 76 : 50) - own) * w;
+    cam.updateProjectionMatrix();
   }
 
   // ---------------------------------------------------------------- following him, one part at a time
@@ -316,14 +351,20 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
         cam.position.copy(g.own);
         cam.quaternion.copy(g.ownTurn);
       }
+      if (seat.k > 0) {
+        cam.position.copy(seat.own);
+        cam.quaternion.copy(seat.ownTurn);
+      }
       follow(cam, controls, now);
       if (g) glideOn(cam, g, now);
+      else atTheTv(cam, now);
     },
 
     /** Back to the card: the next time it starts afresh. */
     leave() {
       aimed = false;
       glide = null;
+      seat.still = seat.k = 0;
     },
 
     // What you do with a mouse or a finger on the picture itself.

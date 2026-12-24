@@ -81,6 +81,33 @@ test("Explore comes up with the C of Christmas, and the show goes on after it", 
   await expect(button(page, "Meet Naji")).toBeVisible({ timeout: 60_000 }); // it plays to its end
 });
 
+test("the game on the barn's TV takes over the screen, and gives it back", async ({ page }) => {
+  await toGreeting(page);
+  await button(page, "Explore").click();
+  await page.waitForFunction(() => "cardDrive" in window);
+  // Before the TV, facing it: along and across the barn, as BarnTv.tsx has it.
+  await page.evaluate(() => {
+    const w = window as unknown as { cardData: { spots: { barn: number[]; barnAisle: number } }; cardDrive: { at: { x: number; z: number }; yaw: number }; cardRiding: { facing: number; effort: number } };
+    const [bx, , bz] = w.cardData.spots.barn, turn = w.cardData.spots.barnAisle, c = Math.cos(turn), s = Math.sin(turn);
+    const spot = (u: number, v: number) => [bx + u * c - v * s, bz - (u * s + v * c)], [x, z] = spot(0.6, 1.2), [tx, tz] = spot(1.72, 2.42);
+    Object.assign(w.cardDrive.at, { x, z });
+    w.cardDrive.yaw = w.cardRiding.facing = Math.atan2(tx - x, tz - z);
+    w.cardRiding.effort = 0;
+  });
+  const game = () => page.evaluate(() => (window as unknown as { cardGame: { now: { part: string; car: number } } }).cardGame.now);
+  await expect(page.locator(".arcade")).toBeVisible();
+  await page.waitForTimeout(700);
+  await page.keyboard.press("Enter");
+  expect((await game()).part).toBe("pick");
+  await page.keyboard.press("ArrowRight", { delay: 200 });
+  expect((await game()).car).toBe(1);
+  await button(page, "Exit game").click();
+  await expect(page.locator(".arcade")).toHaveCount(0);
+  await expect(button(page, "Back to card")).toBeFocused();
+  await page.waitForTimeout(3000);
+  await expect(page.locator(".arcade")).toHaveCount(0); // not again while he only stands there
+});
+
 test("invites you to explore once the show is over, once", async ({ page }) => {
   await open(page);
   await button(page, "Skip to greeting").click({ timeout: 60_000 });
