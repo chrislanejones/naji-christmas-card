@@ -95,6 +95,7 @@ export function Arcade({ onExit }: { onExit: () => void }) {
       game.step(dt, Math.sign([...down.values()].reduce((a, b) => a + b, 0)));
       for (const what of game.heard.splice(0)) sound.beep(BEEPS[what]);
       game.draw(flat);
+      dialog.toggleAttribute("data-title", game.now.part === "title"); // no word of cars yet
       show(time / 1000);
     };
     asked = requestAnimationFrame(frame);
@@ -130,7 +131,7 @@ export function Arcade({ onExit }: { onExit: () => void }) {
     <dialog
       ref={box}
       className="arcade"
-      aria-label="Donkey vs Horses, a car racing game"
+      aria-label="Donkey vs Horses, a video game"
       onCancel={(e) => {
         e.preventDefault();
         leave();
@@ -149,7 +150,7 @@ export function Arcade({ onExit }: { onExit: () => void }) {
           press.current?.(e.clientX < left + width / 2 ? 0 : 1);
         }}
       >
-        <canvas ref={screen} role="img" aria-label="Pick the small car or the big one, and race three donkeys. Miss the hay and the ice, and catch the carrots" />
+        <canvas ref={screen} role="img" aria-label="The game's picture" />
       </div>
       <div className="wheel">
         <Hold name="Left" side={-1} onHold={hold} />

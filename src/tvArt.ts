@@ -28,9 +28,9 @@ export function brush(c: Pen) {
   const at = (x: number, y: number, s: number) => (color: string, l: number, up: number, w: number, h: number) => box(color, x + l * s, y - up * s, w * s, h * s);
   const COAT = ["#a4521f", "#7c3a14", "#4a200c"], GRAY = ["#bdb8af", "#97928a", "#4a4644"];
 
-  /** From the side, for picking: it faces right. */
-  const carSide = (x: number, y: number, s: number, big: boolean, color: string, dark: string, donkey: boolean) => {
-    const b = at(x, y, s), w = big ? 25 : 16, h = big ? 11 : 9, roof = big ? 21 : 17, [coat, shade, mane] = donkey ? GRAY : COAT;
+  /** A head and neck from the side, looking right: a horse in a Santa hat, or a donkey. */
+  const headSide = (b: ReturnType<typeof at>, donkey: boolean, roof: number) => {
+    const [coat, shade, mane] = donkey ? GRAY : COAT;
     b(coat, -4, roof + 14, 8, 15); // the neck, and a long face
     b(mane, -6, roof + 15, 3, 15);
     b(coat, -3, roof + 18, 10, 8);
@@ -45,6 +45,11 @@ export function brush(c: Pen) {
       b("#ffffff", -5, roof + 20, 10, 2);
       b("#ffffff", -10, roof + 21, 3, 3);
     }
+  };
+  /** From the side, for picking: it faces right. */
+  const carSide = (x: number, y: number, s: number, big: boolean, color: string, dark: string, donkey: boolean) => {
+    const b = at(x, y, s), w = big ? 25 : 16, h = big ? 11 : 9, roof = big ? 21 : 17;
+    headSide(b, donkey, roof);
     b(color, big ? -15 : -9, roof, big ? 28 : 18, roof - h);
     b("#9fd4f2", big ? -12 : -7, roof - 2, big ? 10 : 6, roof - h - 3);
     b("#9fd4f2", big ? 1 : 1, roof - 2, big ? 9 : 6, roof - h - 3);
@@ -61,19 +66,20 @@ export function brush(c: Pen) {
     box("#0a0a20", 0, 0, WIDE, HIGH);
     for (let i = 0; i < 46; i++) box(i % 5 ? "#39406e" : "#aab4e6", (i * 97) % 256, (i * 53) % 128, 1, 1);
   };
-  return { box, write, at, COAT, GRAY, carSide, night };
+  return { box, write, at, COAT, GRAY, headSide, carSide, night };
 }
 
-/** The title, `t` seconds in. */
+/** The title, `t` seconds in. It looks like a fight, and doesn't let on that it is a car race: picking the car is the surprise. */
 export function title(c: Pen, t: number) {
-  const { box, write, carSide, night } = brush(c);
+  const { box, write, at, headSide, night } = brush(c);
   night();
-  write("DONKEY", 128, 8, 5, "#ff9a2e", "#a32116");
-  write("VS", 128, 47, 2, "#ffffff");
-  write("HORSES", 128, 65, 5, "#ff5a4a", "#7a1230");
-  box("#3a3d48", 0, 142, WIDE, 18);
-  for (let x = 6; x < WIDE; x += 32) box("#f0e6c0", x, 150, 16, 2);
-  carSide(72, 150, 1, true, "#3f7bd8", "#23498c", true);
-  carSide(186, 150, 1, false, "#e0a21c", "#96650c", false);
-  if (t % 1.2 < 0.8) write("PRESS START", 128, 169, 2, "#ffe14d");
+  // Nose to nose, and staring.
+  const donkey = at(88, 166, 2.5), horse = at(168, 166, 2.5);
+  headSide(donkey, true, 0);
+  headSide((color, l, up, w, h) => horse(color, -l - w, up, w, h), false, 0);
+  write("DONKEY", 128, 6, 4, "#ff9a2e", "#a32116");
+  write("VS", 128, 37, 2, "#ffffff");
+  write("HORSES", 128, 54, 4, "#ff5a4a", "#7a1230");
+  box("#0a0a20", 0, 164, WIDE, HIGH - 164);
+  if (t % 1.2 < 0.8) write("PRESS START", 128, 171, 2, "#ffe14d");
 }

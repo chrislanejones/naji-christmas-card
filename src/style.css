@@ -1544,6 +1544,10 @@ button {
   height: 56px;
 }
 
+.arcade[data-title] .rules {
+  visibility: hidden;
+}
+
 .arcade .rules {
   margin: 0;
   text-align: center;
