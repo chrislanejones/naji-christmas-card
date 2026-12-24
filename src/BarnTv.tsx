@@ -1,4 +1,4 @@
-// The barn's corner: a big 1990s TV on a wooden cabinet, with one game in it (tvGame.ts). It shows its title. When Naji
+// The barn's corner: a big 1990s TV on a wooden cabinet, with one game in it (tvGame.ts, fetched when it starts). It shows its title. When Naji
 // stops in front of it (watch.ts), the game takes over the screen (page/Arcade.tsx). It can't be turned off, and the cabinet doesn't open (the controllers must be in there). The picture is
 // drawn pixel by pixel, so there is nothing to download but this code, and only the fastest devices
 // fetch even that, once Explore is pressed (treats() in quality.ts).
@@ -11,7 +11,7 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { popUp } from "./pop";
 import type { SceneData } from "./scene";
-import { HIGH, makeGame, WIDE } from "./tvGame";
+import { HIGH, title, WIDE } from "./tvArt";
 import { watch } from "./watch";
 
 /** Where it stands in the barn, by the doors on the empty side, and how it is turned to the room. */
@@ -26,7 +26,7 @@ function titleScreen() {
   const canvas = document.createElement("canvas");
   canvas.width = WIDE;
   canvas.height = HIGH;
-  makeGame().draw(canvas.getContext("2d")!);
+  title(canvas.getContext("2d")!, 0);
   const map = new CanvasTexture(canvas);
   map.colorSpace = SRGBColorSpace;
   map.magFilter = NearestFilter;

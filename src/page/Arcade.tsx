@@ -3,7 +3,8 @@
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useEffect, useRef, type PointerEvent } from "react";
 import { sound } from "../sound";
-import { HIGH, makeGame, WIDE, type Heard } from "../tvGame";
+import { HIGH, WIDE } from "../tvArt";
+import { makeGame, type Heard } from "../tvGame";
 
 const BIG = 4; // dots of the glass for each of the game's
 const DOME = 0.055; // how much the glass bulges

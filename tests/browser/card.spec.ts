@@ -85,6 +85,9 @@ test("the game on the barn's TV takes over the screen, and gives it back", async
   await toGreeting(page);
   await button(page, "Explore").click();
   await page.waitForFunction(() => "cardDrive" in window);
+  const gameHere = () => page.evaluate(() => performance.getEntriesByType("resource").some((it) => it.name.includes("tvGame")));
+  await page.waitForFunction(() => performance.getEntriesByType("resource").some((it) => it.name.includes("BarnTv")));
+  expect(await gameHere()).toBe(false); // only once it starts, not with the barn
   // Before the TV, facing it: along and across the barn, as BarnTv.tsx has it.
   await page.evaluate(() => {
     const w = window as unknown as { cardData: { spots: { barn: number[]; barnAisle: number } }; cardDrive: { at: { x: number; z: number }; yaw: number }; cardRiding: { facing: number; effort: number } };
@@ -96,6 +99,7 @@ test("the game on the barn's TV takes over the screen, and gives it back", async
   });
   const game = () => page.evaluate(() => (window as unknown as { cardGame: { now: { part: string; car: number } } }).cardGame.now);
   await expect(page.locator(".arcade")).toBeVisible();
+  expect(await gameHere()).toBe(true);
   await page.waitForTimeout(700);
   await page.keyboard.press("Enter");
   expect((await game()).part).toBe("pick");
