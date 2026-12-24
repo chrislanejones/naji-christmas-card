@@ -40,6 +40,20 @@ test("opens with the keyboard, plays, skips, closes, and opens again", async ({ 
   await expect(button(page, "Skip to greeting")).toBeVisible();
 });
 
+test("says how to ride him, and a hint stays while the keyboard is on it", async ({ page }) => {
+  test.slow();
+  await toGreeting(page);
+  await button(page, "Explore").click();
+  await expect(page.locator(".overlay > [role=status]")).toContainText("The up arrow key goes forward");
+  // "Running slowly?" would take its place on a slow machine.
+  await page.evaluate(() => void ((window as unknown as { cardSteady: { hopeless: () => boolean } }).cardSteady.hopeless = () => false));
+  await button(page, "Hide this hint").focus();
+  await page.waitForTimeout(17_000);
+  await expect(button(page, "Hide this hint")).toBeFocused();
+  await button(page, "Back to card").focus();
+  await expect(button(page, "Hide this hint")).toHaveCount(0);
+});
+
 test("goes to every place and comes back to the button that led there", async ({ page }) => {
   await toGreeting(page);
   for (const name of ["Explore", "Meet Naji"]) {
@@ -105,6 +119,21 @@ test("the game on the barn's TV takes over the screen, and gives it back", async
   expect((await game()).part).toBe("pick");
   await page.keyboard.press("ArrowRight", { delay: 200 });
   expect((await game()).car).toBe(1);
+  // It says what happens, the sound can be turned off, and it all works with the keyboard.
+  const heard = page.locator(".arcade [role=status]");
+  await expect(heard).toContainText("You have the big car");
+  await expect(page.locator(".arcade").getByRole("button", { name: "Music" })).toBeVisible();
+  await expect(button(page, "Go")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(heard).toHaveText("Three, two, one, go!");
+  await page.evaluate(() => void ((window as unknown as { cardGame: { now: { gone: number } } }).cardGame.now.gone = 9999));
+  await expect(heard).toContainText("Horses win!");
+  // Zoomed in to 400%, every button can still be reached.
+  await page.setViewportSize({ width: 320, height: 256 });
+  for (const name of ["Next", "Exit game"]) {
+    await button(page, name).scrollIntoViewIfNeeded();
+    await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+  }
   await button(page, "Exit game").click();
   await expect(page.locator(".arcade")).toHaveCount(0);
   await expect(button(page, "Back to card")).toBeFocused();

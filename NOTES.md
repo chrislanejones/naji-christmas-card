@@ -169,10 +169,17 @@ http://localhost:5173/play.html
 ## Accessibility
 
 - The closed card says opening it plays music, and its Music button turns that off before opening.
-- Everything works with the keyboard. Escape closes About and Explore, and the arrow keys ride Naji.
-- Screen readers hear who the card is for, that the show is playing, and the greeting. The farm has a written description.
+- Everything works with the keyboard. Escape closes About, Explore and the TV's game, and the arrow keys ride Naji.
+- A hint goes after 15 seconds, but not while the mouse or the keyboard is on it.
+- The focus ring is dark with a light band on both sides, so it shows on snow and in the dark barn. White in the TV's game.
+- Screen readers hear who the card is for, that the show is playing, and the greeting. The farm has a written description,
+  and going down to him says how to ride. The TV's game says which car, which place and who won. Racing it without seeing it
+  isn't possible.
+- At 400% zoom every button can be reached, and high contrast (forced colors) draws every button's edge.
+- Nothing in the TV's game flashes more than three times a second.
 - With reduced motion on, the show is skipped and the greeting is just there.
-- Checked with axe-core on every screen on 12-22-2026: nothing found. Not tried with a real screen reader yet.
+- On a phone, riding needs a finger on a pad: there is no way to do it with a screen reader or a switch yet.
+- Checked with axe-core on every screen on 12-22-2026, and again with the TV's game on 12-24-2026: nothing found. Not tried with a real screen reader yet.
 
 ## Everyone's own link
 

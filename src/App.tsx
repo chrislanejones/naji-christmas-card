@@ -5,7 +5,7 @@ import { count } from "./count";
 import { download, restartDownloads } from "./downloads";
 import { tellOpened } from "./link";
 import { Made } from "./Made";
-import { Bar, ShutBar } from "./page/Bar";
+import { Bar, ShutBar, SoundButtons } from "./page/Bar";
 import { Cover } from "./page/Cover";
 import { Boundary, Fallback } from "./page/Fallback";
 import { flow, pictured, shut, type Place } from "./page/flow";
@@ -187,6 +187,11 @@ export function App({ name, from }: { name: string; from: string }) {
     if (open && (!all || failed) && lost) (skip.current ?? close.current)?.focus();
   }, [open, all, now.started, failed]);
 
+  useEffect(() => {
+    // "Running slowly?" takes a hint's place, and the focus may have been on it.
+    if (now.offer && document.activeElement === document.body) (away ? backToCard : close).current?.focus();
+  }, [now.offer, away]);
+
   // ------------------------------------------------------------ what the 3D view says back
 
   const onReady = useCallback(() => step({ type: "ready" }), []);
@@ -230,7 +235,7 @@ export function App({ name, from }: { name: string; from: string }) {
       <h1 className="sr-only">A Christmas card from Chris, Becky, Naji (the horse) and the cats</h1>
       {/* The card lies open on the green table: the whole window is the 3D view. */}
       {!failed && (
-        <div className="scene" role="img" aria-label={sceneWords} data-shown={open && now.taken} data-fading={now.fading}>
+        <div className="scene" role="img" aria-label={away ? farmWords : sceneWords} data-shown={open && now.taken} data-fading={now.fading}>
           <Boundary onError={giveUp}>
             <Suspense fallback={null}>
               <World
@@ -270,7 +275,7 @@ export function App({ name, from }: { name: string; from: string }) {
 
       <div className="overlay" data-hidden={about} inert={!open || about}>
         <p className="sr-only" role="status">
-          {settled ? GREETING : now.started ? "The card is open. Naji is galloping round his snowy farm. You can skip to the greeting." : ""}
+          {now.looking ? "Naji is in the barn, looking at Grandma’s nativity." : exploring ? RIDING : meeting ? MEETING : settled ? GREETING : now.started ? "The card is open. Naji is galloping round his snowy farm. You can skip to the greeting." : ""}
         </p>
         {open && settled && !failed && place === "card" && invite && !now.offer && (
           <div className="riding">
@@ -358,6 +363,7 @@ export function App({ name, from }: { name: string; from: string }) {
         <Boundary onError={() => setTv(false)}>
           <Suspense fallback={null}>
             <Arcade
+              tools={<SoundButtons music={music} sounds={sounds} onSounds={() => setSounds(!sounds)} />}
               onExit={() => {
                 setTv(false);
                 backToCard.current?.focus();
@@ -385,6 +391,14 @@ export function App({ name, from }: { name: string; from: string }) {
   );
 }
 
+/** Said once you are down there with him. The hints on the screen go away again, and the pads are no use without seeing them. */
+const RIDING =
+  "You are riding Naji. The up arrow key goes forward, left and right turn, and down backs up. Escape goes back to the card. " +
+  "In the barn, stop in front of the television to play its game.";
+const MEETING = "You are standing with Naji. The arrow keys go round him. Escape goes back to the card.";
+const farmWords =
+  "Naji, a chestnut horse in a Santa hat and red blanket, on his snowy farm: a red barn hung with Christmas lights, a hen yard, hay bales, " +
+  "an iced-over water trough, a horse trailer, an outhouse and a birdhouse on a tall pole.";
 const sceneWords =
   "The card lies open on a green table and a snowy farm grows up out of it like a pop-up card. " +
   "Naji, a chestnut horse in a Santa hat and red blanket, gallops out of a barn hung with Christmas lights. " +

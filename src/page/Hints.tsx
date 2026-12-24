@@ -1,5 +1,5 @@
 // How to ride him, and how to look round him: each shows for 15 seconds every time you go there, until its x is pressed.
-// You can ride about meanwhile.
+// You can ride about meanwhile. It doesn't go while you are on it, with the mouse or the keyboard.
 import { Gamepad2, Rotate3d, Snail, X } from "lucide-react";
 import { HorseHead } from "../Icons";
 import { useEffect, useRef, type ReactNode } from "react";
@@ -16,14 +16,18 @@ type Gone = (byHand: boolean) => void;
 export const restartHints = () => Object.keys(until).forEach((name) => delete until[name]);
 
 function Hint({ name, icon, children, onGone, look = "hint-ride" }: { look?: string; name: string; icon: ReactNode; children: ReactNode; onGone: Gone }) {
-  const gone = useRef(onGone);
+  const gone = useRef(onGone), box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     until[name] ??= performance.now() + HINT;
-    const timer = setTimeout(() => gone.current(false), Math.max(0, until[name] - performance.now()));
+    const go = () => {
+      if (box.current?.matches(":focus-within, :hover")) timer = setTimeout(go, 2000);
+      else gone.current(false);
+    };
+    let timer = setTimeout(go, Math.max(0, until[name] - performance.now()));
     return () => clearTimeout(timer);
   }, [name]);
   return (
-    <div className={look}>
+    <div ref={box} className={look}>
       {icon}
       <p>{children}</p>
       <button className="hide" aria-label="Hide this hint" onClick={() => onGone(true)}>

@@ -27,6 +27,30 @@ export function ShutBar({ music }: { music: MusicState }) {
   );
 }
 
+/** Music, and with `onSounds` the sounds of being down there with him. The game on the TV has them too. */
+export function SoundButtons({ music, sounds, onSounds }: { music: MusicState; sounds: boolean; onSounds?: () => void }) {
+  if (!canPlay) return null;
+  return (
+    <div className="sound">
+      {onSounds && (
+        <button aria-pressed={sounds} aria-label="Sounds" title={sounds ? "Turn the sounds off" : "Turn the sounds on"} onClick={onSounds}>
+          {sounds ? <Volume2 /> : <VolumeOff />}
+          <span>Sounds</span>
+        </button>
+      )}
+      <button
+        aria-pressed={music.over ? undefined : music.on}
+        aria-label={music.over ? "Play the song again" : "Music"}
+        title={music.over ? "Play the song again" : music.on ? "Turn the music off" : "Turn the music on"}
+        onClick={music.toggle}
+      >
+        {music.over ? <Play /> : <Note off={!music.on} />}
+        <span>{music.over ? "Play again" : "Music"}</span>
+      </button>
+    </div>
+  );
+}
+
 type Props = {
   flow: Flow;
   music: MusicState;
@@ -89,25 +113,7 @@ export function Bar({ flow, music, sounds, onSounds, explore, close, skip, backT
         )}
         {(flow.all || failed) && <SaveCard hidden={away} />}
       </nav>
-      {canPlay && (
-        <div className="sound">
-          {away && (
-            <button aria-pressed={sounds} aria-label="Sounds" title={sounds ? "Turn the sounds off" : "Turn the sounds on"} onClick={onSounds}>
-              {sounds ? <Volume2 /> : <VolumeOff />}
-              <span>Sounds</span>
-            </button>
-          )}
-          <button
-            aria-pressed={music.over ? undefined : music.on}
-            aria-label={music.over ? "Play the song again" : "Music"}
-            title={music.over ? "Play the song again" : music.on ? "Turn the music off" : "Turn the music on"}
-            onClick={music.toggle}
-          >
-            {music.over ? <Play /> : <Note off={!music.on} />}
-            <span>{music.over ? "Play again" : "Music"}</span>
-          </button>
-        </div>
-      )}
+      <SoundButtons music={music} sounds={sounds} onSounds={away ? onSounds : undefined} />
     </div>
   );
 }

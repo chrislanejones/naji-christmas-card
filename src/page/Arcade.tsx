@@ -1,10 +1,10 @@
 // "Donkey vs Horses" (tvGame.ts) over the whole screen, on the curved glass of an old TV. Naji stopped in front of the one in
 // the barn. The 3D view rests meanwhile. Exit or Escape goes back to him.
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { sound } from "../sound";
 import { HIGH, WIDE } from "../tvArt";
-import { makeGame, type Heard } from "../tvGame";
+import { makeGame, type Heard, type Part } from "../tvGame";
 
 const BIG = 4; // dots of the glass for each of the game's
 const DOME = 0.055; // how much the glass bulges
@@ -56,7 +56,7 @@ const BEEPS: Record<Heard, [number, number, number][]> = {
 
 const KEYS: Record<string, number> = { ArrowLeft: -1, a: -1, ArrowRight: 1, d: 1 };
 
-/** A big button for a thumb: it steers for as long as it is held. */
+/** A big button for a thumb: it steers for as long as it is held. A press from a keyboard, a switch or a screen reader is a nudge. */
 function Hold({ name, side, onHold }: { name: string; side: number; onHold: (id: number, side: number) => void }) {
   const end = (e: PointerEvent) => onHold(e.pointerId, 0);
   return (
@@ -69,6 +69,11 @@ function Hold({ name, side, onHold }: { name: string; side: number; onHold: (id:
       onPointerUp={end}
       onPointerCancel={end}
       onLostPointerCapture={end}
+      onClick={(e) => {
+        if (e.detail) return; // a finger or a mouse: that was the holding
+        onHold(-1, side);
+        setTimeout(() => onHold(-1, 0), 250);
+      }}
       onContextMenu={(e) => e.preventDefault()}
     >
       {side < 0 ? <ChevronLeft aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
@@ -76,17 +81,22 @@ function Hold({ name, side, onHold }: { name: string; side: number; onHold: (id:
   );
 }
 
-export function Arcade({ onExit }: { onExit: () => void }) {
+const START: Record<Part, string> = { title: "Start", pick: "Go", race: "", end: "Next" };
+
+/** `tools`: the buttons for the sound, which would be out of reach behind it. */
+export function Arcade({ onExit, tools }: { onExit: () => void; tools: ReactNode }) {
   const box = useRef<HTMLDialogElement>(null), tube = useRef<HTMLDivElement>(null), screen = useRef<HTMLCanvasElement>(null);
   const held = useRef(new Map<string | number, number>()), press = useRef<(side?: number) => void>(null);
+  const start = useRef<HTMLButtonElement>(null);
+  const [part, setPart] = useState<Part>("title"), [said, setSaid] = useState("");
 
   useEffect(() => {
     const dialog = box.current!, game = makeGame(), { flat, show } = glass(screen.current!.getContext("2d")!), down = held.current;
     if (import.meta.env.DEV) Object.assign(window, { cardGame: game });
     dialog.showModal?.();
-    tube.current?.focus(); // not Exit, or Enter would leave
+    start.current?.focus();
     press.current = (side) => game.press(side);
-    let last = performance.now(), asked = 0;
+    let last = performance.now(), asked = 0, quiet = 0, words = "", was: Part = "title";
     const frame = (time: number) => {
       asked = requestAnimationFrame(frame);
       if (time - last < FRAME - 3) return;
@@ -95,7 +105,20 @@ export function Arcade({ onExit }: { onExit: () => void }) {
       game.step(dt, Math.sign([...down.values()].reduce((a, b) => a + b, 0)));
       for (const what of game.heard.splice(0)) sound.beep(BEEPS[what]);
       game.draw(flat);
-      dialog.toggleAttribute("data-title", game.now.part === "title"); // no word of cars yet
+      const { part } = game.now;
+      if (part !== was) {
+        // Start is gone during the race, so the focus waits on the picture.
+        if (part === "race" && document.activeElement === start.current) tube.current?.focus();
+        setPart(part);
+      }
+      // Places can change quickly: said at most every three seconds.
+      quiet -= dt;
+      const now = game.said();
+      if (now !== words && (part !== was || part !== "race" || quiet < 0)) {
+        setSaid((words = now));
+        quiet = 3;
+      }
+      was = part;
       show(time / 1000);
     };
     asked = requestAnimationFrame(frame);
@@ -131,19 +154,31 @@ export function Arcade({ onExit }: { onExit: () => void }) {
     <dialog
       ref={box}
       className="arcade"
+      data-title={part === "title" /* no word of cars yet */}
       aria-label="Donkey vs Horses, a video game"
       onCancel={(e) => {
         e.preventDefault();
         leave();
       }}
     >
-      <button className="exit" onClick={leave}>
-        <X aria-hidden="true" />
-        Exit game
-      </button>
+      <p className="sr-only" role="status">
+        {said}
+      </p>
+      <div className="top">
+        <button ref={start} className="start" data-away={part === "race"} onKeyDown={(e) => e.repeat && e.preventDefault()} onClick={() => press.current?.()}>
+          {START[part] || "Go"}
+        </button>
+        {tools}
+        <button className="exit" onClick={leave}>
+          <X aria-hidden="true" />
+          Exit game
+        </button>
+      </div>
       <div
         ref={tube}
         className="tube"
+        role="group"
+        aria-label="The television"
         tabIndex={-1}
         onPointerDown={(e) => {
           const { left, width } = e.currentTarget.getBoundingClientRect();

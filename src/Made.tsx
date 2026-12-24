@@ -235,8 +235,8 @@ export function Made({ back, shown, onBack }: Props) {
         </button>
       </nav>
       <p className="credit">
-        <a href="https://chrislanejones.com" target="_blank" rel="noopener">Created by Chris Lane Jones</a>
-        <a href="https://github.com/chrislanejones/naji-christmas-card" target="_blank" rel="noopener">See the code on GitHub</a>
+        <a href="https://chrislanejones.com" target="_blank" rel="noopener">Created by Chris Lane Jones<span className="sr-only"> (opens in a new tab)</span></a>
+        <a href="https://github.com/chrislanejones/naji-christmas-card" target="_blank" rel="noopener">See the code on GitHub<span className="sr-only"> (opens in a new tab)</span></a>
       </p>
     </>
   );

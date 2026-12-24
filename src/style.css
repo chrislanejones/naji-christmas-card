@@ -521,6 +521,28 @@ button {
 :focus-visible {
   outline: 3px solid #10281e; /* dark enough to see on the table, the snow and the buttons */
   outline-offset: 4px;
+  box-shadow: 0 0 0 4px var(--thread), 0 0 0 9px var(--thread); /* and light on both sides of it, for the dark barn */
+}
+
+/* High contrast (Windows): the system takes the colors away, so the edges show what is a button. */
+@media (forced-colors: active) {
+  button,
+  .hint-ride,
+  .quiet-line,
+  .arcade .tube {
+    border: 2px solid ButtonBorder;
+  }
+  button,
+  .sound button[aria-pressed="true"] {
+    color: ButtonText;
+    background: ButtonFace;
+  }
+  button[aria-pressed="true"] {
+    border: 5px double Highlight;
+  }
+  :focus-visible {
+    outline-color: Highlight;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1433,6 +1455,18 @@ button {
   background: var(--thread);
 }
 
+/* Zoomed in to 400%, a window is this small: the buttons in two rows, and the hint under them. */
+@media (orientation: landscape) and (max-width: 420px) {
+  .bar .row:not([data-hidden="true"]),
+  .bar .sound {
+    display: contents;
+  }
+  .hint-ride {
+    bottom: 4px;
+    padding-block: 4px;
+  }
+}
+
 /* The game on the barn's TV, over everything (page/Arcade.tsx). */
 .arcade {
   position: fixed;
@@ -1447,7 +1481,7 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  overflow: auto; /* zoomed in, it is taller than the window */
   gap: 14px;
   color: var(--thread);
   background: #0b0b0e;
@@ -1456,8 +1490,51 @@ button {
   -webkit-user-select: none;
 }
 
+.arcade .top {
+  display: flex;
+  margin-top: auto; /* and this and the last one hold it in the middle */
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: 100%;
+}
+
+.arcade .start {
+  margin-right: auto;
+}
+
+.arcade .start[data-away="true"] {
+  visibility: hidden;
+}
+
+/* The words are in their labels: there is no room for them here on a phone. */
+.arcade .sound button {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border-radius: 12px;
+  color: var(--pine-deep);
+  background: var(--thread);
+}
+
+.arcade .sound button[aria-pressed="true"] {
+  color: var(--thread);
+  background: var(--cranberry);
+}
+
+.arcade .sound span {
+  display: none;
+}
+
+.arcade :focus-visible {
+  outline-color: #fff;
+}
+
+.arcade .start,
 .arcade .exit {
-  align-self: flex-end;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1544,12 +1621,12 @@ button {
   height: 56px;
 }
 
-.arcade[data-title] .rules {
+.arcade[data-title="true"] .rules {
   visibility: hidden;
 }
 
 .arcade .rules {
-  margin: 0;
+  margin: 0 0 auto;
   text-align: center;
 }
 
@@ -1566,16 +1643,33 @@ button {
 @media (orientation: landscape) and (max-height: 520px) and (hover: none), (orientation: landscape) and (max-height: 520px) and (pointer: coarse) {
   .arcade .tube {
     --high: min(100vh - 32px, 75vw - 190px);
+    margin: auto;
   }
   .arcade .rules {
     display: none;
   }
-  .arcade .exit {
+  .arcade .top {
     position: absolute;
-    top: 12px;
-    right: 12px;
+    inset: 12px 12px auto;
     z-index: 1;
+    width: auto;
+    pointer-events: none;
+  }
+  .arcade .top button {
+    pointer-events: auto;
+  }
+  .arcade .top .exit {
+    order: -1;
+    margin-right: auto;
     padding: 8px 12px;
+  }
+  .arcade .top .start {
+    order: 1;
+    margin: 0;
+    padding: 8px 12px;
+  }
+  .arcade .top .sound {
+    flex-direction: column;
   }
   .arcade .wheel {
     position: absolute;

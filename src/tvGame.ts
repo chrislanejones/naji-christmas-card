@@ -124,8 +124,18 @@ export function makeGame(chance: () => number = Math.random) {
     go("end");
   }
 
+  /** What a screen reader hears. The title doesn't let on. */
+  const said = () => {
+    const car = now.car ? "the big car: more horsepower, fast but heavy" : "the small car: less horsepower, turns well", nth = PLACES[now.place - 1].toLowerCase();
+    if (now.part === "title") return "Donkey vs Horses. Press Start.";
+    if (now.part === "pick") return `Pick your car, left or right, for race ${now.race + 1} of ${RACES}. You have ${car}.`;
+    if (now.part === "race") return now.t < COUNT ? "Three, two, one, go!" : `You are ${PLACES[place() - 1].toLowerCase()}.`;
+    if (now.place > 1) return `Hee haw! The donkeys win. You came ${nth}. Try again.`;
+    return now.race === RACES - 1 ? "Horses win! You have won the golden carrot." : `Horses win! You came 1st in race ${now.race + 1}.`;
+  };
+
   return {
-    now, place, heard,
+    now, place, heard, said,
     /** What lies on the road and who is on it, for the tests. */
     road: () => ({ things, donkeys, bend: bendAt(now.gone), long: RACE[now.race].long }),
     /** `steer`: left or right, -1 to 1. */
@@ -190,8 +200,8 @@ export function makeGame(chance: () => number = Math.random) {
           box(on ? (flash ? "#ffe14d" : "#ff9a2e") : "#39406e", x - 58, 42, 116, 116);
           box(on ? "#26305e" : "#12142c", x - 55, 45, 110, 110);
           carSide(x - 1, 122, k ? 1.45 : 1.3, k === 1, k ? "#d32f3c" : "#e0a21c", k ? "#84141f" : "#96650c", false);
-          write(k ? "MORE HORSEPOWER" : "LESS HORSEPOWER", x, 129, 1, on ? "#ffffff" : "#7d86b8");
-          write(k ? "FAST BUT HEAVY" : "TURNS WELL", x, 141, 1, on ? "#ffffff" : "#7d86b8");
+          write(k ? "MORE HORSEPOWER" : "LESS HORSEPOWER", x, 129, 1, on ? "#ffffff" : "#a9b1dc");
+          write(k ? "FAST BUT HEAVY" : "TURNS WELL", x, 141, 1, on ? "#ffffff" : "#a9b1dc");
         }
         write(`RACE ${now.race + 1} OF ${RACES}`, 128, 161, 1, "#ffe14d");
         if (now.t % 1.2 < 0.9) write("TAP OR ENTER TO GO", 128, 172, 2, "#ffffff");
@@ -234,7 +244,7 @@ export function makeGame(chance: () => number = Math.random) {
       }
       for (let y = 0; y < DEEP; y += y < 24 ? 1 : 2) {
         const h = y < 24 ? 1 : 2, p = (y + 1) / DEEP, z = (ME / p - 1) / DEPTH + now.gone, stripe = Math.floor(z * 0.7) % 2 === 0, w = wide(p), m = middle(p), rim = 1 + p * 11;
-        box(stripe ? "#f4f8ff" : "#dfe8f6", 0, SKY + y, WIDE, h);
+        box(stripe ? "#f1f6fd" : "#e6edf8", 0, SKY + y, WIDE, h);
         box(stripe ? "#d32f3c" : "#ffffff", m - w - rim, SKY + y, (w + rim) * 2, h);
         box(stripe ? "#565a66" : "#4d515c", m - w, SKY + y, w * 2, h);
         if (stripe) box("#f0e6c0", m - p * 3, SKY + y, 1 + p * 6, h);
@@ -275,7 +285,7 @@ export function makeGame(chance: () => number = Math.random) {
       });
       const me = () => {
         const x = middle(ME) + now.x * wide(ME) + (slip ? Math.sin(now.t * 30) * 3 : 0), y = SKY + ME * DEEP, rough = Math.abs(now.x) > 0.95 ? 3 : 1.2;
-        if (turbo) for (const e of [-1, 1]) at(x, y, 1.6)(Math.floor(now.t * 12) % 2 ? "#ffe14d" : "#ff7a1c", e * 8 - 3, 3, 6, 5);
+        if (turbo) for (const e of [-1, 1]) at(x, y, 1.6)("#ff9a2e", e * 8 - 3, 3, 6, 5 + 2 * Math.sin(now.t * 9 + e));
         carBack(x, y, 1.5, now.car === 1, paint[0], paint[1], false, Math.sin(now.t * 24) * rough * Math.min(1, now.speed / 5));
         if (eating) {
           bale(at(x, y + 4, 1.5));
