@@ -103,6 +103,11 @@ export function Arcade({ onExit }: { onExit: () => void }) {
     };
   }, []);
 
+  /** Shut first: until then nothing behind it can take the focus. */
+  const leave = () => {
+    box.current?.close?.();
+    onExit();
+  };
   const hold = (id: number, side: number) => void (side ? held.current.set(id, side) : held.current.delete(id));
   return (
     <dialog
@@ -111,10 +116,10 @@ export function Arcade({ onExit }: { onExit: () => void }) {
       aria-label="Donkey vs Horses, a car racing game"
       onCancel={(e) => {
         e.preventDefault();
-        onExit();
+        leave();
       }}
     >
-      <button className="exit" onClick={onExit}>
+      <button className="exit" onClick={leave}>
         <X aria-hidden="true" />
         Exit game
       </button>
