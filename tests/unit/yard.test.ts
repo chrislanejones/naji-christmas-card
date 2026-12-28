@@ -6,7 +6,7 @@ import { bumpIce, open, STANDS, tank, tipTank } from "../../src/ice";
 import type { Drive } from "../../src/Naji";
 import { makeRoad, makeRun } from "../../src/scene";
 import { shutOuthouse } from "../../src/Outhouse";
-import { OUTHOUSE } from "../../src/privy";
+import { MARTINS, OUTHOUSE } from "../../src/privy";
 import { makeBumps } from "../../src/world/bumps";
 import { makeSeat } from "../../src/world/seat";
 import { makeShowRun } from "../../src/world/showRun";
@@ -167,5 +167,54 @@ describe("the outhouse", () => {
     shutOuthouse();
     into();
     expect(said).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("the martins' pole", () => {
+  const PARTS = [[-1.2, 0.18], [-0.9, 0.25], [-0.3, 0.37], [0.1, 0.35], [0.7, 0.28], [1.1, 0.18], [1.4, 0.12]]; // of him, a little slimmer than he is
+  /** How deep in him the pole is. Not above zero: it is outside. */
+  const deep = (x: number, z: number, facing: number) =>
+    Math.max(...PARTS.map(([along, r]) => MARTINS.r + r - Math.hypot(x + Math.sin(facing) * along - MARTINS.x, z + Math.cos(facing) * along - MARTINS.z)));
+
+  function rider() {
+    const { land, him, yard } = farm();
+    const me = { effort: 1, facing: 0, lean: 0, spin: 0, rate: 0 }, effects = { martins: vi.fn(), treeSnow: vi.fn() };
+    const bump = makeBumps({ scene, him, me, yard, bits: makeBits(), effects: effects as never, onFound: vi.fn() });
+    /** One step, as in riding.ts: what is in the way, then the walls. */
+    const step = (meters: number, turn: number, dt: number) => {
+      const from = { x: him.at.x, z: him.at.z, yaw: me.facing };
+      me.facing += turn;
+      const hit = bump({ x: from.x + Math.sin(me.facing) * meters, z: from.z + Math.cos(me.facing) * meters, meters, dt, calm: true, land });
+      const to = { x: hit.x, z: hit.z, yaw: me.facing };
+      land.keepOut(from, to);
+      him.at.set(to.x, 0, to.z);
+      me.facing = to.yaw;
+      return deep(him.at.x, him.at.z, me.facing);
+    };
+    return { him, me, step };
+  }
+
+  it.each([[1 / 60, "60"], [1 / 20, "20"]])("never goes through him as he gallops at it from any side (%s s a frame)", (dt) => {
+    vi.spyOn(sound, "thud").mockImplementation(() => {});
+    let worst = -1;
+    for (let way = 0; way < 6.28; way += 0.2) for (let aside = -0.6; aside <= 0.6; aside += 0.1) {
+      const { him, me, step } = rider();
+      me.facing = way;
+      him.at.set(MARTINS.x - Math.sin(way) * 2.6 + Math.cos(way) * aside, 0, MARTINS.z - Math.cos(way) * 2.6 - Math.sin(way) * aside);
+      for (let t = 0; t < 1; t += dt) worst = Math.max(worst, step(6.4 * dt, 0, dt));
+    }
+    expect(worst).toBeLessThan(0.02);
+  });
+
+  it("is not swept by his middle, his head or his tail as he wheels round beside it", () => {
+    vi.spyOn(sound, "thud").mockImplementation(() => {});
+    let worst = -1;
+    for (let way = 0; way < 6.28; way += 0.4) for (const beside of [0.55, 0.8, 1.2]) for (const turn of [4.4, -4.4]) {
+      const { him, me, step } = rider();
+      me.facing = way;
+      him.at.set(MARTINS.x - Math.cos(way) * beside, 0, MARTINS.z + Math.sin(way) * beside);
+      for (let t = 0; t < 2; t += 1 / 60) worst = Math.max(worst, step(0.8 / 60, turn / 60, 1 / 60));
+    }
+    expect(worst).toBeLessThan(0.02);
   });
 });
