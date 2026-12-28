@@ -376,6 +376,10 @@ Not checked yet:
   lit in the barn. Only the Christmas lights along its front are on. Two old green lamps are off (`src/Barn.tsx`): a
   gooseneck screwed to a square of white boards over the doorway, and one on a cord inside.
 - **The hat's ear holes** (`hole` in `src/cloth.ts`): the cloth is left out round each ear by its shader, with white fluff at the edge.
+  The hat leans over onto his right ear (on your left as he faces you), so it is pressed in there and that hole is closed off lower, or it would run up past the ear's tip.
+- **The martins' pole** never goes through him (`clearOf` in `src/world/bumps.ts`): it is so thin that it slipped in between the two circles
+  he is for everything else, so for the pole he has his measured outline, nose to tail.
+- **The carrot** in the hay (`skin` in `src/Treat.tsx`) has the short dark lines carrots have in cartoons, drawn as the page loads.
 - **The firs far off** are one surface for each tier now (`fir` in `src/house.ts`). Two cones nearly in the same place flickered.
 - **The hay bales** (`src/bale.ts`): straw drawn as the page loads (no download), slices, two strings of twine, loose straws and
   a soft pillow of snow. The farm's bales, the two on the trailer and the slices of a broken bale all use it. The plain boxes

@@ -14,16 +14,25 @@ export function sewn(material: MeshStandardMaterial, ears: Matrix4[]) {
     shader.uniforms.uEars = { value: ears };
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vRest;\nuniform mat4 uEars[2];\nvarying vec3 vEarL, vEarR;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = position * 1.08; // HAT_GROW in tools/clothes.mjs\nvEarL = (uEars[0] * vec4(position, 1.0)).xyz;\nvEarR = (uEars[1] * vec4(position, 1.0)).xyz;");
+      .replace(
+        "#include <begin_vertex>",
+        /* glsl */ `#include <begin_vertex>
+        vRest = position * 1.08; // HAT_GROW in tools/clothes.mjs
+        vEarL = (uEars[0] * vec4(position, 1.0)).xyz;
+        vEarR = (uEars[1] * vec4(position, 1.0)).xyz;
+        // The hat leans over onto his right ear: press it in there, so the ear stands clear of it as the left one does.
+        transformed.x += 0.04 * smoothstep(0.0, 0.08, vEarR.y) * (1.0 - smoothstep(0.17, 0.3, vEarR.y)) * (1.0 - smoothstep(0.04, 0.13, length(vEarR.xz)));
+        vEarR = (uEars[1] * vec4(transformed, 1.0)).xyz;`,
+      );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         "#include <common>",
         /* glsl */ `#include <common>
         varying vec3 vRest, vEarL, vEarR;
-        /** How far this spot of the hat is out from the edge of an ear's hole, in meters. Inside it, less than 0. */
-        float hole(vec3 p) {
+        /** How far this spot of the hat is out from the edge of an ear's hole, in meters. Inside it, less than 0. It ends in a round top this far up the ear. */
+        float hole(vec3 p, float top) {
           if (p.y < -0.03 || p.y > 0.17) return 1.0;
-          vec2 q = (p.xz - vec2(0.0, -0.004)) / vec2(0.041, 0.031);
+          vec3 q = vec3((p.xz - vec2(0.0, -0.004)) / vec2(0.041, 0.031), max(0.0, p.y - top + 0.05) / 0.05);
           return (length(q) - 1.0) * 0.036;
         }
         float speck(vec3 p) {
@@ -61,7 +70,8 @@ export function sewn(material: MeshStandardMaterial, ears: Matrix4[]) {
         {
           bool red = vColor.r > 3.0 * vColor.g;
           if (vRest.y > 0.0) {
-            float beyond = min(hole(vEarL), hole(vEarR));
+            // The left ear leaves the hat steeply, so its hole ends by itself. Along the right one the cloth runs on beside it.
+            float beyond = min(hole(vEarL, 1.0), hole(vEarR, 0.08));
             if (red) {
               if (beyond < 0.0) discard;
               if (beyond < 0.017) {
