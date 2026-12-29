@@ -217,6 +217,7 @@ export function Farm({ calm, made, explore, visit, looking, onLooked, onTv, barn
   }, [gl, world, camera, scene, him, ground, bits, parts, onReady]);
 
   const underRoof = useCallback((x: number, z: number) => ground.get()?.inBarn(x, z) ?? false, [ground]);
+  const ballAt = useCallback(() => yard.ball()?.at, [yard]);
   /** How deep in the barn's shade this is: all of it inside, and less and less out past its walls. */
   const shade = useCallback((x: number, z: number) => [0, 0.5, 1.1, 1.9].filter((out) => ground.get()?.inBarn(x, z, out)).length / 4, [ground]);
   /** Something has been stood in the barn (the TV, the nativity): he can't walk through it. */
@@ -226,7 +227,7 @@ export function Farm({ calm, made, explore, visit, looking, onLooked, onTv, barn
     <>
       <group ref={land} visible={false}>
         <Land file={urls.farm} trees={scene.solid.trees} bales={scene.solid.bales} road={scene.road.points} barn={spot} light={scene.barnLight} near={down} at={him} />
-        <Barn scene={scene} />
+        <Barn scene={scene} him={him} explore={explore} calm={calm} inside={underRoof} ball={ballAt} />
       </group>
       <group ref={grower} position-y={Y.inner} visible={false}>
         <group position-y={-Y.inner}>

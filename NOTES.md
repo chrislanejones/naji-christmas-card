@@ -40,7 +40,7 @@ What's left: [docs/whats-left.md](docs/whats-left.md).
 |---|---|
 | Before 0 | The cover swings open (1.8 s), the camera backs off to the back camera, the wreath loads on the board |
 | 0 to 2 | Back camera: the ground rises, then the trees in a wave, the barn, the bushes, the fence and the hay. On upright phones the camera moves in on the barn meanwhile |
-| 2.4 to 4 | The camera pans and tilts in close to the barn, lit up inside |
+| 2.4 to 4 | The camera pans and tilts in close to the barn as the doors slide apart (2.4 to 3.4) |
 | 3 to 6.2 | Close: Naji comes out of the barn and down the road |
 | 6.2 | Cut to the back camera: the whole farm with him running |
 | About 9 to 11.7 | Cut to the hay camera: he goes away round the hay bales and comes back past them. At about 10.4 he brushes the near stack and three bales tip over behind him |
@@ -417,7 +417,9 @@ Not checked yet:
   icicles and the two fences that end at it went along. `barnSize` in `scene.json` has the new sizes.
 - **No more spinning in there**: when the walls keep the view from swinging round behind him, he turns to where you point and
   goes (`src/world/reins.ts`).
-- **No doors**: the barn stands open, on every device.
+- **The doors** (`src/doors.ts`, `buildDoor` in `src/barn.ts`): two sliding ones on a rail. In the show they open as he sets off. Riding, they
+  open as he, the camera or his ball comes near, stay open while he is in there, and shut when he has gone. With less motion they stand
+  open. The two and their rail are 260 triangles, and two more draws. Their light is the front wall's, so no new run of `tools/barnlight.mjs`.
 - **A new barn** (`src/barn.ts`, about 4,800 triangles; the old one was about 2,900 without real rafters): timbers, stalls, light switch, roof
   and a square tower on top, open below. In there, look up past the lowest view (drag up, or the right pad) and the view tips up to the
   rafters and into the tower (`src/world/rideCamera.ts`). It levels again when he rides off. The plank floor is drawn on the ground by

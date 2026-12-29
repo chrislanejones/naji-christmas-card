@@ -25,7 +25,8 @@ Several things share one mesh in `farm.glb`, so they are one draw together. A `_
 | Thing | Made in | Copies | Triangles | Draws | Shadow | Moves | What stops him | Kept as |
 |---|---|---|---|---|---|---|---|---|
 | Barn | `src/barn.ts`, `src/Barn.tsx` | 1 | 4,790 | 1 | Baked | Folds up. Opens to the camera (`src/cut.ts`) | Walls (`keepOut`) | `spots.barn`, `barnAisle`, `barnSize` |
-| Barn lamps and 19 bulbs | `src/Barn.tsx` | 2 | 906 | 2 | Baked | No | No | With the barn |
+| Barn lamps and 19 bulbs | `src/Barn.tsx` | 2 | 918 | 2 | Baked | No | No | With the barn |
+| Barn doors | `src/barn.ts`, `src/doors.ts` | 2 | 248 | 2 | Baked | Slide open for him | No | With the barn |
 | Ground | `farm.glb` `Farm ground` | 1 | 4,906 | 1 | Gets, on a copy near him (about 1,000) | No | Its edge | Name `Farm ground` |
 | Snow round the farm | `farm.glb` `Farm snow field` | 1 | 1,153 | 1 | No | No | No | Name |
 | Round trees: trunks, balls, snow | `farm.glb` `Farm points` | 3 | about 7,400 | 1, shared | Baked | Shiver (`src/trees.ts`) | A circle each | `solid.trees` |
