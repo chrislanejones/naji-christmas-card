@@ -2,13 +2,17 @@
 // light is one color for each corner (tools/barnlight.mjs). With it the two old green lamps, both off, as it is five in the afternoon:
 // a gooseneck over the doorway, and one that hangs inside. And the Christmas bulbs along its front, which are on: each is one dot, a
 // bright middle in a soft glow, with no triangles.
+import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
-import { BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Mesh, MeshBasicMaterial, Points, PointsMaterial, SphereGeometry, TubeGeometry, Vector2, Vector3 } from "three";
-import { buildBarn, BULBS, LONG } from "./barn";
+import { BoxGeometry, BufferAttribute, BufferGeometry, CatmullRomCurve3, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Mesh, MeshBasicMaterial, Points, PointsMaterial, SphereGeometry, TubeGeometry, Vector2, Vector3 } from "three";
+import { buildBarn, buildDoor, BULBS, LONG, RAIL, SLIDE } from "./barn";
+import { makeDoors } from "./doors";
 import { GRAIN } from "./grain";
+import type { Drive } from "./Naji";
 import { popUp } from "./pop";
 import type { SceneData } from "./scene";
 import { joined, painted, V } from "./shapes";
+import { show } from "./show";
 
 const bytes = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
 
@@ -30,7 +34,29 @@ function walls({ barnLight }: SceneData) {
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec4 vWood;\nvarying vec3 vLit;\n${GRAIN}`).replace("#include <color_fragment>", `#include <color_fragment>\n${WOOD}`);
   };
   look.customProgramCacheKey = () => "pop-barn-boards";
-  return { shape, look };
+  return { shape, look, day: daylight(made.position, light) };
+}
+
+/** The light on the front wall beside the doorway, where the doors hang: the middle one of its corners. */
+function daylight(position: Float32Array, light: Uint8Array) {
+  const all: number[][] = [];
+  for (let i = 0; i < position.length; i += 3) if (Math.abs(position[i] - LONG) < 1e-4 && position[i + 1] > 0.3 && position[i + 1] < 3 && Math.abs(position[i + 2]) > 1.6) all.push([light[i], light[i + 1], light[i + 2]]);
+  return all.sort((a, b) => a[1] - b[1])[all.length >> 1];
+}
+
+/** One sliding door, open. It is boards like the walls, so it is drawn with their look. Its light is the wall's, less on its edges and its back. */
+function door(side: 1 | -1, day: number[]) {
+  const made = buildDoor(side), shape = new BufferGeometry(), lit = new Uint8Array(made.position.length);
+  for (let i = 0; i < lit.length; i += 3) {
+    const k = made.normal[i] > 0.5 ? 1 : made.normal[i] < -0.5 ? 0.6 : made.normal[i + 1] > 0.5 ? 1 : 0.8;
+    for (const d of [0, 1, 2]) lit[i + d] = day[d] * k;
+  }
+  shape.setAttribute("position", new BufferAttribute(made.position, 3));
+  shape.setAttribute("color", new BufferAttribute(made.color, 3));
+  shape.setAttribute("wood", new BufferAttribute(made.wood, 4));
+  shape.setAttribute("light", new BufferAttribute(lit, 3, true));
+  shape.setIndex(new BufferAttribute(made.index, 1));
+  return shape;
 }
 
 const WOOD = /* glsl */ `
@@ -122,6 +148,8 @@ function lamps() {
     ...lampshade(20).map((p) => p.translate(out, -0.43, 0)),
   ];
   parts.push(...neck.map((p) => p.translate(LONG + 0.06, 3.335, 0)));
+  // The rail the doors hang from.
+  parts.push(shaded(new BoxGeometry(0.03, 0.06, RAIL.half * 2).toNonIndexed().translate(RAIL.x, RAIL.y, 0), BLACK, 0.12));
   // The one inside hangs on its cord from the ridge, in the shade, clear of the tower's opening.
   for (const p of [...lampshade(14), shaded(new CylinderGeometry(0.009, 0.009, 1.4, 3, 1, true).translate(0, 1.05, 0), BLACK)]) {
     const color = p.getAttribute("color");
@@ -131,9 +159,20 @@ function lamps() {
   return { shape: joined(parts.map((p) => (p.deleteAttribute("uv"), p))), look: popUp(new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, toneMapped: false }), "barn") };
 }
 
-export function Barn({ scene }: { scene: SceneData }) {
-  const { barn, drop } = useMemo(() => {
-    const [x, , z] = scene.spots.barn as number[], barn = new Group(), all = [walls(scene), lamps(), lights()];
+type Props = {
+  scene: SceneData;
+  him: { current: Drive };
+  /** Riding Naji around: the doors open for him. */
+  explore: boolean;
+  calm: boolean;
+  inside: (x: number, z: number) => boolean;
+  /** Where his ball is, once it is there. */
+  ball: () => Vector3 | undefined;
+};
+
+export function Barn({ scene, him, explore, calm, inside, ball }: Props) {
+  const { barn, leaves, way, doorway, drop } = useMemo(() => {
+    const [x, , z] = scene.spots.barn as number[], turn = scene.spots.barnAisle as number, barn = new Group(), boards = walls(scene), all = [boards, lamps(), lights()];
     all.forEach(({ shape, look }, i) => {
       // Parts are only moved in the file's way of folding (pop.ts), so the turn goes into the points.
       shape.rotateY(scene.spots.barnAisle as number).translate(x, 0, z);
@@ -143,8 +182,24 @@ export function Barn({ scene }: { scene: SceneData }) {
       if (i === 2) mesh.renderOrder = 3;
       barn.add(mesh);
     });
-    return { barn, drop: () => all.forEach(({ shape, look }) => (shape.dispose(), look.dispose())) };
+    // The doors only slide straight along the wall, so for them the whole part can move.
+    const leaves = ([1, -1] as const).map((side) => {
+      const mesh = new Mesh(door(side, boards.day).rotateY(turn).translate(x, 0, z), boards.look);
+      mesh.name = `barn door ${side}`;
+      mesh.userData.side = side;
+      mesh.frustumCulled = false;
+      barn.add(mesh);
+      return mesh;
+    });
+    const way = V(Math.sin(turn), 0, Math.cos(turn)), doorway = V(x + LONG * Math.cos(turn), 0, z - LONG * Math.sin(turn));
+    return { barn, leaves, way, doorway, drop: () => (leaves.forEach((mesh) => mesh.geometry.dispose()), all.forEach(({ shape, look }) => (shape.dispose(), look.dispose()))) };
   }, [scene]);
   useEffect(() => drop, [drop]);
+  const doors = useMemo(() => makeDoors(), []);
+  useFrame(({ camera }, delta) => {
+    const { at } = him.current, far = (p?: { x: number; z: number }) => (p ? Math.hypot(p.x - doorway.x, p.z - doorway.z) : Infinity);
+    const open = doors.step(show.t, Math.min(delta, 0.05), explore ? { him: far(at), eye: far(camera.position), ball: far(ball()), inside: inside(at.x, at.z) } : null, calm);
+    for (const leaf of leaves) leaf.position.copy(way).multiplyScalar(-leaf.userData.side * SLIDE * (1 - open));
+  });
   return <primitive object={barn} />;
 }

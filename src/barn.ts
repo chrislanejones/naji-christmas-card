@@ -35,7 +35,8 @@ export const BULBS = Array.from({ length: 19 }, (_, i) => {
 
 const hash = (n: number) => { const s = Math.abs(Math.sin(n * 127.1) * 43758.5453); return s - Math.floor(s); };
 
-export function buildBarn() {
+/** The tools: what everything here is sawn and nailed together with, and what has been made so far. */
+function workshop() {
   const position: number[] = [], normal: number[] = [], color: number[] = [], wood: number[] = [], index: number[] = [];
   const c = new Color(), a = new Vector3(), b = new Vector3(), n = new Vector3();
   let piece = 0;
@@ -81,7 +82,36 @@ export function buildBarn() {
     else if (d[0] >= d[2]) beam([x0, m[1], m[2]], [x1, m[1], m[2]], d[2], d[1], paint, kind, options);
     else beam([m[0], m[1], z0], [m[0], m[1], z1], d[0], d[1], paint, kind, options);
   };
+  const made = () => ({ position: new Float32Array(position), normal: new Float32Array(normal), color: new Float32Array(color), wood: new Float32Array(wood), index: new Uint32Array(index) });
+  return { sheet, beam, slab, made };
+}
 
+/** The rail the two sliding doors hang from: how far out from the barn's middle, how high, and half its length. */
+export const RAIL = { x: LONG + 0.1, y: 3.1, half: 2.68 };
+/** How far each door slides toward the middle. A hand's width stays open between them. */
+export const SLIDE = 1.3;
+/** One of them, as it stands open. `side` is 1 or -1, across the barn. */
+export function buildDoor(side: 1 | -1) {
+  const { beam, slab, made } = workshop();
+  const mid = side * 1.96, z0 = mid - 0.625, z1 = mid + 0.625, y0 = 0.03, y1 = 2.97, half = 1.42, w = 0.12;
+  const back = LONG + 0.07, face = LONG + 0.11, front = LONG + 0.135;
+  slab(back, face, y0, y1, z0, z1, RED, KIND.batten, { each: 3 });
+  const board = (a: number, b: number, c: number, d: number) => slab(face - 0.005, front, a, b, c, d, WHITE, KIND.paint, { each: 3 });
+  for (const [a, b] of [[z0, z0 + w], [z1 - w, z1]]) board(y0, y1, a, b);
+  for (const y of [y0, half, y1 - w]) board(y, y + w, z0 + w, z1 - w);
+  // A brace in each half. The two doors mirror each other.
+  const near = mid - side * (0.625 - w), far = mid + side * (0.625 - w), x = face + 0.008, brace = { ends: false, each: 3 };
+  beam([x, half - 0.03, near], [x, y0 + w + 0.03, far], 0.022, 0.1, WHITE, KIND.paint, brace);
+  beam([x, half + w + 0.03, far], [x, y1 - w - 0.03, near], 0.022, 0.1, WHITE, KIND.paint, brace);
+  // Two iron straps up to the rail, and a pull by the doorway.
+  for (const z of [mid - 0.42, mid + 0.42]) slab(front, front + 0.012, 2.72, RAIL.y + 0.07, z - 0.03, z + 0.03, DARK, KIND.plain, { each: 3 });
+  const pull = mid - side * 0.565;
+  slab(front, front + 0.035, 1.05, 1.3, pull - 0.014, pull + 0.014, DARK, KIND.plain, { each: 3 });
+  return made();
+}
+
+export function buildBarn() {
+  const { sheet, beam, slab, made } = workshop();
   // ------------------------------------------------------------------ the two gable walls, outside and in
   const across = [-3.45, -3.1, -2.75, -2.4, -2.02, -1.64, -1.25, -0.84, -0.42, 0, 0.42, 0.84, 1.25, 1.64, 2.02, 2.4, 2.75, 3.1, 3.45];
   const LOW = 5, HIGH = 4;
@@ -244,5 +274,5 @@ export function buildBarn() {
     beam([mid[0], from[1] + up, from[2]], mid, 0.01, 0.01, "#1f2a22", KIND.plain, { ends: false });
     beam(mid, [mid[0], at[1] + up, at[2]], 0.01, 0.01, "#1f2a22", KIND.plain, { ends: false });
   });
-  return { position: new Float32Array(position), normal: new Float32Array(normal), color: new Float32Array(color), wood: new Float32Array(wood), index: new Uint32Array(index) };
+  return made();
 }
