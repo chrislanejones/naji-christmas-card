@@ -163,7 +163,7 @@ const SHAPE: Record<Part, string> = {
     float own = fract(piece * 0.618);
     float beat = uSlosh.w * (5.0 + 3.0 * own) + piece * 2.4;
     // Still frozen to the rest (IceSheet.tsx): it stays put. The jug bobs in its hole.
-    float loose = ${strong ? `jug > 0.5 ? 1.0 : smoothstep(0.0, 0.06, uBroken - distance(mid, vec2(-0.95, -2.82)) / ${open.FAR.toFixed(2)})` : "1.0"};
+    float loose = ${strong ? `jug > 0.5 ? 1.0 - uSpilt : smoothstep(0.0, 0.06, uBroken - distance(mid, vec2(-0.95, -2.82)) / ${open.FAR.toFixed(2)})` : "1.0"};
     float rock = uSlosh.y * loose;
     ${strong ? "if (jug < 0.5) vColor.rgb = mix(vColor.rgb, vec3(0.3, 0.42, 0.5), 0.5); // as pale as the sheet it broke from" : ""}
     float yaw = rock * 0.5 * sin(beat * 0.6);
@@ -178,7 +178,7 @@ const SHAPE: Record<Part, string> = {
     arm = arm * cos(tilt) + cross(line, arm) * sin(tilt) + line * dot(line, arm) * (1.0 - cos(tilt));
     spot = vec3(${TX} + moved.x, 0.534 + rock * 0.035 * (0.5 + 0.5 * sin(beat * 1.3)), ${TZ} + moved.y) + arm;
     ${strong ? `
-    // Knocked over: the jug rolls away, and the water and the ice go with the tank until they are out.
+    // Knocked over: the jug rolls away (rolling.ts), and the water and the ice go with the tank until they are out.
     if (jug > 0.5) spot = (uJug * vec4(spot, 1.0)).xyz;
     else spot = uSpilt > 0.5 ? vec3(${TX}, -3.0, ${TZ}) : (uTank * vec4(spot, 1.0)).xyz;` : ""}
     ${stand("0.0", "0.7", "vec2(0.2, 0.9)")}`,

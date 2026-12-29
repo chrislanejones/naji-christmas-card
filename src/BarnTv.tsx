@@ -5,14 +5,14 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, Float32BufferAttribute, Group, Mesh,
-  MeshBasicMaterial, NearestFilter, PlaneGeometry, SRGBColorSpace,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group, Mesh,
+  MeshBasicMaterial, NearestFilter, PlaneGeometry, ShaderMaterial, SRGBColorSpace,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { popUp } from "./pop";
 import type { SceneData } from "./scene";
 import { HIGH, title, WIDE } from "./tvArt";
-import { watch } from "./watch";
+import { LIGHT, watch } from "./watch";
 
 /** Where it stands in the barn, by the doors on the empty side, and how it is turned to the room. */
 const SPOT = { u: 1.72, v: 2.42, turn: -0.5 };
@@ -181,7 +181,9 @@ export default function BarnTv({ scene, calm, onPlaced }: { scene: SceneData; ca
     return { tv, tick, ...at, way, high, drop };
   }, [scene, calm]);
   useEffect(() => onPlaced(x, z, 0.62), [onPlaced, x, z]);
+  const spot = useMemo(() => standHere(x, z, way), [x, z, way]);
   useEffect(() => drop, [drop]);
+  useEffect(() => spot.drop, [spot]);
   useEffect(() => {
     if (calm) return;
     watch.tv = { x, z, way, high };
@@ -190,9 +192,66 @@ export default function BarnTv({ scene, calm, onPlaced }: { scene: SceneData; ca
     };
   }, [x, z, way, high, calm]);
   useFrame((_, delta) => {
-    if (!calm) tick(delta);
+    if (calm) return;
+    tick(delta);
+    spot.follow(Math.min(delta, 0.1));
   });
-  return <primitive object={tv} />;
+  return (
+    <>
+      <primitive object={tv} />
+      {!calm && <primitive object={spot.light} />}
+    </>
+  );
+}
+
+const RING = 0.85, HIGH_UP = 2.5; // meters: the light on the floor, and how high its beam starts
+
+/** Where he should stand to play: a beam from the roof onto a round light on the floor. It grows as he comes, and its ring fills while he stays (watch.ts). */
+function standHere(x: number, z: number, way: number) {
+  const uniforms = { uClose: { value: 0 }, uStay: { value: 0 }, uTime: { value: 0 } };
+  const paint = (fragmentShader: string) =>
+    new ShaderMaterial({
+      uniforms, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, toneMapped: false,
+      vertexShader: /* glsl */ `varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: `varying vec2 vAt; uniform float uClose, uStay, uTime;\n${fragmentShader}`,
+    });
+  const floor = new Mesh(new PlaneGeometry(2, 2).rotateX(-Math.PI / 2), paint(/* glsl */ `
+    void main() {
+      vec2 p = vAt * 2.0 - 1.0;
+      float r = length(p), fine = fwidth(r), around = fract(atan(p.x, p.y) / 6.28318 + 1.0);
+      float pool = (1.0 - smoothstep(0.2, 0.86, r)) * (0.22 + 0.14 * uStay);
+      float ring = smoothstep(0.80 - fine, 0.80 + fine, r) * (1.0 - smoothstep(0.94 - fine, 0.94 + fine, r));
+      float full = uStay > 0.0 ? step(around, uStay) : 0.0;
+      float light = pool + ring * mix(0.38 + 0.08 * sin(uTime * 2.4), 1.0, full);
+      gl_FragColor = vec4(vec3(1.0, 0.80, 0.42) * light * uClose, 1.0);
+    }`));
+  const beam = new Mesh(new CylinderGeometry(0.16, 0.86, 1, 40, 1, true).translate(0, 0.5, 0), paint(/* glsl */ `
+    void main() { gl_FragColor = vec4(vec3(1.0, 0.84, 0.52) * uClose * (0.17 + 0.10 * uStay) * pow(1.0 - vAt.y, 1.3), 1.0); }`));
+  const light = new Group();
+  light.position.set(x + Math.sin(way) * LIGHT, 0.055, z + Math.cos(way) * LIGHT);
+  light.rotation.y = way;
+  floor.renderOrder = beam.renderOrder = 2;
+  light.add(floor, beam);
+  light.visible = false;
+  return {
+    light,
+    follow(delta: number) {
+      const ease = 1 - Math.exp(-delta * 7);
+      uniforms.uClose.value += (watch.close - uniforms.uClose.value) * ease;
+      uniforms.uStay.value = watch.stay;
+      uniforms.uTime.value += delta;
+      const { value: close } = uniforms.uClose, wide = RING * (0.35 + 0.65 * close);
+      light.visible = close > 0.02;
+      floor.scale.set(wide, 1, wide);
+      beam.scale.set(wide, HIGH_UP, wide);
+    },
+    drop() {
+      for (const it of [floor, beam]) {
+        it.geometry.dispose();
+        it.material.dispose();
+      }
+    },
+  };
 }
 
 /** The screen's light on the floor in front of it. */

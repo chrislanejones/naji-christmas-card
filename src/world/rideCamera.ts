@@ -12,7 +12,7 @@ import type { Drive, Riding } from "../Naji";
 import { MARTIN_HOUSE, MARTINS } from "../privy";
 import { look, ride } from "../ride";
 import { smoother } from "../scene";
-import { atTv, watch } from "../watch";
+import { atTv, closeToLight, WAIT, watch } from "../watch";
 import type { Ground } from "./ground";
 import { circle, lookFrom, orbitTo, part, turnTo } from "./orbit";
 import { inBarnAt, ROPE, type BarnSpot } from "./places";
@@ -110,7 +110,10 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
     if (!tv || !explore || looking || !atTv(him)) watch.done = false;
     if (!tv || !explore || looking || leaves || watch.done || !atTv(him) || me.effort > 0.05) seat.still = 0;
     else seat.still += dt;
-    seat.k = Math.min(1, Math.max(0, seat.k + (seat.still > 0.6 ? dt : -dt) / 0.9));
+    seat.k = Math.min(1, Math.max(0, seat.k + (seat.still > WAIT ? dt : -dt) / 0.9));
+    // The light on the floor grows as he comes, and its ring fills while he stays. It goes out as the view goes to the screen, or once you have played.
+    watch.close = !tv || !explore || looking || watch.done ? 0 : (atTv(him) ? 1 : 0.85 * closeToLight(him)) * (1 - seat.k);
+    watch.stay = Math.min(1, seat.still / WAIT);
     if (seat.k === 1 && !watch.done) {
       watch.done = true;
       onTv?.();

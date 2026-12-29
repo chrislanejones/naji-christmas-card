@@ -124,6 +124,8 @@ test("the game on the barn's TV takes over the screen, and gives it back", async
   await expect(heard).toContainText("You have the big car");
   await expect(page.locator(".arcade").getByRole("button", { name: "Music" })).toBeVisible();
   await expect(button(page, "Go")).toBeFocused();
+  // A press in the first 0.3 seconds of a screen doesn't count, by the game's own clock, which runs slow on a slow machine.
+  await page.waitForFunction(() => (window as unknown as { cardGame: { now: { t: number } } }).cardGame.now.t > 0.4);
   await page.keyboard.press("Enter");
   await expect(heard).toHaveText("Three, two, one, go!");
   await page.evaluate(() => void ((window as unknown as { cardGame: { now: { gone: number } } }).cardGame.now.gone = 9999));

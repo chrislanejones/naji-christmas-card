@@ -3,7 +3,7 @@
 //
 // The card lies open on the table. Most of the time the camera is the back camera, outside the
 // card past its bottom edge, so you see the whole farm on its board. It cuts in close now and
-// then (Naji at the barn door, coming round the hay, coming down the hill) and back out again,
+// then (Naji at the barn door, coming round the hay, running down the hill behind "Mer") and back out again,
 // so nobody gets seasick. As he hops the striped rail the camera hovers up and over the words
 // until it looks straight down on them, with his road round the edges of the picture.
 //
@@ -71,7 +71,7 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
   // When things happen, from his run, so they follow the road if it is re-baked.
   const hayAt = run.when(data.landmarks["hay corner"].meters);
   const hop1 = run.when(road.hops[0]);
-  const CUT = { back1: 6.2, hay: hayAt - 1.3, back2: hayAt + 1.4, hill: 13.2, back3: 15.1 };
+  const CUT = { back1: 6.2, hay: hayAt - 1.3, back2: hayAt + 1.4, hill: TIME.write, back3: TIME.write + 1.6 };
 
   /** Naji's spot at time t: from the road itself, so the camera never bobs with his stride. */
   function naji(t: number) {
@@ -108,11 +108,13 @@ export function makeDirector(data: SceneData, road: Road, run: Run) {
   }
 
   function hill(t: number, aspect: number, out: Shot) {
-    // Down the hill toward us, ahead of him at the bottom.
+    // Wide and still, from below the words: the pen writes "Mer" on the hill, he runs down behind it, the mountains behind
+    // him. Any lower and the M lies too flat to read.
     naji(t);
-    out.at.copy(b(-5.5, 9.5, 1.9));
-    out.look.copy(n).add(UP_1);
-    out.fov = fovFor(32, 44, aspect);
+    const tall = upright(aspect);
+    out.at.copy(b(3.4, -2.6, 2.8)).lerp(c.at.copy(b(3.6, -3.6, 2.4)), tall);
+    out.look.copy(b(2.2, 4, 2.1 - 0.65 * tall));
+    out.fov = fovFor(46, 40, aspect);
   }
 
   /**

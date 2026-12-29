@@ -44,9 +44,9 @@ What's left: [docs/whats-left.md](docs/whats-left.md).
 | 3 to 6.2 | Close: Naji comes out of the barn and down the road |
 | 6.2 | Cut to the back camera: the whole farm with him running |
 | About 9 to 11.7 | Cut to the hay camera: he goes away round the hay bales and comes back past them. At about 10.4 he brushes the near stack and three bales tip over behind him |
-| 11.7 to 13.2 | Back camera. The words start writing themselves in on the empty hill at 12.5, top line first, done at about 22 |
-| 13.2 to 15.1 | Close: down the hill toward us |
-| 15.1 to 16.6 | Back camera as he comes round to the striped rail |
+| 11.7 to 12.5 | Back camera, the hill still empty |
+| 12.5 to 14.1 | Wide and low: the words start writing themselves in, top line first (done at about 22). "Mer" in front, him coming down the hill behind it |
+| 14.1 to 16.6 | Back camera as he comes round to the striped rail |
 | 16.6 to 21.6 | As he hops the striped rail, a slow hover up and over the words, ending straight above them |
 | 26 on | It holds on the greeting. He runs round the road at its edges, and hops at 27.3 and 38.1 |
 | About 54 | Naji stops at the water trough |
@@ -291,6 +291,8 @@ For testing, `?extras=medium` or `?extras=slow` on the link leaves things out fo
   first place goes on. The car drives itself and you steer: bends push it out, snow is slow, hay makes the horse stop to eat,
   ice slides, carrots are a turbo, and donkeys block. `tests/unit/tvgame.test.ts` has a robot driver that checks it can be lost
   and won: run it after changing `CARS` or `RACE`. Its beeps follow the Sounds button. With reduced motion the TV holds still and there is no game. Its cabinet stays shut.
+- **Where to stand for the TV's game**: a beam and a round light on the barn floor (`standHere` in `src/BarnTv.tsx`). It grows as he comes, and its ring
+  fills while he stands there facing the TV (`WAIT` in `src/watch.ts`), then the game starts.
 - **The ball** (`src/Ball.tsx`): waits by the barn corner that faces the water tank, for the same devices and
   fetched the same way as the TV. He bumps it. It rolls down hills, bounces off whatever is solid, can go
   through the barn doors, and hops the striped rail if he hits it hard. Back to card puts it back.
@@ -442,7 +444,8 @@ All of it is drawn by code as the farm loads. No new picture or model is downloa
 - **Trees**: real firs (`src/firs.ts`) and leaves for the round ones (`src/leaves.ts`), on High and Medium.
 - **The hens** (`src/Hens.tsx`): fuller shapes, fan tails, pointed combs, and feathers drawn by their shader. One is barred.
 - **Buckles** (`src/buckles.ts`), High only: they take the place of the plain ones in his file, and show the sky like brass.
-- **The milk jug** (`src/jug.ts`) replaces the one in `farm.glb`.
+- **The milk jug** (`src/jug.ts`) replaces the one in `farm.glb`. A gallon of whole milk as sold in the southeast US, its MILK sticker drawn in code. Once the tank goes over it is loose,
+  and he can kick it about (`src/rolling.ts`).
 - **The other horse** (`src/Friend.tsx`), High only: some time from 6 to 11 minutes after the card is opened, at random (in Explore or Meet Naji), a bay horse in the mist, about 770 triangles, slides out in the
   yard of the far red barn, calls for about ten seconds and then stands there. It never leaves its fence.
 - **Neighbors**: a square fence round the far barn, the water tower further off, and a smaller shed, further off, with no windows.

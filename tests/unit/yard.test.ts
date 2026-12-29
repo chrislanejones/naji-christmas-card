@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Matrix4, Vector3 } from "three";
 import { describe, expect, it, vi } from "vitest";
 import { makeBits } from "../../src/Bits";
 import { makeFarmland } from "../../src/explore";
@@ -6,6 +6,7 @@ import { bumpIce, open, STANDS, tank, tipTank } from "../../src/ice";
 import type { Drive } from "../../src/Naji";
 import { makeRoad, makeRun } from "../../src/scene";
 import { shutOuthouse } from "../../src/Outhouse";
+import { jugAt, kickJug, throwJug } from "../../src/rolling";
 import { MARTINS, OUTHOUSE } from "../../src/privy";
 import { makeBumps } from "../../src/world/bumps";
 import { makeSeat } from "../../src/world/seat";
@@ -216,5 +217,32 @@ describe("the martins' pole", () => {
       for (let t = 0; t < 2; t += 1 / 60) worst = Math.max(worst, step(0.8 / 60, turn / 60, 1 / 60));
     }
     expect(worst).toBeLessThan(0.02);
+  });
+});
+
+describe("the milk jug", () => {
+  it("comes out of the tank whole, lies on the snow, and rolls when he kicks it", () => {
+    const { land, yard } = farm();
+    const seconds = (n: number) => {
+      for (let i = 0; i < n * 60; i++) yard.step(1 / 60, land, false);
+    };
+    for (let i = 0; i < 12 && !tipTank(STANDS.x - 1, 6, 0); i++) {
+      bumpIce(5, 0);
+      seconds(1);
+    }
+    throwJug();
+    seconds(6);
+    const lies = jugAt.clone();
+    // Its lowest side is on the snow, not in it.
+    expect(lies.y - land.height(lies.x, lies.z)).toBeGreaterThan(0.075);
+    expect(lies.y - land.height(lies.x, lies.z)).toBeLessThan(0.11);
+    expect(Math.hypot(lies.x - STANDS.x, lies.z - STANDS.z)).toBeGreaterThan(1);
+    expect(kickJug(lies.x - 0.4, lies.y, lies.z, 3, 0)).toBeGreaterThan(1);
+    seconds(4);
+    expect(Math.hypot(jugAt.x - lies.x, jugAt.z - lies.z)).toBeGreaterThan(0.8);
+    expect(jugAt.y - land.height(jugAt.x, jugAt.z)).toBeGreaterThan(0.075);
+    yard.reset();
+    expect(tank.jug.equals(new Matrix4())).toBe(true);
+    expect(kickJug(jugAt.x, jugAt.y, jugAt.z, 3, 0)).toBe(0); // back in the tank
   });
 });

@@ -9,6 +9,7 @@ import type { Drive, Riding } from "../Naji";
 import { knockOuthouse } from "../Outhouse";
 import { MARTINS, OUTHOUSE } from "../privy";
 import { level, strong } from "../quality";
+import { kickJug, throwJug } from "../rolling";
 import type { SceneData } from "../scene";
 import { sound } from "../sound";
 import { knockTree } from "../trees";
@@ -59,6 +60,7 @@ export function makeBumps({ scene, him, me, yard: { hay, barrow, ball }, bits, e
     const pace = Math.hypot(vx, vz);
     if (strong && tipTank(him.at.x, vx, vz)) {
       sound.spill(1);
+      throwJug();
       land.moveTrough(tank.at);
       me.effort *= 0.45;
       leaning = true; // the tank makes its own noise
@@ -111,6 +113,8 @@ export function makeBumps({ scene, him, me, yard: { hay, barrow, ball }, bits, e
       probe.x = cx;
       probe.z = cz;
       ball()?.bump(cx, y, cz, vx, vz, land, hay);
+      const tap = kickJug(cx, y, cz, vx, vz);
+      if (tap > 0.4) sound.thud(Math.min(0.4, 0.12 + tap * 0.06));
       const stack = level === 0 && hay.block(probe, y, 0.34);
       const muck = hitBarrow(vx, vz);
       if (muck === "tipped" || muck === "shoved") stumbled = true;

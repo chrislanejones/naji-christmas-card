@@ -151,13 +151,6 @@ export function stepTank(dt: number) {
       .makeRotationFromQuaternion(turn.setFromAxisAngle(ALONG, -tank.side * angle))
       .setPosition(pivot.x + slide.x * gone, pivot.y, pivot.z + slide.z * gone)
       .multiply(back.makeTranslation(-pivot.x, -pivot.y, -pivot.z));
-  // The jug flies out, turns over and rolls to a stop on its side.
-  const out = Math.min(1, Math.max(0, (time - 0.12) / 0.75));
-  const far = 1 - (1 - out) ** 2;
-  tank.jug
-    .makeRotationFromQuaternion(turn.setFromAxisAngle(ALONG, -tank.side * far * Math.PI * 0.5))
-    .setPosition(JUG.x + tank.side * 2.1 * far + slide.x, JUG.y + (0.19 - JUG.y) * far + Math.sin(out * Math.PI) * 0.45, JUG.z + 0.35 * far + slide.z)
-    .multiply(back.makeTranslation(-JUG.x, -JUG.y, -JUG.z));
   tank.puddle = Math.min(1, Math.max(0, (time - 0.3) / 2.2));
   if (tank.spilt.value || angle < 0.75) return false;
   tank.spilt.value = 1;

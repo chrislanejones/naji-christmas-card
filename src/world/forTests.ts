@@ -4,6 +4,7 @@ import type { Bits } from "../Bits";
 import { unfold, peel } from "../show";
 import type { Director } from "../director";
 import { bumpIce, open, tank, tipTank } from "../ice";
+import { jugAt, throwJug } from "../rolling";
 import type { Drive } from "../Naji";
 import { look, ride } from "../ride";
 import type { Road, Run, SceneData } from "../scene";
@@ -19,7 +20,7 @@ export function exposeForTests({ world, camera, scene, him, ground, bits, direct
   Object.assign(window, {
     cardScene: world, cardCamera: camera, cardData: scene, cardDrive: him, cardLand: ground.get, cardBits: bits,
     cardDirector: director, cardRoad: road, cardRun: run, cardPasses: showRun.passesHay,
-    cardUnfold: unfold, cardPeel: peel, cardRide: ride, cardLook: look, cardDust: onHim, cardTank: tank, cardIce: { open, bumpIce, tipTank },
+    cardUnfold: unfold, cardPeel: peel, cardRide: ride, cardLook: look, cardDust: onHim, cardTank: tank, cardIce: { open, bumpIce, tipTank, throwJug, jugAt },
     cardHay: yard.hay, cardBarrow: yard.barrow, cardBall: yard.ball, cardTreat: yard.treat,
     cardRiding: rider.me, cardJump: rider.hop, cardSprint: rider.sprint,
   });

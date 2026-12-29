@@ -1,5 +1,5 @@
 // Everything on the farm that he can knock about, and the one place that puts it all back: the hay, the wheelbarrow, the
-// bushes, the ball, the treat, the water tank and the outhouse door. What happens as he hits them is in bumps.ts.
+// bushes, the ball, the treat, the water tank, its milk jug and the outhouse door. What happens as he hits them is in bumps.ts.
 import { Vector3 } from "three";
 import type { BallGame } from "../Ball";
 import type { Bits } from "../Bits";
@@ -9,6 +9,7 @@ import { standTank, stepIce, stepLoose, stepTank, stillIce, tank } from "../ice"
 import { makeBarrow } from "../muck";
 import type { Drive } from "../Naji";
 import { shutOuthouse } from "../Outhouse";
+import { floatJug, stepJug } from "../rolling";
 import { strong } from "../quality";
 import type { SceneData } from "../scene";
 import { sound } from "../sound";
@@ -51,6 +52,8 @@ export function makeYard({ scene, bits, ground, him, onFound }: Parts) {
       const knock = stepLoose(dt, land, hay);
       if (knock > 0.8) sound.thud(Math.min(1, knock * 0.25));
       land.moveTrough(tank.at, tank.yaw);
+      const tap = stepJug(dt, land, hay);
+      if (tap > 0.8) sound.thud(Math.min(0.35, tap * 0.1)); // it is only plastic
     }
     if (!stepTank(dt)) return;
     onFound("Ice bucket challenge: won!");
@@ -80,6 +83,7 @@ export function makeYard({ scene, bits, ground, him, onFound }: Parts) {
       thanks = 0;
       stillIce();
       standTank();
+      floatJug();
       shutOuthouse();
       ground.get()?.moveTrough();
     },
