@@ -142,7 +142,7 @@ four, and thins the letters: 10,000 triangles for the longer line, was 13,300.
 
 | Other file | What | Size |
 |---|---|---|
-| `naji-hat.webp`, `reveal-*.webp` | Cover art, the fallback greeting | 11 to 27 KB each |
+| `naji-cover.webp`, `reveal-*.webp` | Cover art, the fallback greeting | 25 to 56 KB each |
 
 To change the words, see the top of `card_naji.py` in the Naji folder. The cover uses the same
 font, Pacifico.

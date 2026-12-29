@@ -57,19 +57,16 @@ function draw(g: CanvasRenderingContext2D, cover: HTMLElement, art: HTMLImageEle
   g["roundRect" in g ? "roundRect" : "rect"](card.left + inset, card.top + inset, card.width - 2 * inset, card.height - 2 * inset, 4.5);
   g.stroke();
   g.globalAlpha = 1;
-  const photo = flat.querySelector(".art")!.getBoundingClientRect(), x = photo.left + photo.width / 2, y = photo.top + photo.height / 2, r = photo.width / 2;
-  g.fillStyle = getComputedStyle(flat.querySelector(".art")!).backgroundColor;
+  const ring = flat.querySelector(".art")!, box = ring.getBoundingClientRect(), r = box.width / 2, x = box.left + r, y = box.bottom - r;
+  g.fillStyle = getComputedStyle(ring, "::before").backgroundColor;
   g.beginPath();
   g.arc(x, y, r - 1.5, 0, Math.PI * 2);
   g.fill();
   g.stroke();
   g.setLineDash([]);
-  g.save();
-  g.beginPath();
-  g.arc(x, y, r - 8, 0, Math.PI * 2);
-  g.clip();
-  if (art.naturalWidth) g.drawImage(art, x - r + 8, y - r + 8, 2 * r - 16, 2 * r - 16);
-  g.restore();
+  // Him, up out of the top of it. The picture is cut out already.
+  const him = ring.querySelector("img")!.getBoundingClientRect();
+  if (art.naturalWidth) g.drawImage(art, him.left, him.top, him.width, him.height);
 
   g.textAlign = "center";
   g.textBaseline = "alphabetic";
@@ -96,7 +93,7 @@ export function makeCoverPicture() {
   texture.center.set(0.5, 0.5);
   texture.rotation = Math.PI; // the cover lies face down while open: shut, it turns over
   texture.anisotropy = 8;
-  art.src = `${import.meta.env.BASE_URL}naji-hat.webp`;
+  art.src = `${import.meta.env.BASE_URL}naji-cover.webp`;
   const it = {
     texture,
     /** The photo and the lettering are here. */

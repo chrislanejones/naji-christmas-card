@@ -436,17 +436,31 @@ button {
   pointer-events: none;
 }
 
+/* Naji comes out of his circle: the picture is as wide as it, and his hat stands up over the top. The picture's own bottom is round. */
 .art {
+  --round: calc(var(--h) * 0.45);
+  position: relative;
   flex: none;
-  margin-top: auto; /* the picture and the name sit in the middle of what the hint leaves */
-  width: calc(var(--h) * 0.27);
-  height: auto;
-  aspect-ratio: 1;
-  object-fit: cover;
+  margin-top: calc(var(--h) * -0.022); /* his hat just under the stitches */
+  padding-top: calc(var(--round) * 0.16); /* room for what stands up out of it */
+}
+
+.art::before {
+  content: "";
+  display: block;
+  width: var(--round);
+  height: var(--round);
   border-radius: 50%;
   border: 3px dashed var(--thread);
-  padding: 5px;
   background: var(--pine-deep);
+}
+
+.art img {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  width: calc(100% - 16px);
+  height: auto;
 }
 
 .greeting {
@@ -475,6 +489,11 @@ button {
 .name {
   display: block;
   text-wrap: balance;
+}
+
+/* Long names need the room. */
+.cover[data-named="long"] .art {
+  --round: calc(var(--h) * 0.35);
 }
 
 .cover[data-named="long"] .name {
