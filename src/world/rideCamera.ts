@@ -9,12 +9,14 @@ import { Quaternion, Vector3, type PerspectiveCamera } from "three";
 import { device } from "../device";
 import type { Farmland } from "../explore";
 import type { Drive, Riding } from "../Naji";
+import { MARTIN_HOUSE, MARTINS } from "../privy";
 import { look, ride } from "../ride";
 import { smoother } from "../scene";
 import { atTv, watch } from "../watch";
 import type { Ground } from "./ground";
 import { circle, lookFrom, orbitTo, part, turnTo } from "./orbit";
 import { inBarnAt, ROPE, type BarnSpot } from "./places";
+import { makeRoundHouse } from "./roundHouse";
 
 export type Controls = ComponentRef<typeof OrbitControls>;
 
@@ -54,6 +56,8 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
   const glance = { round: 0, up: 0, lastRound: 0, lastUp: 0 };
   let tipped = 0; // how far the view is tipped up, to see the rafters and up into the tower
   let lookedUp = false; // with the pad, so the view comes down again once it is let go
+
+  const roundHouse = makeRoundHouse(), house = new Vector3();
 
   /** The barn: how much the view is its own in there. */
   const room = { in: 0 };
@@ -279,6 +283,15 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
     cam.position.add(slip);
   }
 
+  /** Round the martin house on its pole. Last of all, after the controls keep it to their distance, so that nothing puts it back in there. */
+  function outOfTheHouse(cam: PerspectiveCamera, land: Farmland, { dt, visit }: Now, atOnce: boolean) {
+    const y = land.height(MARTINS.x, MARTINS.z);
+    if (Number.isNaN(y)) return false;
+    const moved = roundHouse(cam.position, house.set(MARTINS.x, y + MARTIN_HOUSE.high, MARTINS.z), MARTIN_HOUSE.r, dt, atOnce);
+    if (!visit) held ||= moved;
+    return moved;
+  }
+
   /** Tips the view up, and level again once he is out of the barn, or off he goes. */
   function tip(cam: PerspectiveCamera, inside: boolean, { dt, visit }: Now) {
     if (tipped <= 0) return;
@@ -323,6 +336,7 @@ export function makeRideCamera({ him, me, ground, barn, atRope }: Parts) {
       cam.updateProjectionMatrix();
     }
     controls.update();
+    if (land && outOfTheHouse(cam, land, now, atOnce)) cam.lookAt(target);
     if (THUMBS) {
       const { round, up } = from(cam, target);
       glance.lastRound = round;

@@ -42,6 +42,7 @@ flowchart TD
 | `src/world/seat.ts` | His feet on the hill, for the show and for riding |
 | `src/world/cardCamera.ts` | The camera while the card has it: the show, the greeting, About |
 | `src/world/rideCamera.ts` | The camera while you are down there with him |
+| `src/world/roundHouse.ts` | Keeps that camera out of the martin house on its pole: it slides round it |
 | `src/world/yard.ts` | Everything he can knock about, and the one `reset()` that puts it all back |
 | `src/world/ground.ts` | The ground's height and what is solid, worked out once and shared (`src/explore.ts` does the sums) |
 | `src/world/files.ts` | The farm's files in the 3D scene, and letting them go for "Try again" |
